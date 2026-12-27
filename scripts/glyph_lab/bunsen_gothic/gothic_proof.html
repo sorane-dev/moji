@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>文選ゴシック　字形校正</title>
+<style>
+/*FONTS*/
+:root{--ink:#1e292d;--light:#697371;--teal:#006255;--line:#d5dbd6;--cool:#e1eeea;--rust:#a13821;--bg:#f5f5f0;--pixel:160px;--w:400}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--bg);font:14px/1.6 system-ui,"Noto Sans CJK JP",sans-serif}
+main,header>div{width:min(1152px,94%);margin:auto}
+header{padding:17px 0;border-bottom:1px solid var(--line);background:white}
+h1{display:flex;align-items:center;font-size:21px;letter-spacing:.04em;gap:14px;margin:0}
+h1:before{content:"文";display:grid;place-items:center;font:21px/1 serif;background:var(--ink);color:white;width:35px;height:35px;border-radius:3px}
+h1 span{font-size:13px;color:var(--teal);border-left:1px solid var(--line);padding-left:13px;font-weight:600}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.split{justify-content:space-between}
+main{padding:24px 0 36px}
+button,select,input{font:inherit;color:inherit;min-width:0}
+button,select,input:not([type=range]){background:white;border:1px solid #cbd3d0;border-radius:6px;padding:7px 12px}
+button,select{cursor:pointer}
+button:hover:not(:disabled),button[aria-pressed=true]{background:var(--cool);border-color:var(--teal);color:var(--teal)}
+button.action{background:var(--teal);border-color:var(--teal);color:#fff}
+button.action:hover:not(:disabled){background:#004339;color:white}
+button.mark{color:var(--rust)}
+button.mark[aria-pressed=true],button.mark:hover:not(:disabled){background:#feece3;border-color:var(--rust)}
+button:disabled{cursor:default;opacity:.42}
+input[type=range]{width:146px;accent-color:var(--teal)}
+:focus-visible{outline:3px solid #e4b344;outline-offset:2px}
+small,.muted{color:#535f61;font-size:12px}
+.mono,output{font:13px/1.5 ui-monospace,monospace;font-variant-numeric:tabular-nums}
+#build{letter-spacing:.025em}
+#search{width:255px}
+#status{color:var(--teal);font-weight:600}
+#intro{margin:20px 0 14px}
+h2{font-size:22px;margin:0;line-height:1.4}
+#tags span{font-size:12px;border-radius:4px;color:var(--teal);background:#dfebe7;padding:2px 7px}
+#tags{gap:5px}
+#board{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}
+#board.two{grid-template-columns:repeat(2,1fr)}
+figure{margin:0;border:1px solid var(--line);border-radius:9px;background:white;min-width:0;overflow:hidden}
+figure:last-child{border:1px solid #5d9b8d}
+figcaption{padding:12px 16px;font-weight:600;border-bottom:1px solid #e5e8e4}
+figure:last-child figcaption{background:#edf6f2;color:#00594c}
+.sample{height:clamp(206px,23vw,282px);display:grid;place-items:center;position:relative}
+.glyph{font-size:min(var(--pixel),25vw);line-height:1;display:block;text-align:center;font-variation-settings:"wght" var(--w);font-synthesis:none;letter-spacing:0}
+.guide .sample:before{content:"";position:absolute;width:min(var(--pixel),25vw);aspect-ratio:1;outline:1px solid #00705c45;background:linear-gradient(#00705c35,#00705c35) 50% 50% / 1px 100% no-repeat,linear-gradient(#00705c35,#00705c35) 50% 50% / 100% 1px no-repeat;pointer-events:none}
+.strip{display:flex;justify-content:space-evenly;align-items:baseline;border-top:1px solid #e7eae5;min-height:94px;padding:10px 0 5px}
+.strip .glyph:after{content:attr(data-label);display:block;font:11px/1.5 monospace;color:#65716f;margin-top:5px}
+.tools{background:white;border:1px solid var(--line);border-radius:8px;padding:11px 16px;margin-top:14px}
+.tools label{display:flex;gap:8px;align-items:center;font-weight:600}
+output{color:var(--teal);font-weight:700;min-width:32px}
+.tools button{font:12px/1.65 ui-monospace,monospace;padding:4px 9px}
+#nav button{font-size:18px;padding:2px 13px}
+#count{min-width:95px;text-align:center}
+#quality{padding:9px 2px 0;min-height:31px}
+#decision{padding:15px 0;border-top:1px solid var(--line);margin-top:12px}
+#note{flex:1;min-width:150px}
+#record{min-height:20px}
+#thumbs{display:grid;grid-template-columns:repeat(12,1fr);gap:8px;margin-top:19px}
+#thumbs button{font-size:11px;display:grid;gap:6px;place-items:center;position:relative;padding:8px 1px 5px}
+#thumbs .glyph{font-size:clamp(28px,3.7vw,44px)}
+#thumbs button i{position:absolute;top:3px;right:4px;color:var(--teal);font-style:normal;font-weight:700}
+#thumbs .fix i{color:var(--rust)}
+footer{margin-top:20px;border-top:1px solid var(--line);padding-top:11px}
+[hidden]{display:none!important}
+#notice{color:var(--rust)}
+@media(max-width:880px){#thumbs{grid-template-columns:repeat(6,1fr)}.tools{gap:12px}.tools .row{gap:6px}#board{gap:7px}.tools input{max-width:26vw}#search{width:190px}figcaption{padding:10px}figcaption small{display:none}}
+@media(max-width:600px){body{font-size:13px}h1{font-size:17px}header{padding:11px 0}main{padding-top:16px}#search{flex:1;min-width:128px}#intro{margin:16px 0 9px}h2{font-size:18px}#intro>div:first-child{gap:6px}.sample{height:35vw}.strip{min-height:68px;align-items:center}.strip span:last-child{display:none}.tools{padding:9px}.tools button{padding:4px 6px}.tools .row{gap:5px}.tools label{gap:4px}.tools input{max-width:20vw}#note{flex-basis:100%;order:8}#tags{display:none}#thumbs{gap:4px}#thumbs button{font-size:10px}#board{gap:4px}figcaption{font-size:12px;padding:8px 5px}.row{gap:7px}button,select,input:not([type=range]){padding:6px 9px}#decision{justify-content:flex-start}.muted{font-size:11px}}
+</style>
+<header><div class="row split">
+<h1>文選ゴシック<span>字形校正</span></h1>
+<div class="row"><span class="mono muted" id="build"></span><span id="status"></span><button id="save" disabled>判定を保存</button></div>
+</div></header>
+<main>
+<div class="row split">
+<div class="row">
+<select id="group" aria-label="対象字"><option value="">すべての字形</option></select>
+<select id="filter" aria-label="判定"><option value="">すべての判定</option><option value="todo">未判定</option><option value="fix">要修正</option><option value="pass">確認済み</option></select>
+<input id="search" type="search" placeholder="文字・MJ番号・GID・U+…" aria-label="文字を検索">
+</div>
+<div class="row" id="nav"><button id="prev" aria-label="前の字">←</button><span class="mono" id="count" aria-live="polite"></span><button id="next" aria-label="次の字">→</button></div>
+</div>
+<div id="notice" role="alert"></div>
+<p id="empty" hidden>該当する字形はありません。<button id="reset">絞り込みを解除</button></p>
+<section id="sheet">
+<div class="row split" id="intro">
+<div class="row"><h2 id="title"></h2><span id="name" class="mono"></span><span id="codes" class="mono muted"></span></div>
+<div id="tags" class="row"></div>
+</div>
+<div id="board">
+<figure id="source"><figcaption class="row split">原字<small>IPAmj 明朝</small></figcaption><div class="sample"><span class="glyph"></span></div><div class="strip"></div></figure>
+<figure id="base"><figcaption class="row split">比較元<small id="baseName">文選ゴシック</small></figcaption><div class="sample"><span class="glyph"></span></div><div class="strip"></div></figure>
+<figure id="candidate"><figcaption class="row split">改善案<small>文選ゴシック QA</small></figcaption><div class="sample"><span class="glyph"></span></div><div class="strip"></div></figure>
+</div>
+<div class="tools row split">
+<div class="row">
+<label>太さ <input type="range" id="weight" min="300" max="700" value="400"><output id="w" for="weight">400</output></label>
+<button data-weight="300">300</button><button data-weight="400">400</button><button data-weight="700">700</button>
+</div>
+<div class="row">
+<label>大きさ <input type="range" id="size" min="12" max="216" value="160"><output id="s" for="size">160</output></label>
+<button data-size="16">16</button><button data-size="32">32</button><button data-size="64">64</button><button data-size="160">160</button>
+</div>
+<button id="guide" aria-pressed="false">字枠</button>
+</div>
+<div id="quality" class="muted"></div>
+<div class="row" id="decision">
+<button id="pass" class="action">確認済み</button><button id="fix" class="mark">要修正</button>
+<input id="note" maxlength="400" type="text" aria-label="判定メモ" placeholder="修正したい箇所を記入してから判定">
+<button id="clear" disabled>判定を戻す</button>
+</div>
+<div class="row split"><small id="record" aria-live="polite"></small><small>← → で移動　1 で確認　2 で要修正</small></div>
+<div id="thumbs"></div>
+</section>
+<footer class="muted">下段の見本は16・32・64px。狭い画面では64pxを省略します。ブラウザーの文字描画と検査用のFreeTypeでは見え方が異なります。原字の太さは固定です。<br>
+判定はこのブラウザーだけに記録します。「判定を保存」で確認した字のJSONを書き出せます。送信機能はありません。</footer>
+</main>
+<script id="payload" type="application/json">/*DATA*/</script>
+<script>
+"use strict";
+const model=JSON.parse(document.getElementById("payload").textContent);
+const el=id=>document.getElementById(id);
+const all=selector=>Array.from(document.querySelectorAll(selector));
+const code=seq=>seq.map(c=>"U+"+c.toString(16).toUpperCase().padStart(4,"0")).join(" ");
+const key=r=>r.face+"/"+r.gid;
+const rows=model.rows;
+const storageKey=model.schema+"/"+model.base+"/"+model.candidate;
+const records=new Map();
+const drafts=new Map();
+let current=[],pos=0,ready=false;
+const active=()=>current[pos];
+const message=t=>el("notice").textContent=t;
+const put=(id,text)=>el(id).textContent=text;
+function stored(){
+  try{
+    const data=JSON.parse(localStorage.getItem(storageKey)||"[]");
+    const known=new Set(rows.map(key));
+    if(!Array.isArray(data))throw new Error();
+    for(const d of data)if(known.has(key(d))&&["pass","fix"].includes(d.verdict)&&typeof d.note==="string")records.set(key(d),d);
+  }catch{message("この環境では判定を復元できません。終了前にJSONを保存してください。")}
+}
+function remember(){
+  try{localStorage.setItem(storageKey,JSON.stringify(Array.from(records.values())));}
+  catch{message("この環境では判定が残りません。終了前にJSONを保存してください。");}
+}
+function createGlyph(r,family,px){
+  const node=document.createElement("span");
+  node.className="glyph";
+  node.style.fontFamily=family+r.face;
+  node.textContent=String.fromCodePoint(r.character);
+  if(family==="source")node.style.fontVariationSettings="normal";
+  if(px){node.style.fontSize=px+"px";node.dataset.label=px+"px";}
+  return node;
+}
+function renderGrid(r){
+  el("source").hidden=Boolean(r.face);
+  el("board").classList.toggle("two",Boolean(r.face));
+  for(const role of r.face?["base","candidate"]:["source","base","candidate"]){
+    const figure=el(role);
+    figure.querySelector(".sample").replaceChildren(createGlyph(r,role));
+    figure.querySelector(".strip").replaceChildren(...[16,32,64].map(px=>createGlyph(r,role,px)));
+  }
+}
+function updateSize(){
+  const weight=Number(el("weight").value),px=Number(el("size").value);
+  document.documentElement.style.setProperty("--w",weight);
+  document.documentElement.style.setProperty("--pixel",px+"px");
+  put("w",weight);
+  put("s",Math.min(px,Math.round(innerWidth*.25)));
+  for(const btn of all("[data-weight]"))btn.setAttribute("aria-pressed",Number(btn.dataset.weight)===weight);
+  for(const btn of all("[data-size]"))btn.setAttribute("aria-pressed",Number(btn.dataset.size)===px);
+  const r=active();
+  if(!r)return;
+  const wi=[300,400,700].indexOf(weight);
+  if(!r.stats)return put("quality","この字は本文サイズの自動集計対象外です。画の接触や記号の位置を見比べてください。");
+  if(wi<0)return put("quality","囲みの計測値は太さ300・400・700で表示できます。");
+  const pairs=[16,32,64].map((size,k)=>{
+    const i=1+6*wi+k*2;
+    return size+"px　"+[0,1].map(j=>r.stats[i+j]+"→"+r.stats[i+j+18]).join(" ／ ");
+  });
+  put("quality","囲み "+r.stats[0]+"か所　消失 ／ 結合（比較元→改善案）　"+pairs.join("　　 "));
+}
+function draw(){
+  const r=active();
+  el("sheet").hidden=!r;
+  el("empty").hidden=!!r;
+  put("count",(r?pos+1:0)+" / "+current.length);
+  el("prev").disabled=!pos;
+  el("next").disabled=pos>=current.length-1;
+  const needs=Array.from(records.values()).filter(d=>d.verdict==="fix").length;
+  put("status",records.size+" 字判定　要修正 "+needs);
+  el("save").disabled=!records.size;
+  if(!r)return;
+  const d=records.get(key(r));
+  put("title",(r.face?"GJ":"MJ")+"　GID "+r.gid);
+  put("name",r.name);
+  put("codes",code(r.codes)||"直接指定");
+  el("tags").replaceChildren(...r.tags.map(s=>{const tag=document.createElement("span");tag.textContent=s;return tag;}));
+  renderGrid(r);
+  updateSize();
+  el("note").value=drafts.get(key(r))??d?.note??"";
+  el("clear").disabled=!d;
+  for(const action of ["pass","fix"]){
+    el(action).disabled=!ready;
+    el(action).setAttribute("aria-pressed",d?.verdict===action);
+  }
+  put("record",d?(d.verdict==="fix"?"要修正":"確認済み")+"　太さ "+d.weight+"　"+d.size+"px":"未判定");
+  const offset=Math.floor(pos/12)*12;
+  el("thumbs").replaceChildren(...current.slice(offset,offset+12).map((g,j)=>{
+    const btn=document.createElement("button");
+    const glyph=createGlyph(g,"candidate");
+    const state=records.get(key(g))?.verdict;
+    const flag=document.createElement("i");
+    if(state){btn.className=state;flag.textContent=state==="fix"?"!":"✓";}
+    btn.append(glyph,(g.face?"G":"M")+" "+g.gid,flag);
+    btn.setAttribute("aria-pressed",offset+j===pos);
+    btn.onclick=()=>{pos=offset+j;draw();};
+    return btn;
+  }));
+}
+function filter(keep){
+  const term=el("search").value.trim().toUpperCase();
+  const tag=el("group").value;
+  const status=el("filter").value;
+  current=rows.filter(r=>(!tag||r.tags.includes(tag))&&(!status||(records.get(key(r))?.verdict||"todo")===status)&&(!term||r.index.includes(term)));
+  pos=keep?Math.min(pos,Math.max(0,current.length-1)):0;
+  draw();
+}
+function judge(verdict){
+  const r=active();
+  if(!r||!ready)return;
+  const id=key(r);
+  if(verdict)records.set(id,{face:r.face,gid:r.gid,weight:+el("weight").value,size:+el("s").textContent,note:el("note").value,verdict});
+  else records.delete(id);
+  drafts.delete(id);
+  remember();
+  filter(true);
+}
+function save(){
+  const report={schema:model.schema,candidate:model.candidate,base:model.base,records:Array.from(records.values())};
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)+"\n"],{type:"application/json"}));
+  link.download="bunsen-review-"+model.candidate.slice(0,12)+".json";
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+}
+stored();
+put("build","QA "+model.candidate.slice(0,10));
+put("baseName","文選ゴシック "+(model.version||"").replace(/^Version /,"v"));
+el("build").title="比較元 "+model.base+"　改善案 "+model.candidate;
+for(const r of rows)r.index=[r.gid,r.name,r.face?"GJ":"MJ",code(r.codes),String.fromCodePoint(...r.codes)].join(" ").toUpperCase();
+for(const tag of new Set(rows.flatMap(r=>r.tags)))el("group").add(new Option(tag+"　"+rows.filter(r=>r.tags.includes(tag)).length,tag));
+for(const id of ["weight","size"])el(id).oninput=updateSize;
+for(const id of ["search","filter","group"])el(id).oninput=()=>filter(false);
+for(const id of ["pass","fix"])el(id).onclick=()=>judge(id);
+el("clear").onclick=()=>judge(null);
+el("prev").onclick=()=>{if(pos){pos--;draw();}};
+el("next").onclick=()=>{if(pos+1<current.length){pos++;draw();}};
+el("save").onclick=save;
+el("note").oninput=()=>{
+  const r=active();
+  if(!r)return;
+  const value=el("note").value;
+  const d=records.get(key(r));
+  if(d){d.note=value;remember();}
+  else drafts.set(key(r),value);
+};
+el("reset").onclick=()=>{for(const id of ["search","filter","group"])el(id).value="";filter(false);};
+el("guide").onclick=()=>el("guide").setAttribute("aria-pressed",el("board").classList.toggle("guide"));
+for(const param of ["weight","size"])for(const btn of all("[data-"+param+"]")){
+  btn.onclick=()=>{el(param).value=btn.dataset[param];updateSize();};
+}
+window.addEventListener("resize",updateSize);
+document.addEventListener("keydown",e=>{
+  if(e.metaKey||e.altKey||e.ctrlKey||e.repeat||e.isComposing||["INPUT","SELECT"].includes(e.target.tagName))return;
+  const id={ArrowLeft:"prev",ArrowRight:"next","1":"pass","2":"fix"}[e.key];
+  if(id){e.preventDefault();el(id).click();}
+});
+filter(false);
+Promise.all(Array.from(document.fonts,f=>f.load())).then(()=>{
+  ready=true;
+  draw();
+}).catch(()=>message("埋め込みフォントを読み込めないため判定を停止しました。"));
+</script>
+</html>

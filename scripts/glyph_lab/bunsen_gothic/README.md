@@ -237,3 +237,40 @@ python "$lab/gothic_gate.py" "$next" --base "$base" --sweep "$candidate/checks-2
 ```
 
 `gothic_gate.py --screen` は原字・旧版・新版のハッシュ、FreeTypeの版、全対象GIDの順序、TSVのハッシュと集計を検証する。3ウェイト×3サイズで囲みの消失・結合の総数を別々に比較し、18項目のうち一つでも悪化したら不合格とする。集計での改善と個別の文字の改善は別に見る。小さな字で警告が残る場合は、実際に使うレンダラーで対照する。
+
+### 狭い囲みの片側だけを調整する
+
+上の二巡後も32・64pxで消失や結合が残る場合には、左右または上下の片側、あるいは対向する二辺を同じ軸に沿って調整できる。移動は2、5、9、14、19フォント単位から選び、幅や高さの変化が20%を超える案は除く。通常字形を含めて直す案と片方のウェイト端だけで直す案を検査する。最初の合格版と直前の版の両方に対して61条件で比較し、主要3サイズでは見えていた囲みを一つでも失ったら採らない。採用候補はほかの処理と同様に全401段階と実描画で再検査する。
+
+```bash
+edges=("$next" --initial "$font" --regular "$candidate" --screen "$candidate/screen-next")
+python "$lab/gothic_edges.py" "${edges[@]}" --out "$candidate/narrow"
+python "$lab/gothic_edges.py" "${edges[@]}" --opening --out "$candidate/widen"
+python "$lab/gothic_stability.py" "$font" \
+  --stage "$font" "$candidate/accepted-2" \
+  --stage "$next" "$candidate/narrow" --stage "$next" "$candidate/widen" \
+  --out "$candidate/accepted-3"
+proof="$candidate/proof.otc"
+python "$lab/gothic_collection.py" "$font" --mj "$candidate/accepted-3" --out "$proof"
+python "$lab/gothic_sweep.py" "$proof" --out "$candidate/checks-3"
+python "$lab/rebuild_gothic.py" verify "${rebuild[@]}" --base "$proof"
+python "$lab/gothic_screen.py" "$proof" --base "$base" --out "$candidate/screen-3"
+audit=("$proof" --base "$base" --sweep "$candidate/checks-3" --screen "$candidate/screen-3")
+python "$lab/gothic_gate.py" "${audit[@]}" --report "$candidate/gate-3.json"
+```
+
+### オフライン校正と差し戻し
+
+```bash
+python "$lab/gothic_proof.py" "$proof" --base "$base" --screen "$candidate/screen-3" \
+  --edits "$candidate/accepted-3/edits.json" --edits "$candidate/patch-1/edits.json" \
+  --out "$candidate/proof.html"
+# 校正画面で書き出したファイルを review.json として保存した場合
+python "$lab/gothic_gate.py" "${audit[@]}" --review "$candidate/review.json" \
+  --report "$candidate/with-review.json"
+```
+
+- `proof.html` はローカルで開く。回帰465字、変体仮名、欧文・記号、IPAex同名字形、本文サイズの警告の多い字、指定した補正を収録する。`--edits` は省略・複数指定できる。補正リストは同じディレクトリの `corrected.ttf` と照合し、対象フォントにその輪郭・変位・送りが実際に入っていることを確認する。検査用の私用符号で元のGIDを指定し、埋め込んだWOFF2の再読込まで確認する。GJ面では比較元と改善案を表示する。
+- 文字、GID、MJ番号、符号位置で検索できる。対象字ごとに太さとサイズを調整し、確認済みまたは要修正を選ぶ。左右の矢印キーで移動、1と2で判定できる。ブラウザーによってはローカルストレージが使えないので、終了前に「判定を保存」で書き出す。未判定の字は書き出されない。画面は通信しない。校正用ファイルには原字と比較フォントの一部を含むので、使用したフォントの出典・同梱文書と合わせて管理する。
+- `--review` を指定すると元の2ファイルのハッシュ、面とGID、太さ、サイズ、判定を検証する。要修正が一つでも残る場合は終了コード1。校正者が複数いる場合は繰り返し指定する。別の人の承認や自動検査の合格で要修正を打ち消せない。メモは自動検査のログに含めない。判定を指定しなかった場合は自動検査だけとなる。
+- 再ビルドしたら、同じ比較元に対し `gothic_proof.py --follow-up 以前の判定.json` を追加できる。以前の要修正を先に並べ、新しいファイルで判定し直す。前の版の承認を流用しない。

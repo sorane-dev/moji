@@ -106,16 +106,13 @@ def clearance(width, height, ratio):
     return min(d, 2.1) if d >= 0.125 else 0.0
 
 
-def correction(g, reg, ref, affected, divide):
-    """Return per-point displacements of the selected white rings only."""
+def matched_rings(g, reg, ref, affected):
+    """Pair white rings with the original IPAmj component and its relative size."""
     labels, areas = components(reg, True)
     paired = ref.match(labels, 290, 256)
-    lookup = {
-        int(hole): ref.areas[j] for j, hole in enumerate(paired) if hole and affected[j]
-    }
+    lookup = {int(hole): j for j, hole in enumerate(paired) if hole and affected[j]}
     pts = np.array(g.coordinates, dtype=np.float64)
     projected = pts * np.array([0.125, -0.125]) + np.array([64, 290])
-    delta = np.zeros_like(pts)
     start = 0
     for end in g.endPtsOfContours:
         sl = slice(start, end + 1)
@@ -135,7 +132,14 @@ def correction(g, reg, ref, affected, divide):
         key = int(found[1:].argmax() + 1)
         if not found[key] or key not in lookup:
             continue
-        ratio = areas[key - 1] / lookup[key]
+        idx = lookup[key]
+        yield sl, ring, idx, areas[key - 1] / ref.areas[idx]
+
+
+def correction(g, reg, ref, affected, divide):
+    """Return per-point displacements of the selected white rings only."""
+    delta = np.zeros((len(g.coordinates), 2), dtype=np.float64)
+    for sl, ring, _, ratio in matched_rings(g, reg, ref, affected):
         lo, hi = ring.min(0), ring.max(0)
         width, height = (hi - lo) / 8.0
         if divide:
@@ -431,6 +435,21 @@ def run(args):
                 edits[i], records[i] = out
             if count % 256 == 0:
                 print(count, len(edits), round(time.monotonic() - start, 1), flush=True)
+    publish_edits(
+        args,
+        font_hash,
+        edits,
+        {
+            "selected": len(ids),
+            "divide": args.divide,
+            "individual": args.individual,
+            "records": records,
+        },
+    )
+
+
+def publish_edits(args, font_hash, edits, report):
+    """Keep only corrections that also pass the native and raster subset checks."""
     if not edits:
         raise ValueError("No improvement survived rendering checks")
     failed = {}
@@ -451,13 +470,7 @@ def run(args):
         save_subset(edits, templ, args.out / "corrected.ttf")
     save(
         args.out / "review.json",
-        {
-            "selected": len(ids),
-            "divide": args.divide,
-            "individual": args.individual,
-            "records": records,
-            "failed": failed,
-        },
+        {**report, "failed": failed},
     )
     save(
         args.out / "edits.json",
