@@ -400,3 +400,24 @@ done
 - `prepare` と `train` は `train` または `noto-train` のみを使う。推論には訓練時の凍結モデルを指定し、チェックポイントの隣に `inputs.json`、`training.json`、`checkpoints.json` を置く。対応するデータやモデルのハッシュを検査する。
 - 拡散の `--steps` は1・2・4・8回から選び、既定は4回。`--temperature` は初期ノイズの倍率で既定は1。ゼロにした結果はノイズなしの対照実験と明記する。`--sample-seed` は既定133。`--strength` は元の予測に混ぜる補正後の比率で既定は1。
 - `--measure-style` で通常の構造・接続・一致率に加え、TrueTypeにした輪郭の直線率、直角、幅、画間の教師との差を集計する。空の出力が1字でもあれば書風の集計を無効とする。側ごとの比較には同じ部首分割・原字・教師を使う。採用候補は別途、実際のOTCの保存後に太さ軸、本文サイズ、字形指定を再検査する。
+
+## 字ごとの線幅の推定と、二つ目のモデルの採否
+
+新しい推論器で平均が改善しても、字によっては囲みが潰れたり縦画を離しすぎたりする。以下は第一候補の校正版を固定し、同じ原字に対する別案を字ごとに比較する実験。最初は `gothic_trials.py` に `--gids 9463 57886` などを付けて絞り込める。すべての字で不採用になった場合は `review.json` のみを書き、置換用のフォントは作らない。
+
+```bash
+python "$lab/gothic_priors.py" --data "$run/data" --out "$run/priors.npz"
+python "$lab/gothic_trials.py" "${guide[@]}" --shifted \
+  --blend-wide "$run/broad-transfer/epoch-007.bpk" --out "$run/mixed"
+python "$lab/gothic_trial_fit.py" --data "$run/data" --predictions "$run/mixed" \
+  --priors "$run/priors.npz" --out "$run/trials"
+python "$lab/gothic_variable.py" infer --out "$run/trials" --device wgpu
+python "$lab/gothic_challenger.py" "$run/sharp.otc" --regular "$regular" \
+  --trials "$run/trials" --out "$run/selected" --device wgpu --cache "$run/trial-cache"
+python "$lab/gothic_collection.py" "$run/sharp.otc" --mj "$run/selected" \
+  --out "$run/selected.otc"
+```
+
+- 訓練用のIPAexとNotoについて、IPAmjの画の密度・長さ・隙間から対応するゴシックの書風6指標と黒面積率を推定する。IPAexの重みは2、Notoの重みは1。配列と版情報だけを保存し、利用時に48本の決定木を再構成する。検証用の教師は誤差の表示だけに使う。
+- 別案には4位置で計算した大小2モデルの平均、または前節の `--denoise` を使える。原字・モデル・バイナリ・計算条件・GIDの組を照合する。標準の輪郭化を通過できない字と余白付き再推論が必要な字は、第一候補のままにする。別案の点列から太さの変位を再推論する。
+- 第一候補と別案の両方の判定マスクを保ち、外接矩形、送り、輪郭数、太さ300・400・700での画の接続、白抜き、本文サイズと位置ずれの検査で選別する。線幅・角などが推定値に近づいた場合にだけ採用し、改善幅の小さな候補には主要3サイズでの改善も求める。最終的な判定には両面の完成OTCを対象とする前述の検査を使う。
