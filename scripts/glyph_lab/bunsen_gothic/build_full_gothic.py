@@ -22,8 +22,17 @@ import numpy as np
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
-from fontTools.ttLib import TTCollection, TTFont
+from fontTools.ttLib import TTFont
 from fontTools.ttLib.tables._c_m_a_p import CmapSubtable
+
+if __package__:
+    from .gothic_cache import Chunk, fingerprint
+    from .gothic_fit import fit
+    from .gothic_quality import components, render, soft_iou
+else:
+    from gothic_cache import Chunk, fingerprint
+    from gothic_fit import fit
+    from gothic_quality import components, render, soft_iou
 
 ROOT = Path("work/bunsen-gothic-proto")
 IPAMJ = ROOT / "sources/ipamj/ipamjm.ttf"
@@ -34,64 +43,31 @@ GLYPH_TRANSFER = Path("target/release/examples/glyph_transfer")
 CHUNK_SIZE = 1024
 
 
-def render_256(face, gid):
-    face.set_pixel_sizes(256, 256)
-    face.load_glyph(gid, ft.FT_LOAD_RENDER | ft.FT_LOAD_NO_HINTING | ft.FT_LOAD_NO_BITMAP)
-    slot = face.glyph
-    bm = slot.bitmap
-    arr = np.zeros((256, 256), dtype=np.uint8)
-    if bm.width == 0 or bm.rows == 0:
-        return arr
-    src = np.array(bm.buffer, dtype=np.uint8).reshape(bm.rows, bm.width)
-    asc = int(round(face.size.ascender / 64.0))
-    x0 = slot.bitmap_left
-    y0 = asc - slot.bitmap_top
-    sx0, sy0 = max(0, -x0), max(0, -y0)
-    dx0, dy0 = max(0, x0), max(0, y0)
-    w = min(bm.width - sx0, 256 - dx0)
-    h = min(bm.rows - sy0, 256 - dy0)
-    if w > 0 and h > 0:
-        arr[dy0 : dy0 + h, dx0 : dx0 + w] = src[sy0 : sy0 + h, sx0 : sx0 + w]
-    return arr
-
-
-def run_glyph_transfer(ckpt, inputs_u8):
+def run_glyph_transfer(ckpt, inputs_u8, *, device="flex", binary=None):
     with tempfile.TemporaryDirectory() as tmp:
         p = Path(tmp)
         in_file = p / "in.raw"
         out_file = p / "out.raw"
         inputs_u8.tofile(in_file)
         cmd = [
-            str(GLYPH_TRANSFER),
-            "--device", "flex",
-            "--input", str(in_file),
-            "--size", "256",
-            "--batch", "32",
-            "--initial", str(ckpt),
-            "--out", str(out_file),
-            "--detail", "--quad",
+            str(binary or GLYPH_TRANSFER),
+            "--device",
+            device,
+            "--input",
+            str(in_file),
+            "--size",
+            "256",
+            "--batch",
+            "32",
+            "--initial",
+            str(ckpt),
+            "--out",
+            str(out_file),
+            "--detail",
+            "--quad",
         ]
         subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
         return np.fromfile(out_file, dtype=np.uint8).reshape(inputs_u8.shape)
-
-
-def soft_iou(a, b):
-    af = a.astype(np.float32)
-    bf = b.astype(np.float32)
-    den = np.maximum(af, bf).sum()
-    return float(np.minimum(af, bf).sum() / den) if den > 0 else 1.0
-
-
-def components(mask, holes):
-    ink = mask >= 128
-    side = (np.pad(~ink, 1, constant_values=True) if holes else ink).astype(np.uint8)
-    _, groups, stats, _ = cv2.connectedComponentsWithStats(side, connectivity=4 if holes else 8)
-    if holes:
-        groups = np.maximum(groups[1:-1, 1:-1] - 1, 0)
-        stats = stats[2:]
-    else:
-        stats = stats[1:]
-    return groups, stats[:, 4]
 
 
 def check_structure_tuned(src, pred):
@@ -103,7 +79,9 @@ def check_structure_tuned(src, pred):
     if len(v) * len(w) > 16384:
         return "fragmentation"
     if len(v) or len(w):
-        common = np.bincount((p * n + q).ravel(), minlength=(len(v) + 1) * n).reshape(len(v) + 1, n)[1:, 1:]
+        common = np.bincount((p * n + q).ravel(), minlength=(len(v) + 1) * n).reshape(
+            len(v) + 1, n
+        )[1:, 1:]
         for x, y, xy in ((v, w, common), (w, v, common.T)):
             keep = np.flatnonzero(x >= 19)
             if not len(keep):
@@ -124,7 +102,9 @@ def check_structure_tuned(src, pred):
     qs, ws = components(pred, False)
     ns = len(ws) + 1
     if len(vs):
-        common_s = np.bincount((ps * ns + qs).ravel(), minlength=(len(vs) + 1) * ns).reshape(len(vs) + 1, ns)[1:, 1:]
+        common_s = np.bincount(
+            (ps * ns + qs).ravel(), minlength=(len(vs) + 1) * ns
+        ).reshape(len(vs) + 1, ns)[1:, 1:]
         keep_s = np.flatnonzero(vs >= 20)
         if len(keep_s):
             if not len(ws):
@@ -134,39 +114,6 @@ def check_structure_tuned(src, pred):
             if (shared_s < vs[keep_s] * 0.19).any():
                 return "stroke_lost"
     return None
-
-
-def vectorize_mask_to_ttglyph(mask_256, ascender_2048=1802, eps_px=1.1):
-    binary = (mask_256 >= 128).astype(np.uint8) * 255
-    contours, hierarchy = cv2.findContours(binary, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
-    pen = TTGlyphPen(None)
-    if not contours or hierarchy is None:
-        return pen.glyph()
-    scale = 2048.0 / 256.0
-    hier = hierarchy[0]
-
-    def signed_area(pts):
-        x = pts[:, 0]
-        y = pts[:, 1]
-        return 0.5 * float(np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y))
-
-    for i, cnt in enumerate(contours):
-        approx = cv2.approxPolyDP(cnt, eps_px, True).reshape(-1, 2)
-        if len(approx) < 3:
-            continue
-        is_hole = hier[i][3] != -1
-        pts = np.column_stack([
-            np.round(approx[:, 0] * scale).astype(int),
-            np.round(ascender_2048 - approx[:, 1] * scale).astype(int),
-        ])
-        area = signed_area(pts)
-        if (not is_hole and area > 0) or (is_hole and area < 0):
-            pts = pts[::-1]
-        pen.moveTo(tuple(int(v) for v in pts[0]))
-        for pt in pts[1:]:
-            pen.lineTo(tuple(int(v) for v in pt))
-        pen.closePath()
-    return pen.glyph()
 
 
 def copy_ttglyph(gset, name, scale=1.0):
@@ -179,56 +126,62 @@ def copy_ttglyph(gset, name, scale=1.0):
     return pen.glyph()
 
 
-def stage_infer(ckpt, limit=None, max_chunks=None):
-    cls_data = json.loads((ROOT / "classification.json").read_text())
-    tier2_rows = [r for r in cls_data["rows"] if r["tier"].startswith("tier2_")]
-    if limit:
-        tier2_rows = tier2_rows[:limit]
-    chunks_dir = ROOT / "chunks"
-    chunks_dir.mkdir(exist_ok=True)
+def chunks(ckpt, rows, limit=None, device="flex"):
+    if limit is not None and limit < 1:
+        raise ValueError("--limit must be positive")
+    gids = tuple(r["gid"] for r in rows if r["tier"].startswith("tier2_"))[:limit]
+    if not gids or len(set(gids)) != len(gids):
+        raise ValueError("Missing or duplicate Tier 2 GIDs")
+    key = fingerprint(
+        ckpt,
+        IPAMJ,
+        GLYPH_TRANSFER,
+        kind="quad-v1",
+        size=256,
+        detail=True,
+        batch=32,
+        device=device,
+        hint=False,
+        baseline="ascender",
+    )
+    for start in range(0, len(gids), CHUNK_SIZE):
+        yield Chunk(
+            ROOT / "chunks" / f"chunk_{start:05d}.npz",
+            key,
+            gids[start : start + CHUNK_SIZE],
+        )
 
+
+def stage_infer(ckpt, limit=None, max_chunks=None, device="flex"):
+    rows = json.loads((ROOT / "classification.json").read_text())["rows"]
     mj_face = ft.Face(str(IPAMJ))
-    total = len(tier2_rows)
     t0 = time.time()
-    ran_chunks = 0
-    for start in range(0, total, CHUNK_SIZE):
-        batch = tier2_rows[start : start + CHUNK_SIZE]
-        cpath = chunks_dir / f"chunk_{start:05d}.npz"
-        if cpath.exists():
+    ran = 0
+    for chunk in chunks(ckpt, rows, limit, device):
+        if chunk.ready():
             continue
-        if max_chunks is not None and ran_chunks >= max_chunks:
-            print(f"Reached max_chunks={max_chunks}, stopping cleanly for resume.", flush=True)
+        if max_chunks is not None and ran >= max_chunks:
+            print(
+                f"Reached max_chunks={max_chunks}, stopping cleanly for resume.",
+                flush=True,
+            )
             break
-        src_imgs = np.stack([render_256(mj_face, r["gid"]) for r in batch])
-        pred_imgs = run_glyph_transfer(ckpt, src_imgs)
-        gids = np.array([r["gid"] for r in batch], dtype=np.uint32)
-        tmp = cpath.with_suffix(".tmp.npz")
-        np.savez_compressed(tmp, gids=gids, src=src_imgs, pred=pred_imgs)
-        tmp.replace(cpath)
-        ran_chunks += 1
-        done = min(start + CHUNK_SIZE, total)
-        elapsed = time.time() - t0
-        rate = (ran_chunks * CHUNK_SIZE) / elapsed if elapsed > 0 else 0
-        eta = (total - done) / rate if rate > 0 else 0
-        print(f"Inferred {done}/{total} ({elapsed:.1f}s, {rate:.1f} glyphs/s, ETA {eta/60:.1f}m)", flush=True)
+        images = np.stack([render(mj_face, gid) for gid in chunk.gids])
+        pred = run_glyph_transfer(ckpt, images, device=device)
+        chunk.write(src=images, pred=pred)
+        ran += 1
+        print(f"Inferred {chunk.path.name} ({time.time() - t0:.1f}s)", flush=True)
 
 
-def stage_build(limit=None):
-    cls_data = json.loads((ROOT / "classification.json").read_text())
-    rows = cls_data["rows"]
-    if limit:
-        # Build subset if limit specified
-        pass
+def predictions(ckpt, rows, limit=None, device="flex"):
+    for chunk in chunks(ckpt, rows, limit, device):
+        data = chunk.read()
+        yield from zip(chunk.gids, data["src"], data["pred"], strict=True)
 
-    chunks_dir = ROOT / "chunks"
-    pred_by_gid = {}
-    for cpath in sorted(chunks_dir.glob("chunk_*.npz")):
-        with np.load(cpath) as z:
-            gids = z["gids"]
-            srcs = z["src"]
-            preds = z["pred"]
-            for i, gid in enumerate(gids):
-                pred_by_gid[int(gid)] = (srcs[i], preds[i])
+
+def stage_build(limit=None, ckpt=DEFAULT_CKPT, device="flex"):
+    rows = json.loads((ROOT / "classification.json").read_text())["rows"]
+    pred_by_gid = {gid: (s, p) for gid, s, p in predictions(ckpt, rows, limit, device)}
 
     print(f"Loaded {len(pred_by_gid)} inferred Tier 2 glyphs from chunks")
 
@@ -284,7 +237,9 @@ def stage_build(limit=None):
             pred_sum = float(pred.sum())
             ratio = pred_sum / src_sum if src_sum > 0 else 0.0
             iou_orig = soft_iou(pred, src)
-            edge_clip = bool(np.any(pred[[0, -1]] > 64) or np.any(pred[:, [0, -1]] > 64))
+            edge_clip = bool(
+                np.any(pred[[0, -1]] > 64) or np.any(pred[:, [0, -1]] > 64)
+            )
             struct_err = check_structure_tuned(src, pred)
 
             fail_reason = None
@@ -298,7 +253,11 @@ def stage_build(limit=None):
                 fail_reason = struct_err
 
             if fail_reason is None:
-                g = vectorize_mask_to_ttglyph(pred)
+                result = fit(src, pred)
+                g = result.glyph
+                if g is None:
+                    fail_reason = "rejected_fit"
+            if fail_reason is None:
                 glyf_map[gname] = g
                 hmtx_map[gname] = (mj_hmtx[gname][0], getattr(g, "xMin", 0))
                 stats["tier2_ipamj_gothic"] += 1
@@ -310,11 +269,15 @@ def stage_build(limit=None):
                 stats[f"tier3_kage_fallback:{fail_reason}"] += 1
 
         if (gid + 1) % 10000 == 0:
-            print(f"Processed {gid + 1}/{len(rows)} ({time.time() - t0:.1f}s)", flush=True)
+            print(
+                f"Processed {gid + 1}/{len(rows)} ({time.time() - t0:.1f}s)", flush=True
+            )
 
     # Filter cmap & Format 14 UVS so fallback_gids are omitted from Face 0 (falling through to Face 1 KAGE)
     fallback_names = {mj_order[gid] for gid in fallback_gids}
-    clean_cmap = {cp: name for cp, name in mj_cmap.items() if name not in fallback_names}
+    clean_cmap = {
+        cp: name for cp, name in mj_cmap.items() if name not in fallback_names
+    }
 
     fb = FontBuilder(2048, isTTF=True)
     fb.setupGlyphOrder(glyph_order)
@@ -322,12 +285,16 @@ def stage_build(limit=None):
     fb.setupGlyf(glyf_map)
     fb.setupHorizontalMetrics(hmtx_map)
     fb.setupHorizontalHeader(ascent=1802, descent=-246)
-    fb.setupNameTable({
-        "familyName": "Bunsen Gothic MJ",
-        "styleName": "Regular",
-        "licenseDescription": "IPA Font License Agreement v1.0",
-    })
-    fb.setupOS2(sTypoAscender=1802, sTypoDescender=-246, usWinAscent=1802, usWinDescent=246)
+    fb.setupNameTable(
+        {
+            "familyName": "Bunsen Gothic MJ",
+            "styleName": "Regular",
+            "licenseDescription": "IPA Font License Agreement v1.0",
+        }
+    )
+    fb.setupOS2(
+        sTypoAscender=1802, sTypoDescender=-246, usWinAscent=1802, usWinDescent=246
+    )
     fb.setupPost()
 
     if mj_uvs:
@@ -357,7 +324,9 @@ def stage_build(limit=None):
         "mj_ttf_bytes": out_mj.stat().st_size,
         "cmap_entries": len(clean_cmap),
     }
-    (ROOT / "full_build_report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False))
+    (ROOT / "full_build_report.json").write_text(
+        json.dumps(report, indent=2, ensure_ascii=False)
+    )
     print("Full MJ face build complete:")
     print(json.dumps(report, indent=2, ensure_ascii=False))
 
@@ -366,13 +335,16 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("action", choices=["infer", "build"])
     p.add_argument("--ckpt", type=Path, default=DEFAULT_CKPT)
+    p.add_argument("--device", choices=("flex", "wgpu"), default="flex")
     p.add_argument("--limit", type=int)
     p.add_argument("--max-chunks", type=int)
     args = p.parse_args()
     if args.action == "infer":
-        stage_infer(args.ckpt, limit=args.limit, max_chunks=args.max_chunks)
+        stage_infer(
+            args.ckpt, limit=args.limit, max_chunks=args.max_chunks, device=args.device
+        )
     else:
-        stage_build(limit=args.limit)
+        stage_build(limit=args.limit, ckpt=args.ckpt, device=args.device)
 
 
 if __name__ == "__main__":

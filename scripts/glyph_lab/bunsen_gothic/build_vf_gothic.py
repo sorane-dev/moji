@@ -22,10 +22,20 @@ from fontTools.ttLib.tables._f_v_a_r import Axis, NamedInstance, table__f_v_a_r
 from fontTools.ttLib.tables._g_v_a_r import table__g_v_a_r
 from fontTools.ttLib.tables.TupleVariation import TupleVariation
 
+if __package__:
+    from .gothic_cache import Chunk, fingerprint
+    from .gothic_quality import render
+else:
+    from gothic_cache import Chunk, fingerprint
+    from gothic_quality import render
+
 ROOT = Path("work/bunsen-gothic-proto")
 IN_TTF = ROOT / "BunsenGothic-MJ-v2-Regular.ttf"
 OUT_TTF = ROOT / "BunsenGothic-MJ-v2-VF.ttf"
-CKPT = ROOT / "sources/models/Bunsen-Models-v0.10.0/switch-book/pan/model-gothic/epoch-026.bpk"
+CKPT = (
+    ROOT
+    / "sources/models/Bunsen-Models-v0.10.0/switch-book/pan/model-gothic/epoch-026.bpk"
+)
 GLYPH_MOTION = Path("target/release/examples/glyph_motion")
 
 SIDE = 16
@@ -37,24 +47,7 @@ CHUNK_SIZE = 4000
 
 
 def render_400(face, gid):
-    face.set_pixel_sizes(SOURCE, SOURCE)
-    face.load_glyph(gid, ft.FT_LOAD_RENDER | ft.FT_LOAD_NO_HINTING | ft.FT_LOAD_NO_BITMAP)
-    slot = face.glyph
-    bm = slot.bitmap
-    arr = np.zeros((SOURCE, SOURCE), dtype=np.uint8)
-    if bm.width == 0 or bm.rows == 0:
-        return arr
-    src = np.array(bm.buffer, dtype=np.uint8).reshape(bm.rows, bm.width)
-    asc = int(round(face.size.ascender / 64.0))
-    x0 = slot.bitmap_left
-    y0 = asc - slot.bitmap_top
-    sx0, sy0 = max(0, -x0), max(0, -y0)
-    dx0, dy0 = max(0, x0), max(0, y0)
-    w = min(bm.width - sx0, SOURCE - dx0)
-    h = min(bm.rows - sy0, SOURCE - dy0)
-    if w > 0 and h > 0:
-        arr[dy0 : dy0 + h, dx0 : dx0 + w] = src[sy0 : sy0 + h, sx0 : sx0 + w]
-    return arr
+    return render(face, gid, SOURCE)
 
 
 def contour_features_oncurve(ink_400, coords_list, flags_list, end_pts):
@@ -107,10 +100,16 @@ def contour_features_oncurve(ink_400, coords_list, flags_list, end_pts):
     grid = np.stack(np.meshgrid(half, half), axis=2).reshape(1, -1, 2)
     outputs = []
     for scale in SCALES:
-        width = int(round(1000.0 / scale))
-        tile = ink_400 if width == SOURCE else cv2.resize(ink_400, (width, width), interpolation=cv2.INTER_AREA)
+        width = round(1000.0 / scale)
+        tile = (
+            ink_400
+            if width == SOURCE
+            else cv2.resize(ink_400, (width, width), interpolation=cv2.INTER_AREA)
+        )
         loc = pos.astype(np.float32)[:, None, :] * (width / 1000.0) + grid - 0.5
-        outputs.append(cv2.remap(tile, loc, None, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT))
+        outputs.append(
+            cv2.remap(tile, loc, None, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
+        )
     return np.column_stack((*outputs, guide)), np.concatenate(on_indices)
 
 
@@ -135,11 +134,16 @@ def run_motion(x):
         subprocess.run(
             [
                 str(GLYPH_MOTION),
-                "--initial", str(CKPT),
-                "--input", str(d / "in.raw"),
-                "--out", str(d / "out.raw"),
-                "--device", "flex",
-                "--batch", "4096",
+                "--initial",
+                str(CKPT),
+                "--input",
+                str(d / "in.raw"),
+                "--out",
+                str(d / "out.raw"),
+                "--device",
+                "flex",
+                "--batch",
+                "4096",
                 "--spatial",
             ],
             check=True,
@@ -164,7 +168,9 @@ def expand_oncurve_deltas(n_total, on_idx, y_on, end_pts):
                     # Find nearest previous & next on-curve point in contour
                     prev_i = max([c for c in c_on if c < i], default=c_on[-1])
                     next_i = min([c for c in c_on if c > i], default=c_on[0])
-                    full[start + i] = 0.5 * (full[start + prev_i] + full[start + next_i])
+                    full[start + i] = 0.5 * (
+                        full[start + prev_i] + full[start + next_i]
+                    )
         start = end + 1
     return full
 
@@ -176,8 +182,37 @@ def get_active(tt):
     for gid, gname in enumerate(order):
         g = glyf[gname]
         if hasattr(g, "coordinates") and len(g.coordinates) > 0 and not g.isComposite():
-            active.append((gid, list(g.coordinates), list(g.flags), list(g.endPtsOfContours)))
+            active.append(
+                (gid, list(g.coordinates), list(g.flags), list(g.endPtsOfContours))
+            )
     return active
+
+
+def motion_chunks(active):
+    # The full input TTF hash covers coordinates, on-curve flags, endpoints and metrics.
+    key = fingerprint(
+        CKPT,
+        IN_TTF,
+        GLYPH_MOTION,
+        kind="motion-v1",
+        scales=SCALES,
+        factors=FACTORS.tolist(),
+        gains=GAINS.tolist(),
+        side=SIDE,
+        size=SOURCE,
+        device="flex",
+    )
+    for start in range(0, len(active), CHUNK_SIZE):
+        batch = active[start : start + CHUNK_SIZE]
+        yield (
+            Chunk(
+                ROOT / "motion_chunks" / f"mchunk_{start:05d}.npz",
+                key,
+                tuple(row[0] for row in batch),
+                tuple(len(row[1]) for row in batch),
+            ),
+            batch,
+        )
 
 
 def stage_infer(max_chunks=None):
@@ -185,19 +220,16 @@ def stage_infer(max_chunks=None):
     tt = TTFont(IN_TTF, lazy=False)
     active = get_active(tt)
     total = len(active)
-    m_dir = ROOT / "motion_chunks"
-    m_dir.mkdir(exist_ok=True)
     print(f"Active glyphs: {total}")
 
     ran = 0
-    for start in range(0, total, CHUNK_SIZE):
-        cpath = m_dir / f"mchunk_{start:05d}.npz"
-        if cpath.exists():
+    for i, (chunk, batch) in enumerate(motion_chunks(active)):
+        start = i * CHUNK_SIZE
+        if chunk.ready():
             continue
         if max_chunks is not None and ran >= max_chunks:
             print(f"Reached max_chunks={max_chunks}, stopping cleanly.")
             break
-        batch = active[start : start + CHUNK_SIZE]
         sub_size = (len(batch) + 3) // 4
         sub_batches = [
             (str(IN_TTF), batch[k * sub_size : (k + 1) * sub_size])
@@ -222,20 +254,22 @@ def stage_infer(max_chunks=None):
             gids.append(gid)
             lengths.append(n_tot)
             deltas.append(full)
-        tmp = cpath.with_suffix(".tmp.npz")
-        np.savez_compressed(
-            tmp,
-            gids=np.array(gids, dtype=np.uint32),
-            lengths=np.array(lengths, dtype=np.uint32),
-            deltas=np.vstack(deltas),
-        )
-        tmp.replace(cpath)
+        if (
+            tuple(gids) != chunk.gids
+            or tuple(lengths) != chunk.lengths
+            or off != len(y_cat)
+        ):
+            raise ValueError(f"Motion order or point mismatch for {chunk.path}")
+        chunk.write(deltas=np.vstack(deltas))
         ran += 1
         done = min(start + CHUNK_SIZE, total)
         elapsed = time.time() - t0
         rate = (ran * CHUNK_SIZE) / elapsed if elapsed > 0 else 0
         eta = (total - done) / rate if rate > 0 else 0
-        print(f"  Motion {done}/{total} ({elapsed:.1f}s, {rate:.1f} glyphs/s, ETA {eta/60:.1f}m)", flush=True)
+        print(
+            f"  Motion {done}/{total} ({elapsed:.1f}s, {rate:.1f} glyphs/s, ETA {eta / 60:.1f}m)",
+            flush=True,
+        )
 
 
 def signed_area_total(xy, end_pts):
@@ -245,7 +279,9 @@ def signed_area_total(xy, end_pts):
         p = xy[start : end + 1]
         start = end + 1
         if len(p) >= 3:
-            total += 0.5 * float(np.sum(p[:, 0] * np.roll(p[:, 1], -1) - np.roll(p[:, 0], -1) * p[:, 1]))
+            total += 0.5 * float(
+                np.sum(p[:, 0] * np.roll(p[:, 1], -1) - np.roll(p[:, 0], -1) * p[:, 1])
+            )
     return total
 
 
@@ -255,19 +291,13 @@ def stage_build():
     order = tt.getGlyphOrder()
     active = get_active(tt)
 
-    m_dir = ROOT / "motion_chunks"
-    r_dir = ROOT / "motion_chunks_rescued"
-    chunk_files = sorted(m_dir.glob("mchunk_*.npz")) + (sorted(r_dir.glob("rchunk_*.npz")) if r_dir.exists() else [])
     all_deltas = {}
-    for cpath in chunk_files:
-        with np.load(cpath) as z:
-            gids = z["gids"]
-            lengths = z["lengths"]
-            deltas = z["deltas"]
-            off = 0
-            for gid, ln in zip(gids, lengths, strict=True):
-                all_deltas[int(gid)] = deltas[off : off + int(ln)]
-                off += int(ln)
+    for chunk, _ in motion_chunks(active):
+        deltas = chunk.read()["deltas"]
+        off = 0
+        for gid, n in zip(chunk.gids, chunk.lengths, strict=True):
+            all_deltas[gid] = deltas[off : off + n]
+            off += n
     print(f"Loaded motion deltas for {len(all_deltas)} / {len(active)} glyphs")
 
     fvar = table__f_v_a_r()
@@ -297,7 +327,9 @@ def stage_build():
     tt["fvar"] = fvar
 
     avar = table__a_v_a_r()
-    avar.segments = {"wght": {-1.0: -1.0, 0.0: 0.0, 0.33331298828125: 7156 / 16384.0, 1.0: 1.0}}
+    avar.segments = {
+        "wght": {-1.0: -1.0, 0.0: 0.0, 0.33331298828125: 7156 / 16384.0, 1.0: 1.0}
+    }
     tt["avar"] = avar
 
     gvar = table__g_v_a_r()
@@ -309,10 +341,6 @@ def stage_build():
     stats = Counter()
     for gid, coords, _, end_pts in active:
         gname = order[gid]
-        if gid not in all_deltas:
-            gvar.variations[gname] = []
-            stats["missing_delta"] += 1
-            continue
         base = np.array(coords, dtype=np.float64)
         base_area = abs(signed_area_total(base, end_pts))
         raw = all_deltas[gid]
@@ -331,8 +359,12 @@ def stage_build():
         if chosen_scale == 0.0:
             gvar.variations[gname] = []
         else:
-            c300 = [(int(round(x * chosen_scale)), int(round(y * chosen_scale))) for x, y in d300] + [(0, 0)] * 4
-            c700 = [(int(round(x * chosen_scale)), int(round(y * chosen_scale))) for x, y in d700] + [(0, 0)] * 4
+            c300 = [
+                (round(x * chosen_scale), round(y * chosen_scale)) for x, y in d300
+            ] + [(0, 0)] * 4
+            c700 = [
+                (round(x * chosen_scale), round(y * chosen_scale)) for x, y in d700
+            ] + [(0, 0)] * 4
             gvar.variations[gname] = [
                 TupleVariation({"wght": (-1.0, -1.0, 0.0)}, c300),
                 TupleVariation({"wght": (0.0, 1.0, 1.0)}, c700),
@@ -344,7 +376,9 @@ def stage_build():
 
     tt["gvar"] = gvar
     tt.save(OUT_TTF)
-    print(f"Saved {OUT_TTF} ({OUT_TTF.stat().st_size:,} bytes) in {time.time() - t0:.1f}s")
+    print(
+        f"Saved {OUT_TTF} ({OUT_TTF.stat().st_size:,} bytes) in {time.time() - t0:.1f}s"
+    )
     print("Scale stats:", dict(stats))
 
 

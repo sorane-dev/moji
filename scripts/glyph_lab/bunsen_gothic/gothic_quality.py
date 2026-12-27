@@ -135,3 +135,31 @@ def fit_error(target, actual):
         if compare_components(b, a, holes).lost:
             return "fit_" + kind + "_added"
     return None
+
+
+def missing_region(reference, trial, holes):
+    """Pixels of a lost stroke or a lost/merged counter, in reference coordinates."""
+    labels, areas = components(reference, holes)
+    actual, _ = components(trial, holes)
+    selected = np.zeros(len(areas) + 1, np.uint8)
+    matched = {}
+    for index in np.flatnonzero(areas >= (25 if holes else 20)):
+        key = index + 1
+        overlap = np.bincount(actual[labels == key], minlength=2)[1:]
+        best = overlap.argmax()
+        if overlap[best] < areas[index] * (0.18 if holes else 0.19):
+            selected[key] = 255
+        elif holes:
+            if best in matched:
+                selected[matched[best]] = 255
+                selected[key] = 255
+            matched[best] = key
+    return selected[labels]
+
+
+def distant_ink(reference, trial):
+    """Largest connected region of source ink with no nearby counterpart, at 256px."""
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (13, 13))
+    far = ((reference >= 128) & (cv2.dilate(trial, kernel) < 128)).astype(np.uint8)
+    area = cv2.connectedComponentsWithStats(far, connectivity=8)[2][1:, 4]
+    return int(area.max(initial=0))
