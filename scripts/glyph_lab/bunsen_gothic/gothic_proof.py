@@ -115,7 +115,16 @@ def priority(values, limit):
     return risks
 
 
-def edited_gids(path, fonts):
+def sampled(ids, limit):
+    """Cover the whole list, including its last GID, without changing proof order."""
+    if limit is None or limit >= len(ids):
+        return set(ids)
+    if limit < 1:
+        raise ValueError("Expected a positive edit sample")
+    return {ids[i] for i in np.linspace(0, len(ids) - 1, limit, dtype=int)}
+
+
+def edited_gids(path, fonts, limit=None, retained=()):
     """Only flag a repair as present when the proof contains the actual outlines."""
     data = json.loads(path.read_text())
     index = data["index"]
@@ -130,12 +139,15 @@ def edited_gids(path, fonts):
     ):
         raise ValueError("Unverified correction list")
     full = fonts[index]
+    chosen = sampled(ids, limit)
     with TTFont(patch, lazy=True) as sub:
         if len(sub.getGlyphOrder()) != len(ids) + 1:
             raise ValueError("Incomplete correction list")
         for j, i in enumerate(ids, 1):
             if type(i) is not int or not 0 < i < len(full.getGlyphOrder()):
                 raise ValueError("Invalid correction GID")
+            if i not in chosen and (index, i) not in retained:
+                continue
             a, b = full.getGlyphName(i), sub.getGlyphName(j)
             x, y = full["glyf"][a], sub["glyf"][b]
             if (
@@ -171,8 +183,12 @@ def collect(args, plan, values, fonts, hashes):
             labels[0, i].append("変体仮名" if kind == "kana" else "IPAex別字形")
     for i in sorted(alphabet(args.proto)):
         labels[0, i].append("欧文・記号")
+    for i in args.gids:
+        if not 0 < i < counts[0]:
+            raise ValueError("Additional proof GID out of range")
+        labels[0, i].append("追加校正")
     for path in args.edits:
-        for index, i in edited_gids(path, fonts):
+        for index, i in edited_gids(path, fonts, args.edits_limit, labels):
             labels[index, i].append("GJ補正" if index else "本文補正")
     for face, font in enumerate(fonts):
         for seq, i in sorted(
@@ -209,6 +225,19 @@ def encoded(data):
     )
 
 
+def earlier(entries, current, previous):
+    """Both sets of count columns must refer to the same original and release."""
+    start = columns().index("candidate_300_16_lost")
+    if current.shape != previous.shape or not np.array_equal(
+        current[:, :start], previous[:, :start]
+    ):
+        raise ValueError("Inconsistent earlier screen")
+    index = {int(r[0]): j for j, r in enumerate(previous)}
+    for row in entries:
+        if row["stats"] is not None:
+            row["earlier"] = previous[index[row["gid"]], start:].tolist()
+
+
 def run(args):
     if args.out.suffix.lower() != ".html" or args.out.exists():
         raise ValueError("Use a new .html file")
@@ -217,6 +246,18 @@ def run(args):
     hashes = {k: digest(p) for k, p in paths.items()}
     plan = src.plan()
     summary, values = read_screen(args.screen, screen_ids(plan), hashes)
+    if args.previous:
+        paths["previous"] = args.previous
+        hashes["previous"] = digest(args.previous)
+        _, previous = read_screen(
+            args.previous_screen,
+            screen_ids(plan),
+            {
+                "base": hashes["base"],
+                "candidate": hashes["previous"],
+                "source": hashes["source"],
+            },
+        )
     with ExitStack() as stack:
 
         def opened(path, index):
@@ -227,9 +268,16 @@ def run(args):
         for index, f in enumerate(fonts):
             if opened(args.base, index).getGlyphOrder() != f.getGlyphOrder():
                 raise ValueError("Changed collection order")
+            if (
+                args.previous
+                and opened(args.previous, index).getGlyphOrder() != f.getGlyphOrder()
+            ):
+                raise ValueError("Incorrect earlier proof order")
         if opened(src.mj, 0).getGlyphOrder() != fonts[0].getGlyphOrder():
             raise ValueError("IPAmj order differs")
         entries, ids = collect(args, plan, values, fonts, hashes)
+        if args.previous:
+            earlier(entries, values, previous)
     css = []
     for index, group in enumerate(ids):
         if not group:
@@ -279,6 +327,22 @@ def main():
     p.add_argument("--proto", type=Path, default=ROOT)
     p.add_argument("--screen", type=Path, required=True)
     p.add_argument(
+        "--previous", type=Path, help="Earlier QA collection for direct comparison"
+    )
+    p.add_argument(
+        "--previous-screen",
+        type=Path,
+        help="Verified earlier results against the same release",
+    )
+    p.add_argument(
+        "--edits-limit",
+        type=int,
+        help="Sample each patch in addition to the priority GIDs",
+    )
+    p.add_argument(
+        "--gids", type=int, nargs="+", default=[], help="Additional MJ GIDs to proof"
+    )
+    p.add_argument(
         "--edits", type=Path, action="append", default=[], help="Optional edits.json"
     )
     p.add_argument(
@@ -296,6 +360,10 @@ def main():
     )
     p.add_argument("--out", type=Path, required=True)
     args = p.parse_args()
+    if bool(args.previous) != bool(args.previous_screen):
+        p.error("Use --previous and --previous-screen together")
+    if args.edits_limit is not None and args.edits_limit < 1:
+        p.error("Use a positive --edits-limit")
     if args.limit < 1:
         p.error("Positive --limit required")
     run(args)

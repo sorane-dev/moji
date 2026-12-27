@@ -43,6 +43,8 @@ figure{margin:0;border:1px solid var(--line);border-radius:9px;background:white;
 figure:last-child{border:1px solid #5d9b8d}
 figcaption{padding:12px 16px;font-weight:600;border-bottom:1px solid #e5e8e4}
 figure:last-child figcaption{background:#edf6f2;color:#00594c}
+#reference{min-width:0;max-width:100%;font-size:13px;padding:3px 6px;color:var(--teal);font-weight:600;line-height:1.2}
+@media(max-width:680px){#reference{font-size:11px;padding:2px;width:100%}#base:has(#reference:not([hidden])) .caption{display:none}}
 .sample{height:clamp(206px,23vw,282px);display:grid;place-items:center;position:relative}
 .glyph{font-size:min(var(--pixel),25vw);line-height:1;display:block;text-align:center;font-variation-settings:"wght" var(--w);font-synthesis:none;letter-spacing:0}
 .guide .sample:before{content:"";position:absolute;width:min(var(--pixel),25vw);aspect-ratio:1;outline:1px solid #00705c45;background:linear-gradient(#00705c35,#00705c35) 50% 50% / 1px 100% no-repeat,linear-gradient(#00705c35,#00705c35) 50% 50% / 100% 1px no-repeat;pointer-events:none}
@@ -91,7 +93,7 @@ footer{margin-top:20px;border-top:1px solid var(--line);padding-top:11px}
 </div>
 <div id="board">
 <figure id="source"><figcaption class="row split">原字<small>IPAmj 明朝</small></figcaption><div class="sample"><span class="glyph"></span></div><div class="strip"></div></figure>
-<figure id="base"><figcaption class="row split">比較元<small id="baseName">文選ゴシック</small></figcaption><div class="sample"><span class="glyph"></span></div><div class="strip"></div></figure>
+<figure id="base"><figcaption class="row split"><span class="caption">比較元</span><small id="baseName">文選ゴシック</small><select id="reference" aria-label="比較元の書体" hidden><option value="previous">前の校正版</option><option value="base">配布版</option></select></figcaption><div class="sample"><span class="glyph"></span></div><div class="strip"></div></figure>
 <figure id="candidate"><figcaption class="row split">改善案<small>文選ゴシック QA</small></figcaption><div class="sample"><span class="glyph"></span></div><div class="strip"></div></figure>
 </div>
 <div class="tools row split">
@@ -159,8 +161,9 @@ function renderGrid(r){
   el("board").classList.toggle("two",Boolean(r.face));
   for(const role of r.face?["base","candidate"]:["source","base","candidate"]){
     const figure=el(role);
-    figure.querySelector(".sample").replaceChildren(createGlyph(r,role));
-    figure.querySelector(".strip").replaceChildren(...[16,32,64].map(px=>createGlyph(r,role,px)));
+    const family=role==="base"&&model.previous?el("reference").value:role;
+    figure.querySelector(".sample").replaceChildren(createGlyph(r,family));
+    figure.querySelector(".strip").replaceChildren(...[16,32,64].map(px=>createGlyph(r,family,px)));
   }
 }
 function updateSize(){
@@ -178,7 +181,8 @@ function updateSize(){
   if(wi<0)return put("quality","囲みの計測値は太さ300・400・700で表示できます。");
   const pairs=[16,32,64].map((size,k)=>{
     const i=1+6*wi+k*2;
-    return size+"px　"+[0,1].map(j=>r.stats[i+j]+"→"+r.stats[i+j+18]).join(" ／ ");
+    const prior=j=>model.previous&&el("reference").value==="previous"?r.earlier[i+j-1]:r.stats[i+j];
+    return size+"px　"+[0,1].map(j=>prior(j)+"→"+r.stats[i+j+18]).join(" ／ ");
   });
   put("quality","囲み "+r.stats[0]+"か所　消失 ／ 結合（比較元→改善案）　"+pairs.join("　　 "));
 }
@@ -250,6 +254,14 @@ stored();
 put("build","QA "+model.candidate.slice(0,10));
 put("baseName","文選ゴシック "+(model.version||"").replace(/^Version /,"v"));
 el("build").title="比較元 "+model.base+"　改善案 "+model.candidate;
+if(model.previous){
+  el("baseName").hidden=true;
+  const menu=el("reference");
+  menu.hidden=false;
+  menu.options[1].textContent=(model.version||"配布版").replace(/^Version /,"v").split(";")[0];
+  menu.title="前の校正版 "+model.previous+"　配布版 "+model.base;
+  menu.onchange=draw;
+}
 for(const r of rows)r.index=[r.gid,r.name,r.face?"GJ":"MJ",code(r.codes),String.fromCodePoint(...r.codes)].join(" ").toUpperCase();
 for(const tag of new Set(rows.flatMap(r=>r.tags)))el("group").add(new Option(tag+"　"+rows.filter(r=>r.tags.includes(tag)).length,tag));
 for(const id of ["weight","size"])el(id).oninput=updateSize;

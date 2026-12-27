@@ -65,6 +65,31 @@ class EdgeTests(unittest.TestCase):
 
 
 class ProofTests(unittest.TestCase):
+    def test_sampled_edits_cover_the_list(self):
+        ids = [30, 5, 20, 8, 83]
+        self.assertEqual(proof.sampled(ids, 3), {30, 20, 83})
+        self.assertEqual(proof.sampled(ids, None), set(ids))
+        self.assertEqual(proof.sampled(ids, 12), set(ids))
+        with self.assertRaises(ValueError):
+            proof.sampled(ids, 0)
+
+    def test_switching_baselines_keeps_stats_by_gid_and_face(self):
+        now = np.zeros((2, len(columns())), dtype=int)
+        now[:, 0] = [101, 103]
+        now[:, 1] = [3, 4]
+        previous = now.copy()
+        previous[1, -1] = 2
+        entries = [
+            {"gid": 103, "stats": now[1, 1:].tolist()},
+            {"gid": 103, "stats": None},
+        ]
+        proof.earlier(entries, now, previous)
+        self.assertEqual(entries[0]["earlier"], [0] * 17 + [2])
+        self.assertNotIn("earlier", entries[1])
+        previous[0, 2] = 2
+        with self.assertRaisesRegex(ValueError, "earlier"):
+            proof.earlier(entries, now, previous)
+
     def test_woff2_round_trip_retains_exact_id_and_variations(self):
         with TemporaryDirectory() as temp:
             path = Path(temp) / "proof.ttf"
