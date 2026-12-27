@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import tempfile
 from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
@@ -208,7 +209,17 @@ def inspect_subset(path, out, workers, binary):
     table = out / "axis-0.tsv"
     geom = read_native(table)
     pairs = contact_pairs(table)
-    pixels = dict(batch((str(path), 0, range(1, len(geom)))))
+    if len(geom) < 512 or workers == 1:
+        pixels = dict(batch((str(path), 0, range(1, len(geom)))))
+    else:
+        jobs = (
+            (str(path), 0, range(j, min(j + 128, len(geom))))
+            for j in range(1, len(geom), 128)
+        )
+        with ProcessPoolExecutor(max_workers=workers) as pool:
+            pixels = {i: row for group in pool.map(batch, jobs) for i, row in group}
+    if set(pixels) != set(range(1, len(geom))):
+        raise ValueError("Incomplete raster audit of corrected outlines")
     return {i: (geom[i], pixels[i], pairs[i]) for i in pixels}
 
 

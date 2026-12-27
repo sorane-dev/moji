@@ -448,7 +448,7 @@ def run(args):
     )
 
 
-def publish_edits(args, font_hash, edits, report):
+def publish_edits(args, font_hash, edits, report, *, placement="fixed-bounds"):
     """Keep only corrections that also pass the native and raster subset checks."""
     if not edits:
         raise ValueError("No improvement survived rendering checks")
@@ -477,6 +477,7 @@ def publish_edits(args, font_hash, edits, report):
         {
             "input": font_hash,
             "index": 0,
+            "placement": placement,
             "gids": list(edits),
             "subset": digest(args.out / "corrected.ttf"),
         },

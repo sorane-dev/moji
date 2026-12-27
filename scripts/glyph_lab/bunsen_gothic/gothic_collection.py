@@ -48,6 +48,9 @@ def apply_edits(font, folder, index, source):
     ):
         raise ValueError("Corrections are for a different input or face")
     gids = record["gids"]
+    placement = record.get("placement", "fixed-bounds")
+    if placement not in {"fixed-bounds", "fixed-origin"}:
+        raise ValueError("Unknown correction placement rule")
     if (
         len(gids) != len(set(gids))
         or not gids
@@ -66,7 +69,9 @@ def apply_edits(font, folder, index, source):
             name = font.getGlyphName(i)
             before = font["glyf"][name]
             after = sub["glyf"][source_name]
-            if (
+            if placement == "fixed-origin":
+                realign(font, index, name, before, after, sub["hmtx"][source_name])
+            elif (
                 font["hmtx"][name] != sub["hmtx"][source_name]
                 or before.yMax != after.yMax
                 or before.xMin != after.xMin
@@ -79,6 +84,28 @@ def apply_edits(font, folder, index, source):
                 raise ValueError(f"Invalid deltas at GID {i}")
             font["glyf"][name] = after
             font["gvar"].variations[name] = moves
+
+
+def realign(font, index, name, before, after, metrics):
+    """Keep both glyph origins when straightening changes a generated MJ bbox."""
+    width, left = font["hmtx"][name]
+    if (
+        index != 0
+        or not name.startswith("mj")
+        or font["head"].unitsPerEm != 2048
+        or before.numberOfContours <= 0
+        or before.numberOfContours != after.numberOfContours
+        or before.xMin != left
+        or metrics != (width, after.xMin)
+        or any(
+            abs(getattr(before, k) - getattr(after, k)) > 48
+            for k in ("xMin", "xMax", "yMin", "yMax")
+        )
+    ):
+        raise ValueError(f"Unexpected placement for {name}")
+    height, top = font["vmtx"][name]
+    font["vmtx"][name] = height, top + before.yMax - after.yMax
+    font["hmtx"][name] = metrics
 
 
 def label_qa(font, index):
