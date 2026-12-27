@@ -24,9 +24,14 @@ jobs:
           cache: pip
           cache-dependency-path: scripts/glyph_lab/requirements-replay.txt
       - name: Test the fitter and data splits without font downloads or a GPU
+        env:
+          # The audit forks workers after rendering. Keep OpenCV single-threaded across fork.
+          OPENCV_FOR_THREADS_NUM: '1'
         run: |
           python -m pip install -r scripts/glyph_lab/requirements-replay.txt
           python -m unittest discover -s scripts/glyph_lab/bunsen_gothic -v
+      - name: Test the Mincho movement ledger, build and quality checks
+        run: python -m unittest scripts/glyph_lab/test_bunsen_mincho.py -v
 
   test-and-build:
     name: Workspace Tests & WASM Editor Build

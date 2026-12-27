@@ -51,7 +51,7 @@ def roster(path, style):
     return gj, ex, {c for c in ex if ud.normalize("NFC", c) in mj}
 
 
-def render(font, style, sources, output, previous, edition=None):
+def render(font, style, sources, output, previous, edition=None, version=None):
     import cairo
     import gi
 
@@ -129,7 +129,7 @@ def render(font, style, sources, output, previous, edition=None):
         draw(
             1150,
             116,
-            f"v{VERSION}     {font.stat().st_size / 1e6:.2f} MB",
+            f"v{version or VERSION}     {font.stat().st_size / 1e6:.2f} MB",
             24,
             400,
             muted,
@@ -252,8 +252,9 @@ def render(font, style, sources, output, previous, edition=None):
     )
 
 
-def proof(font, style, sources, output, previous=False, renamed=False):
+def proof(font, style, sources, output, previous=False, renamed=False, version=None):
     edition = None
+    require(not version or renamed, "--version requires --renamed")
     if renamed:
         from bunsen_families import EDITIONS
 
@@ -277,7 +278,7 @@ def proof(font, style, sources, output, previous=False, renamed=False):
         )
         os.environ["FONTCONFIG_FILE"] = str(config)
         os.environ["XDG_CACHE_HOME"] = str(t / "cache")
-        render(font, style, sources, output, previous, edition)
+        render(font, style, sources, output, previous, edition, version)
 
 
 if __name__ == "__main__":
@@ -288,4 +289,7 @@ if __name__ == "__main__":
     p.add_argument("output", type=Path)
     p.add_argument("--previous", action="store_true")
     p.add_argument("--renamed", action="store_true", help="v0.13 family names")
+    p.add_argument(
+        "--version", help="Version label for a later release with the same family names"
+    )
     proof(**vars(p.parse_args()))

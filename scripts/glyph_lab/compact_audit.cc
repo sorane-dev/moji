@@ -42,10 +42,59 @@ void set(FT_Face f, int w) {
     ftcheck(FT_Set_Var_Design_Coordinates(f, 1, &value));
     ftcheck(FT_Set_Pixel_Sizes(f, 0, 16384));
 }
+
+// A contact can fit entirely between two integer weights. For a short list of
+// edited glyphs visit every normalized 16.16 position, after the avar mapping.
+// At this spacing rasterizer rounding can outweigh the area increment, so
+// retain the integer sweep for area monotonicity.
+void audit_blends(const char *file, int index, const vector<int> &gids) {
+    struct Result {
+        int samples = 0, first = 0, contacts = 0, winding = 0;
+    };
+    vector<Result> results(gids.size());
+#pragma omp parallel
+    {
+        Library lib;
+        Face font(lib.lib, file, index);
+        auto face = font.face;
+        qcheck::State base, active;
+        qcheck::Inspect tester;
+#pragma omp for schedule(dynamic)
+        for (int i = 0; i < int(gids.size()); ++i) {
+            auto &s = results[i];
+            set(face, 400);
+            inspect(face, gids[i], tester, base, true);
+            for (FT_Fixed x = -65536; x <= 65536; ++x) {
+                ftcheck(FT_Set_Var_Blend_Coordinates(face, 1, &x));
+                ftcheck(FT_Set_Pixel_Sizes(face, 0, 16384));
+                inspect(face, gids[i], tester, active, true);
+                ++s.samples;
+                if (active.signs != base.signs) ++s.winding;
+                if (active.has_new(base)) {
+                    if (!s.contacts) s.first = int(x);
+                    ++s.contacts;
+                }
+            }
+        }
+    }
+    std::cout << "gid\tsamples\tfirst\tnew_hits\twinding\n";
+    for (int i = 0; i < int(gids.size()); ++i) {
+        const auto &s = results[i];
+        std::cout << gids[i] << '\t' << s.samples << '\t' << s.first << '\t' << s.contacts << '\t'
+                  << s.winding << '\n';
+    }
+}
 } // namespace
 int main(int argc, char **argv) {
+    if (argc >= 5 && string(argv[3]) == "--blend") {
+        vector<int> gids;
+        for (int i = 4; i < argc; ++i) gids.push_back(std::stoi(argv[i]));
+        audit_blends(argv[1], std::stoi(argv[2]), gids);
+        return 0;
+    }
     if (argc != 6 && argc != 7) {
-        std::cerr << "usage: compact_audit FONT FACE STEP GEOMETRY_STEP OUT.tsv [GID_MASK]\n";
+        std::cerr << "usage: compact_audit FONT FACE STEP GEOMETRY_STEP OUT.tsv [GID_MASK]\n"
+                     "       compact_audit FONT FACE --blend GID [GID ...]\n";
         return 2;
     }
     int index = std::stoi(argv[2]), step = std::stoi(argv[3]), every = std::stoi(argv[4]);

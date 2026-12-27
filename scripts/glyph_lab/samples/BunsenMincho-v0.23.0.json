@@ -1,0 +1,390 @@
+{
+  "version": "0.23.0",
+  "previous": "BunsenMincho-v0.22.0.zip",
+  "previous_otc_sha256": "55d785ec6e740a0b959b1a1a9a16c5fc1196cbf8cf0f56c75aea181e888f1298",
+  "ledger_sha256": "b73bf87bf054fb164d116cb69bcce4383023f8a6f5d40a967a0d98b39bcd3db7",
+  "collection": {
+    "name": "BunsenMincho-VF.otc",
+    "sha256": "451f7be049e435080d3631e691c003200db5cc6c6e46fe7b9a92833df92d2cd9",
+    "bytes": 72383240,
+    "freetype_py": [
+      2,
+      13,
+      2
+    ],
+    "text_weights": [
+      300,
+      313,
+      341,
+      352,
+      383,
+      401,
+      450,
+      473,
+      500,
+      532,
+      557,
+      575,
+      600,
+      619,
+      658,
+      665,
+      690,
+      700
+    ],
+    "text_px_range": [
+      9,
+      64
+    ],
+    "offsets_26_6": [
+      [
+        0,
+        0
+      ],
+      [
+        16,
+        0
+      ],
+      [
+        32,
+        0
+      ],
+      [
+        -16,
+        0
+      ],
+      [
+        0,
+        -16
+      ],
+      [
+        0,
+        16
+      ],
+      [
+        16,
+        -16
+      ],
+      [
+        -16,
+        16
+      ],
+      [
+        32,
+        16
+      ]
+    ],
+    "faces": [
+      {
+        "offset": 20,
+        "bytes": 62112784,
+        "sha256": "1f8c69051906d33df5f22f616e6083c75e7cae2408f84930e4fe5437862c726a",
+        "tables": 21,
+        "face": "MJ",
+        "glyphs": 61360,
+        "changed": 48,
+        "points": 53,
+        "layout": {
+          "substitutions": {
+            "ivs": 11474,
+            "default": 122,
+            "jp90": 160,
+            "mj_pup": 10209,
+            "combining_pup": 202,
+            "horizontal": 76474,
+            "vertical": 76474,
+            "full_uvs": 11482
+          },
+          "advance_errors": {
+            "300": {
+              "h": 0,
+              "v": 0
+            },
+            "400": {
+              "h": 0,
+              "v": 0
+            },
+            "473": {
+              "h": 0,
+              "v": 0
+            },
+            "500": {
+              "h": 0,
+              "v": 0
+            },
+            "600": {
+              "h": 0,
+              "v": 0
+            },
+            "700": {
+              "h": 0,
+              "v": 0
+            }
+          }
+        },
+        "axis": {
+          "before": {
+            "original_hits": 81,
+            "new_hits": 48,
+            "winding": 0,
+            "reverse": 0,
+            "metrics": 712,
+            "count": 61360,
+            "new_hit_instances": 2880
+          },
+          "after": {
+            "original_hits": 81,
+            "new_hits": 0,
+            "winding": 0,
+            "reverse": 0,
+            "metrics": 712,
+            "count": 61360,
+            "new_hit_instances": 0
+          },
+          "normalized_after": {
+            "glyphs": 48,
+            "positions": 131073,
+            "new_hits": 0,
+            "winding": 0
+          }
+        },
+        "raster": {
+          "min_iou": 0.9998705261311461,
+          "max_relative_ink_change": 0.0001049333295786159,
+          "summary": {
+            "empty": 0,
+            "lost": 405,
+            "merged": 67,
+            "unmoved": 1,
+            "weight": 0,
+            "count": 61360,
+            "ink": 61350,
+            "blank": [
+              1,
+              2,
+              3,
+              217,
+              407,
+              1590,
+              1591,
+              1592,
+              1593,
+              1594
+            ],
+            "light": [
+              0.894892,
+              0.922644,
+              0.945714
+            ],
+            "bold": [
+              1.245322,
+              1.3551,
+              1.481518
+            ],
+            "by_weight": {
+              "500": 255,
+              "600": 183,
+              "700": 193,
+              "300": 252
+            }
+          },
+          "counter_warnings": 468,
+          "persistent_through": {
+            "256": 468,
+            "384": 50,
+            "512": 15,
+            "640": 0
+          },
+          "text_glyphs": 47,
+          "text_comparisons": 426384
+        }
+      },
+      {
+        "offset": 62112804,
+        "bytes": 10270436,
+        "sha256": "1a6e93eb119ab6b90e786142599795768666792985f77a37dc7588acbfd5c344",
+        "tables": 17,
+        "face": "GJ",
+        "glyphs": 9422,
+        "changed": 14,
+        "points": 14,
+        "layout": {
+          "substitutions": {
+            "horizontal": 9422,
+            "vertical": 9422
+          },
+          "advance_errors": {
+            "300": {
+              "h": 0,
+              "v": 0
+            },
+            "400": {
+              "h": 0,
+              "v": 0
+            },
+            "473": {
+              "h": 0,
+              "v": 0
+            },
+            "500": {
+              "h": 0,
+              "v": 0
+            },
+            "600": {
+              "h": 0,
+              "v": 0
+            },
+            "700": {
+              "h": 0,
+              "v": 0
+            }
+          }
+        },
+        "axis": {
+          "before": {
+            "original_hits": 54,
+            "new_hits": 14,
+            "winding": 0,
+            "reverse": 0,
+            "metrics": 0,
+            "count": 9422,
+            "new_hit_instances": 275
+          },
+          "after": {
+            "original_hits": 54,
+            "new_hits": 0,
+            "winding": 0,
+            "reverse": 0,
+            "metrics": 0,
+            "count": 9422,
+            "new_hit_instances": 0
+          },
+          "normalized_after": {
+            "glyphs": 14,
+            "positions": 131073,
+            "new_hits": 0,
+            "winding": 0
+          }
+        },
+        "raster": {
+          "min_iou": 0.9999507991253404,
+          "max_relative_ink_change": 4.682825004898028e-05,
+          "summary": {
+            "empty": 0,
+            "lost": 57,
+            "merged": 10,
+            "unmoved": 1,
+            "weight": 0,
+            "count": 9422,
+            "ink": 9421,
+            "blank": [
+              1
+            ],
+            "light": [
+              0.893969,
+              0.919927,
+              0.944384
+            ],
+            "bold": [
+              1.253247,
+              1.368236,
+              1.484775
+            ],
+            "by_weight": {
+              "300": 43,
+              "500": 28,
+              "600": 24,
+              "700": 23
+            }
+          },
+          "counter_warnings": 65,
+          "persistent_through": {
+            "256": 65,
+            "384": 9,
+            "512": 3,
+            "640": 0
+          },
+          "text_glyphs": 13,
+          "text_comparisons": 117936
+        }
+      }
+    ],
+    "variants": {
+      "bases": 5060,
+      "pairs": 8268,
+      "distinct_pairs": 8267,
+      "weights": {
+        "300": {
+          "identical": 4,
+          "near": 8
+        },
+        "400": {
+          "identical": 4,
+          "near": 33
+        },
+        "500": {
+          "identical": 4,
+          "near": 9
+        },
+        "600": {
+          "identical": 4,
+          "near": 7
+        },
+        "700": {
+          "identical": 4,
+          "near": 6
+        }
+      },
+      "source_identical": [
+        [
+          17369,
+          5663,
+          5664
+        ],
+        [
+          17378,
+          5672,
+          5673
+        ],
+        [
+          143693,
+          38304,
+          38305
+        ],
+        [
+          164121,
+          50660,
+          50661
+        ]
+      ],
+      "issues": []
+    },
+    "text_variants": {
+      "pairs": 10,
+      "aligned": {
+        "comparisons": 224560,
+        "identical_before": {
+          "gray": 0,
+          "binary": 5755
+        },
+        "identical_after": {
+          "gray": 0,
+          "binary": 5747
+        },
+        "new_matches": 0
+      },
+      "shifted": {
+        "comparisons": 80640,
+        "identical_before": {
+          "gray": 0,
+          "binary": 1865
+        },
+        "identical_after": {
+          "gray": 0,
+          "binary": 1863
+        },
+        "new_matches": 0
+      }
+    }
+  }
+}

@@ -39,6 +39,10 @@ ZIPを展開し、`BunsenGothic-VF.otc` をインストールしてください�
 
 「文選明朝」と「文選明朝 画面版」は [v0.22.0](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.22.0) から入手できます。拡張漢字を含む3面の文選KAGEゴシックは下表を参照してください。
 
+### 文選明朝 v0.23.0 通常版（公開前）
+
+標準の太さ400の字形を保ち、太さを変えると画が接触・交差する62字形を修正しました。[書体見本](scripts/glyph_lab/samples/BunsenMincho-v0.23.0.png) ・ [修正前後の拡大見本](scripts/glyph_lab/samples/BunsenMincho-v0.23.0-comparison.png) ・ [検査結果と再構築手順](scripts/glyph_lab/MINCHO.md)
+
 ### v0.14.0 の書体と旧名称
 
 [文選 v0.14.0 のダウンロード](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.14.0) ・ [文選 v0.13.0](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.13.0) ・ [オンラインの組見本](https://moji.sorane.dev/bunsen/) ・ [WindowsとmacOSでの書体選択](scripts/glyph_lab/FAMILIES.md#osでの書体選択と印刷) ・ [1つの書体名で使う設定とローカル当用版](scripts/glyph_lab/FALLBACK.md)
