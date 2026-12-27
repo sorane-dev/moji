@@ -370,3 +370,33 @@ python "$lab/gothic_proof.py" "$run/sharp.otc" --base "$base" --screen "$run/sha
   --edits "$run/strokes/edits.json" --edits-limit 2048 --gids 9463 57886 \
   --out "$run/strokes.html"
 ```
+
+## 条件付き拡散と一段補正の比較
+
+同じ明朝と、凍結したゴシック変換器の濃淡画像を条件にする。拡散の対象は教師のゴシックと変換器の出力の差。訓練では8段階のノイズ量を字ごとに選び、差分に正規ノイズを加え、元の教師画像を予測させる。最終段階では教師由来の成分がゼロになる。推論は入力とシードで決まる正規ノイズから開始し、DDIMの決定的な更新で段階を戻す。字を並べ替えたり、別のバッチに分けたりしても、字ごとの初期ノイズは変わらない。
+
+比較用の `direct` は同じ構造・チャンネル数・損失・教師ペアで学習する。差分の入力をゼロ、時刻を最終段階に固定し、1回の推論で補正する。拡散の訓練損失には途中段階の復元も含まれるので、両方式の損失値を直接比較しない。
+
+```bash
+cargo build --release -p moji-kage-ai-cli --features moji-kage-ai/wgpu \
+  --example glyph_transfer --example glyph_diffusion
+guide=(--device wgpu --data "$run/data" --model "$run/matched/epoch-004.bpk")
+python "$lab/gothic_diffusion.py" prepare "${guide[@]}" --noto --out "$run/coarse-noto"
+python "$lab/gothic_diffusion.py" prepare "${guide[@]}" --out "$run/coarse-ipa"
+python "$lab/gothic_bench.py" "${guide[@]}" --split valid --measure-style \
+  --out "$run/single.json"
+for method in diffusion direct; do
+  python "$lab/gothic_diffusion.py" train "${guide[@]}" --noto --method "$method" \
+    --guide "$run/coarse-noto" --lr .0012 --epochs 6 --out "$run/$method-noto"
+  python "$lab/gothic_diffusion.py" train "${guide[@]}" --method "$method" \
+    --initial "$run/$method-noto/epoch-006.bpk" --guide "$run/coarse-ipa" \
+    --lr .00065 --epochs 8 --out "$run/$method-ipa"
+  python "$lab/gothic_bench.py" "${guide[@]}" --split valid --measure-style \
+    --denoise "$run/$method-ipa/epoch-008.bpk" --baseline "$run/single.json" \
+    --out "$run/$method.json"
+done
+```
+
+- `prepare` と `train` は `train` または `noto-train` のみを使う。推論には訓練時の凍結モデルを指定し、チェックポイントの隣に `inputs.json`、`training.json`、`checkpoints.json` を置く。対応するデータやモデルのハッシュを検査する。
+- 拡散の `--steps` は1・2・4・8回から選び、既定は4回。`--temperature` は初期ノイズの倍率で既定は1。ゼロにした結果はノイズなしの対照実験と明記する。`--sample-seed` は既定133。`--strength` は元の予測に混ぜる補正後の比率で既定は1。
+- `--measure-style` で通常の構造・接続・一致率に加え、TrueTypeにした輪郭の直線率、直角、幅、画間の教師との差を集計する。空の出力が1字でもあれば書風の集計を無効とする。側ごとの比較には同じ部首分割・原字・教師を使う。採用候補は別途、実際のOTCの保存後に太さ軸、本文サイズ、字形指定を再検査する。

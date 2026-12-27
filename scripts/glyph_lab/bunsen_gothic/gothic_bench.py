@@ -14,6 +14,7 @@ import numpy as np
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 
 if __package__:
+    from . import gothic_diffusion as diffusion
     from .build_full_gothic import run_glyph_transfer
     from .gothic_contacts import assign, contact_errors
     from .gothic_data import ROOT, digest, kana_family, noto_face, save
@@ -30,6 +31,7 @@ if __package__:
     from .gothic_train import TRANSFER, masks, read_split
     from .gothic_views import average
 else:
+    import gothic_diffusion as diffusion
     from build_full_gothic import run_glyph_transfer
     from gothic_contacts import assign, contact_errors
     from gothic_data import ROOT, digest, kana_family, noto_face, save
@@ -59,18 +61,22 @@ def predict(
     shifted=False,
     wide=False,
     blend=None,
+    denoise=None,
 ):
     if not models:
         raise ValueError("Expected at least one model")
 
     def run(model, data, network):
         def once(x):
-            return run_glyph_transfer(
+            raw = run_glyph_transfer(
                 model, x, device=device, binary=transfer, wide=network
             )
+            return denoise(x, raw, device) if denoise else raw
 
         return average(once, data) if shifted else once(data)
 
+    if denoise is not None and (len(models) != 1 or blend or wide):
+        raise ValueError("Denoising requires one standard guide")
     if blend is not None and (wide or not 0 < blend[1] < 1):
         raise ValueError(
             "The wide teacher requires a normal quad and a weight in (0,1)"
@@ -102,6 +108,7 @@ def inputs(
     wide=False,
     shifted=False,
     blend=None,
+    denoise=None,
 ):
     """No teacher data is passed to the fitter, even for rescue candidates."""
     if len(ids) != len(source) or len(predictions) != len(ids):
@@ -132,6 +139,7 @@ def inputs(
                     wide=wide,
                     shifted=shifted,
                     blend=blend,
+                    denoise=denoise,
                 ),
                 strict=True,
             )
@@ -196,7 +204,7 @@ def fit_one(record):
     return old.glyph, "kept-" + old.params.get("image", "standard")
 
 
-def metrics(rows, src, pred, teacher, out, *, kana=False, noto=False):
+def metrics(rows, src, pred, teacher, out, *, kana=False, noto=False, style=False):
     actual = compile_face([row[0] for row in out])
     measured = []
     for i, (row, x, y, (_, status)) in enumerate(
@@ -232,6 +240,13 @@ def metrics(rows, src, pred, teacher, out, *, kana=False, noto=False):
             lost=bool(white.lost or black.lost),
         )
         record.update(contact_errors(x, ref, got))
+        if style:
+            if __package__:
+                from .gothic_style import measure
+            else:
+                from gothic_style import measure
+            record["style"] = measure(got).round(7).tolist() if ink(got) else None
+            record["teacher_style"] = measure(ref).round(7).tolist()
         measured.append(record)
     return measured
 
@@ -249,6 +264,30 @@ def summarize(rows):
             if not all(k in r for r in rows):
                 raise ValueError("Incomplete contact evaluation")
             counts[k] = sum(r[k] for r in rows)
+    if any("style" in r for r in rows):
+        if __package__:
+            from .gothic_style import FEATURES
+        else:
+            from gothic_style import FEATURES
+        if not all("style" in r and "teacher_style" in r for r in rows):
+            raise ValueError("Incomplete style measurements")
+        # A blank fit is a failed comparison. Never silently exclude it.
+        if all(r["style"] is not None for r in rows):
+            v = np.array([[r["style"], r["teacher_style"]] for r in rows])
+            if v.shape != (len(rows), 2, len(FEATURES)) or not np.isfinite(v).all():
+                raise ValueError("Invalid style measurements")
+            counts["style"] = {
+                name: {
+                    "candidate": round(float(a), 7),
+                    "teacher": round(float(b), 7),
+                    "error": round(float(e), 7),
+                }
+                for name, (a, b), e in zip(
+                    FEATURES, v.mean(0).T, abs(v[:, 0] - v[:, 1]).mean(0), strict=True
+                )
+            }
+        else:
+            counts["style"] = None
     return {
         "count": len(rows),
         "methods": dict(Counter(r["status"] for r in rows)),
@@ -308,6 +347,8 @@ def compare(base, test):
 
 def evaluate(args):
     manifest = json.loads((args.data / "manifest.json").read_text())
+    denoise = diffusion.sampler(args)
+    settings = denoise.describe() if denoise else None
     part = args.split
     rows = read_split(args.data, part)
     blend = (args.blend_wide, args.wide_weight) if args.blend_wide else None
@@ -351,6 +392,7 @@ def evaluate(args):
                 wide=args.wide,
                 shifted=args.shifted,
                 blend=blend,
+                denoise=denoise,
             )
             batches.append(pred)
             jobs = inputs(
@@ -365,6 +407,7 @@ def evaluate(args):
                 wide=args.wide,
                 shifted=args.shifted,
                 blend=blend,
+                denoise=denoise,
             )
             references = [None] * len(x)
             if args.preserve:
@@ -398,7 +441,18 @@ def evaluate(args):
             )
     if args.corridors and digest(args.corridors) != feature_hash:
         raise ValueError("Contact features changed during evaluation")
-    scored = metrics(rows, src, np.vstack(batches), teacher, data, kana=kana, noto=noto)
+    if denoise and denoise.describe() != settings:
+        raise ValueError("Denoising inputs changed during evaluation")
+    scored = metrics(
+        rows,
+        src,
+        np.vstack(batches),
+        teacher,
+        data,
+        kana=kana,
+        noto=noto,
+        style=args.measure_style,
+    )
     return {
         "sample": {
             "split": part,
@@ -417,6 +471,7 @@ def evaluate(args):
         if blend
         else None,
         "corridors": feature_hash,
+        "denoise": settings,
         "preserve": args.preserve,
         "summary": summarize(scored),
         "rows": scored,
@@ -476,6 +531,12 @@ def main():
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--baseline", type=Path)
     p.add_argument("--require-improvement", action="store_true")
+    p.add_argument(
+        "--measure-style",
+        action="store_true",
+        help="Also compare the fitted strokes with the held-out teacher",
+    )
+    diffusion.sampling_options(p)
     args = p.parse_args()
     if (args.blend_wide and args.wide) or (
         args.wide_weight is not None and not args.blend_wide
@@ -485,8 +546,8 @@ def main():
         args.wide_weight = 0.5
     if not 0 < args.wide_weight < 1:
         p.error("--wide-weight must be in (0,1)")
-    if args.preserve and not args.blend_wide:
-        p.error("--preserve requires --blend-wide")
+    if args.preserve and not (args.blend_wide or args.denoise):
+        p.error("--preserve requires --blend-wide or --denoise")
     if args.corridors and (args.cut != 120.0 or args.unfiltered):
         p.error("Contact retries require the stabilized fit at cut 120")
     if args.require_improvement and not args.baseline:
