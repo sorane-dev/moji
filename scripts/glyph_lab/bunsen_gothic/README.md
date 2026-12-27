@@ -434,3 +434,32 @@ python "$lab/gothic_collection.py" "$run/sharp.otc" --mj "$run/retry" --out "$ru
 ```
 
 最大3通りの補正を試し、各6段階まで範囲を広げる。元の接続関係・白抜き・予測マスクへの適合性を確認し、学習した書風の推定値への距離が縮んだ候補だけを、保存後の検査に進める。複数の補正を続けて使う場合は、各段階で直前のOTCに対して新しく候補を判定する。対象のOTCが違う補正は適用できない。
+
+## 符号付き距離場の比較
+
+同じ予測に対して、輪郭の内側を正、外側を負とする近似符号付き距離場を学習する。比較用の `coverage` とどちらも2チャンネルで、凍結モデルの出力と明朝の原字を入力する。太さ400・256pxで輪郭から6pxを超える距離は打ち切る。半透明な画素は被覆率で境界位置を近似する。復元時の濃淡の遷移幅は `--field-width` で指定し、既定は3pxとする。
+
+```bash
+for domain in noto ipa; do
+  opts=()
+  if [[ "$domain" == noto ]]; then opts=(--noto); fi
+  python "$lab/gothic_distance.py" encode "${guide[@]}" "${opts[@]}" \
+    --guide "$run/coarse-$domain" --out "$run/fields-$domain"
+done
+for rep in distance coverage; do
+  initial=()
+  for domain in noto ipa; do
+    opts=(--epochs 8 --lr .00065)
+    if [[ "$domain" == noto ]]; then opts=(--noto --epochs 6 --lr .0012); fi
+    if [[ "$rep" == distance ]]; then opts+=(--fields "$run/fields-$domain"); fi
+    python "$lab/gothic_distance.py" train "${guide[@]}" "${opts[@]}" "${initial[@]}" \
+      --representation "$rep" --guide "$run/coarse-$domain" --out "$run/$rep-$domain"
+    initial=(--initial "$run/$rep-noto/epoch-006.bpk")
+  done
+  python "$lab/gothic_bench.py" "${guide[@]}" --split valid --measure-style \
+    --denoise "$run/$rep-ipa/epoch-008.bpk" --baseline "$run/single.json" \
+    --out "$run/$rep.json"
+done
+```
+
+`--denoise` は学習記録から方式を選ぶ。距離場・被覆率のモデルには時間段階・温度・乱数の指定はできない。訓練データ、凍結モデル、表現の種類、距離の範囲とチェックポイントのハッシュを照合する。距離場は学習用画像だけから作り、推論時には新しい原字とその予測をそれぞれ距離場に変換する。

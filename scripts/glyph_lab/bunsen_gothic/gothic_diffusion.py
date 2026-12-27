@@ -105,10 +105,17 @@ class Sampler:
 
 def sampler(args):
     """Bind the held-out experiment to the frozen guide and trained architecture."""
+    width = getattr(args, "field_width", None)
     if not args.denoise:
         if any(
             x is not None
-            for x in (args.steps, args.temperature, args.strength, args.sample_seed)
+            for x in (
+                args.steps,
+                args.temperature,
+                args.strength,
+                args.sample_seed,
+                width,
+            )
         ):
             raise ValueError("Sampling parameters require --denoise")
         return None
@@ -117,6 +124,26 @@ def sampler(args):
     path = args.denoise
     folder = path.parent
     info = json.loads((folder / "inputs.json").read_text())
+    if "representation" in info:
+        if __package__:
+            from .gothic_distance import Corrector, metadata
+        else:
+            from gothic_distance import Corrector, metadata
+        settings = metadata(path, args.model[0], args.data)
+        if any(x is not None for x in (args.steps, args.temperature, args.sample_seed)):
+            raise ValueError("Field corrections have no sampling schedule")
+        if width is not None and settings["representation"] != "distance":
+            raise ValueError("Only distance fields support transition widths")
+        return Corrector(
+            path,
+            settings["representation"],
+            settings["wide"],
+            args.transfer,
+            width=3.0 if width is None else width,
+            strength=1.0 if args.strength is None else args.strength,
+        )
+    if width is not None:
+        raise ValueError("A transition width requires a distance checkpoint")
     keys = json.loads((folder / "checkpoints.json").read_text())
     logs = json.loads((folder / "training.json").read_text())
     index = int(path.stem.removeprefix("epoch-"))
@@ -155,6 +182,11 @@ def sampling_options(p):
     p.add_argument("--steps", type=int, choices=(1, 2, 4, 8))
     p.add_argument("--temperature", type=float)
     p.add_argument("--strength", type=float)
+    p.add_argument(
+        "--field-width",
+        type=float,
+        help="Coverage transition width of a distance field in 256px em pixels",
+    )
     p.add_argument("--sample-seed", type=int)
 
 
