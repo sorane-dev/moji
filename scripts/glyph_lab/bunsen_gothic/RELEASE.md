@@ -27,6 +27,15 @@ cmp BunsenGothic-v0.23.0/BunsenGothic-VF.otc rebuilt.otc
 - `MJ/sources.tsv` の `tier_v022` は前版での分類。`regular` と `layers` に再構築方法と補正段階を記す。IPAex由来の部品を移した場合、`mj_donor_gid` は移植元のMJ面のGIDを指す。部品の位置補正値は256px換算の横方向・縦方向の順。縦の正方向は画像の下。
 - `GJ/sources.tsv` では、[v0.14.0 の文選KAGEゴシック](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.14.0) のGJ面と現行のグリフ順・文字対応表を照合し、元の9,422件に同版の結合PUP 202件の由来を加える。
 
+### Pythonでウェイト名を確認する
+
+`freetype-py==2.5.1` では `Face.get_variation_info()` がGJ面のRegularの名前を取得するとき、優先順位に含まれていない日本語と英語を比較して `TypeError` になることがある。v0.22.0でも再現する。`CODE/gothic_names.py` の `LocalizedFace` はフォント内の言語に順位を付けてから名前を取得する。日本語のファミリー名、各インスタンスのID、ウェイト軸は維持している。
+
+```bash
+.venv/bin/python -m pip install freetype-py==2.5.1
+.venv/bin/python "$source_dir/CODE/gothic_names.py" rebuilt.otc
+```
+
 ## 検査済みの校正版から配布物を作る
 
 パッケージ作成はリポジトリのルートで行う。入力の準備は [学習と検査](README.md) を参照。下記で `run` は作業ディレクトリ、`proof` は最終校正版、`previous` は展開した v0.22.0 のOTC。`compact_audit` は通常の全ウェイト検査と同じ実行ファイルを使う。フォント生成用Python環境を有効にする。

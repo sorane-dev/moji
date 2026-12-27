@@ -6,6 +6,7 @@ import csv
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 from zipfile import ZipFile
 
@@ -119,6 +120,16 @@ class DistributionTests(unittest.TestCase):
         path.write_bytes(b"different")
         with self.assertRaisesRegex(ValueError, "Unrelated"):
             package.sample(path, "tested")
+
+    def test_languages_include_all_localized_sfnt_keys_without_duplicates(self):
+        keys = [(3, 1, 1041), (3, 1, 1033), (1, 0, 11), (0, 4, 0), (3, 1, 1041)]
+        order = package.names.languages(
+            SimpleNamespace(platform_id=a, encoding_id=b, language_id=c)
+            for a, b, c in keys
+        )
+        self.assertEqual(order[:2], ((3, 1, 1033), (3, 1, 1041)))
+        self.assertEqual(len(order), len(set(order)))
+        self.assertTrue(set(keys).issubset(order))
 
     def test_topology_checks_are_bound_to_output_and_accepted_ids(self):
         a = self.root / "separate-edits"

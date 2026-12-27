@@ -14,10 +14,12 @@ from fontTools.ttLib import TTCollection
 
 if __package__:
     from . import gothic_ledger as ledger
+    from . import gothic_names as names
     from . import gothic_release as release
     from .gothic_release import digest, read, require, save
 else:
     import gothic_ledger as ledger
+    import gothic_names as names
     import gothic_release as release
     from gothic_release import digest, read, require, save
 
@@ -132,6 +134,12 @@ MJ/Original/ に原版、MJ/REPLACE.txt に差し替え手順があります。
 MJの tier_v022 は前版の分類です。codes は直接符号化された文字を示します。
 regular は標準の太さの作成方法、layers は補正を採用した段階です。IPAex部品を使った場合は
 移植元のMJ面のグリフ番号、部位、位置の追加補正量（256px換算）も記録しています。
+ウェイト名をPythonから確認する場合
+freetype-py 2.5.1 の get_variation_info() では、GJ面のRegularの日英の名前を並べる際に
+TypeError が出ることがあります。言語順を明示する例を CODE/gothic_names.py に収録しました。
+  python -m pip install freetype-py==2.5.1
+  python CODE/gothic_names.py BunsenGothic-VF.otc
+インストールとソースからの再構築にはこの追加パッケージは不要です。
 コードの利用条件は CODE/LICENSE をご参照ください。
 SHA256SUMS.txt には同じディレクトリ内の配布ファイルの照合値を収録しています。
 """
@@ -305,8 +313,10 @@ def package(args):
         for key in ("LICENSE", "LICENSE-MIT", "LICENSE-APACHE"):
             shutil.copyfile(ROOT / key, code / key)
         shutil.copyfile(Path(release.__file__), code / "gothic_release.py")
+        shutil.copyfile(Path(names.__file__), code / "gothic_names.py")
         qa = common / "QA"
         qa.mkdir()
+        info["named_instances"] = names.inspect_weights(path)
         save(qa / "verification.json", info)
         save(qa / "checks.json", checks)
         save(qa / "promotion.json", promotion)
