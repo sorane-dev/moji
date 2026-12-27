@@ -145,6 +145,71 @@ def measure_block(job):
     return rows
 
 
+def columns():
+    return ["gid", "reference"] + [
+        f"{role}_{weight}_{size}_{stat}"
+        for role in ("base", "candidate")
+        for weight in WEIGHTS
+        for size in SIZES
+        for stat in ("lost", "merged")
+    ]
+
+
+def screen_ids(plan):
+    return [
+        i
+        for i, (domain, name) in plan.items()
+        if domain == "general" and name.startswith("mj")
+    ]
+
+
+def read_screen(folder, expected, hashes):
+    """Check every GID, count and input hash before using screen statistics."""
+    summary = json.loads((folder / "screen.json").read_text())
+    table = folder / "screen.tsv"
+    if (
+        summary["sources"] != hashes
+        or summary["sample"] != len(expected)
+        or summary["freetype"] != list(ft.version())
+        or not expected
+        or summary["tsv"] != digest(table)
+    ):
+        raise ValueError("Screen inputs, sample or digest differ")
+    keys = columns()
+    with table.open(newline="") as f:
+        reader = csv.reader(f, delimiter="\t")
+        if next(reader, []) != keys:
+            raise ValueError("Unexpected screen columns")
+        values = np.array(list(reader), dtype=np.int64)
+    if (
+        values.shape != (len(expected), len(keys))
+        or not np.array_equal(values[:, 0], expected)
+        or (values < 0).any()
+        or (values[:, 1:] > (256 + PAD * 2) ** 2).any()
+        or (values[:, 2::2] + values[:, 3::2] > values[:, 1:2]).any()
+    ):
+        raise ValueError("Invalid screen GIDs or counts")
+    for key, totals in (
+        ("components", values[:, 1:].sum(axis=0)),
+        ("glyphs", np.count_nonzero(values[:, 1:], axis=0)),
+    ):
+        if dict(zip(keys[1:], totals.tolist(), strict=True)) != summary[key]:
+            raise ValueError("Inconsistent screen totals")
+    if summary["tsv"] != digest(table):
+        raise ValueError("Screen changed during inspection")
+    return summary, values
+
+
+def regressions(summary):
+    totals = summary["components"]
+    return [
+        key.removeprefix("candidate_")
+        for key in columns()
+        if key.startswith("candidate_")
+        and totals[key] > totals[key.replace("candidate_", "base_")]
+    ]
+
+
 def run(args):
     sources = Sources(args.proto)
     paths = (sources.mj, args.base, args.font)
@@ -157,11 +222,7 @@ def run(args):
                     or original["head"].unitsPerEm != other["head"].unitsPerEm
                 ):
                     raise ValueError("Different reference order or em")
-    ids = [
-        i
-        for i, (domain, name) in sources.plan().items()
-        if domain == "general" and name.startswith("mj")
-    ]
+    ids = screen_ids(sources.plan())
     if args.limit:
         ids = ids[: args.limit]
     if not ids:
@@ -169,13 +230,7 @@ def run(args):
     args.out.mkdir(parents=True, exist_ok=True)
     totals = Counter()
     affected = Counter()
-    fields = ["gid", "reference"] + [
-        f"{role}_{weight}_{size}_{stat}"
-        for role in ("base", "candidate")
-        for weight in WEIGHTS
-        for size in SIZES
-        for stat in ("lost", "merged")
-    ]
+    fields = columns()
     with tempfile.TemporaryDirectory(dir=args.out) as temp:
         target = Path(temp) / "screen.tsv"
         count = 0

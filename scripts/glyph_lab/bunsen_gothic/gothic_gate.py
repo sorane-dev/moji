@@ -13,6 +13,8 @@ if __package__:
     from .audit_gothic import CASES, audit
     from .classify_ipamj import build_reach
     from .gothic_data import ROOT, digest, save
+    from .gothic_feedback import review_status
+    from .gothic_screen import read_screen, regressions, screen_ids
     from .gothic_sources import Sources
     from .gothic_spikes import find
     from .gothic_sweep import GEOMETRY, pixel_failures, summarize_native, verify_reports
@@ -20,6 +22,8 @@ else:
     from audit_gothic import CASES, audit
     from classify_ipamj import build_reach
     from gothic_data import ROOT, digest, save
+    from gothic_feedback import review_status
+    from gothic_screen import read_screen, regressions, screen_ids
     from gothic_sources import Sources
     from gothic_spikes import find
     from gothic_sweep import GEOMETRY, pixel_failures, summarize_native, verify_reports
@@ -205,6 +209,21 @@ def verify(args):
                 face["sweep"] = checks
                 failed.extend(f"face-{i}-{key}" for key in checks["failed"])
             result[f"face-{i}"] = face
+    if args.screen:
+        hashes = {
+            "candidate": result["sha256"],
+            "base": result["base"],
+            "source": digest(ss.mj),
+        }
+        summary, _ = read_screen(args.screen, screen_ids(plan), hashes)
+        result["screen"] = summary
+        failed.extend("screen-" + key for key in regressions(summary))
+    if args.review:
+        counts = tuple(result[f"face-{i}"]["count"] for i in range(2))
+        reviews = review_status(args.review, counts, result["base"], result["sha256"])
+        result["reviews"] = reviews
+        if reviews["fix"]:
+            failed.append("review")
     regression = audit(args.font, ss.mj, CASES)
     result["regressions"] = {k: v for k, v in regression.items() if k != "rows"}
     if regression["flagged"]:
@@ -223,12 +242,25 @@ def main():
     p.add_argument("--base", type=Path, required=True)
     p.add_argument("--proto", type=Path, default=ROOT)
     p.add_argument("--sweep", type=Path)
+    p.add_argument(
+        "--screen", type=Path, help="Check all text-size totals against the baseline"
+    )
+    p.add_argument(
+        "--review",
+        type=Path,
+        action="append",
+        default=[],
+        help="Apply exported review decisions (repeatable)",
+    )
     p.add_argument("--report", type=Path, required=True)
     p.add_argument("--report-only", action="store_true")
     args = p.parse_args()
     if not args.sweep and not args.report_only:
         p.error("Supply the final --sweep directory or use --report-only")
-    if args.report.resolve() in (args.base.resolve(), args.font.resolve()):
+    protected = [args.base, args.font, *args.review]
+    if args.screen:
+        protected.extend(args.screen / n for n in ("screen.json", "screen.tsv"))
+    if args.report.resolve() in {p.resolve() for p in protected}:
         p.error("Use a separate report file")
     args.report.parent.mkdir(parents=True, exist_ok=True)
     return int(bool(verify(args)) and not args.report_only)

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import csv
 import io
 import json
 import math
@@ -39,8 +38,11 @@ if __package__:
         WEIGHTS,
         Enclosures,
         changes,
+        columns,
         observed,
         problem_areas,
+        read_screen,
+        screen_ids,
     )
     from .gothic_sources import Sources
     from .gothic_spikes import marks
@@ -63,8 +65,11 @@ else:
         WEIGHTS,
         Enclosures,
         changes,
+        columns,
         observed,
         problem_areas,
+        read_screen,
+        screen_ids,
     )
     from gothic_sources import Sources
     from gothic_spikes import marks
@@ -168,9 +173,18 @@ def taper(distance, strength, radius):
     return (1.0 - strength * (1.0 - t * t * (3.0 - 2.0 * t)))[:, None]
 
 
-def variants(e, ref, reg, bad, divide):
+def tuning_sizes(divide, individual):
+    if divide:
+        return SIZES if individual else (16,)
+    return (32, 64)
+
+
+def variants(e, ref, reg, bad, divide, individual):
     g = e.glyph
-    targets = {w: bad[w, 16] if divide else bad[w, 32] | bad[w, 64] for w in WEIGHTS}
+    sizes = tuning_sizes(divide, individual)
+    targets = {
+        w: np.logical_or.reduce([bad[w, size] for size in sizes]) for w in WEIGHTS
+    }
     selected = np.any(np.stack(list(targets.values())), axis=0)
     if not selected.any():
         return
@@ -181,7 +195,10 @@ def variants(e, ref, reg, bad, divide):
     moves = [
         (tv, expanded(g, tv), 700 if tv.axes["wght"][1] > 0 else 300) for tv in e.moves
     ]
-    for gain in (0.0, 0.6, 1.0, 1.35):
+    gains = (
+        (0.0, 0.3, 0.6, 1.0, 1.35) if divide and individual else (0.0, 0.6, 1.0, 1.35)
+    )
+    for gain in gains:
         if not gain:
             trial = g
         elif delta is not None:
@@ -289,7 +306,8 @@ def choose(job):
     before, bad = scan(fs, i, ref, divide)
     # A change to one small counter should not prevent another counter in the
     # same glyph from being repaired. Process the most widely lost ones first.
-    priority = np.sum([bad[w, s] for w in WEIGHTS for s in (32, 64)], axis=0)
+    sizes = tuning_sizes(divide, individual)
+    priority = np.sum([bad[w, s] for w in WEIGHTS for s in sizes], axis=0)
     order = (
         sorted(
             np.flatnonzero(priority), key=lambda k: (-int(priority[k]), ref.areas[k])
@@ -307,7 +325,7 @@ def choose(job):
             if k is None
             else {t: ids & (np.arange(ref.count) == k) for t, ids in bad.items()}
         )
-        options = list(variants(e, ref, reg, local, divide))
+        options = list(variants(e, ref, reg, local, divide, individual))
         if not options:
             continue
         actual = candidate_faces(src, options)
@@ -346,36 +364,23 @@ def choose(job):
     return i, (e, stats)
 
 
-def select(folder, proto, path, divide):
+def select(folder, proto, path, divide, individual):
     report = json.loads((folder / "screen.json").read_text())
-    data = folder / "screen.tsv"
-    if (
-        report["sources"]["candidate"] != digest(path)
-        or report["sources"]["source"] != digest(Sources(proto).mj)
-        or report["tsv"] != digest(data)
-        or report["freetype"] != list(ft.version())
-    ):
-        raise ValueError("Screen inspection is for different inputs")
-    expected = [
-        i
-        for i, (domain, name) in Sources(proto).plan().items()
-        if domain == "general" and name.startswith("mj")
+    source = Sources(proto)
+    hashes = {
+        "candidate": digest(path),
+        "source": digest(source.mj),
+        "base": report["sources"]["base"],
+    }
+    _, values = read_screen(folder, screen_ids(source.plan()), hashes)
+    fields = [
+        f"candidate_{w}_{s}_{kind}"
+        for w in WEIGHTS
+        for s in tuning_sizes(divide, individual)
+        for kind in (("merged",) if divide else ("lost", "merged"))
     ]
-    fields = (
-        [f"candidate_{w}_16_merged" for w in WEIGHTS]
-        if divide
-        else [
-            f"candidate_{w}_{s}_{k}"
-            for w in WEIGHTS
-            for s in (32, 64)
-            for k in ("lost", "merged")
-        ]
-    )
-    with data.open() as f:
-        rows = list(csv.DictReader(f, delimiter="\t"))
-    if [int(r["gid"]) for r in rows] != expected:
-        raise ValueError("Incomplete screen inspection")
-    return [int(r["gid"]) for r in rows if any(int(r[key]) for key in fields)]
+    wanted = [columns().index(name) for name in fields]
+    return values[values[:, wanted].any(axis=1), 0].tolist()
 
 
 def targets(root, ids):
@@ -407,7 +412,7 @@ def targets(root, ids):
 def run(args):
     start = time.monotonic()
     font_hash = digest(args.font)
-    ids = select(args.screen, args.proto, args.font, args.divide)
+    ids = select(args.screen, args.proto, args.font, args.divide, args.individual)
     if args.limit:
         ids = ids[: args.limit]
     if not ids:
@@ -479,16 +484,15 @@ def main():
     p.add_argument("--regular", type=Path, required=True)
     p.add_argument("--screen", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
-    mode = p.add_mutually_exclusive_group()
-    mode.add_argument(
+    p.add_argument(
         "--individual",
         action="store_true",
-        help="Try 32/64px repairs one counter at a time",
+        help="Try repairs one counter at a time",
     )
-    mode.add_argument(
+    p.add_argument(
         "--divide",
         action="store_true",
-        help="Protect the stroke between conflated counters at 16px",
+        help="Protect separating strokes at 16px (16/32/64px with --individual)",
     )
     p.add_argument("--binary", type=Path)
     p.add_argument("--workers", type=int, default=4)

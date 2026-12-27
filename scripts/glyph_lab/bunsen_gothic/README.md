@@ -218,3 +218,22 @@ python "$lab/gothic_screen.py" "$final" --base "$base" --out "$candidate/final-s
 ```
 
 すべての候補を光学補正前のファイルと比較する。基本の3サイズと追加の20条件では各条件で消失・結合が増えないことを求める。さらに10サイズと28通りの表示位置を加え、その38条件では太さごとの消失の合計、結合の合計のどちらも増えないことを求める。全61条件、各3ウェイトで、別々に見えていた2領域が一つになる案を除外する。合格した候補から字ごとに最大1案を採り、再度401ウェイトと5ウェイトの実描画を検査する。選定条件による偏りがあるため、この結果を別の描画環境での保証には使わない。
+
+最後に細い画が途切れた箇所だけ再度検査したい場合は、採用済みの字に対して `--divide --individual` を併用する。16・32・64pxで囲み同士がつながる例をすべて拾い、白い部分を小さくする量を3割に抑えた案も試す。前の案も残して、同じ出発点から比較し直す。
+
+```bash
+python "$lab/gothic_optical.py" "$final" --regular "$candidate" \
+  --screen "$candidate/final-screen" --divide --individual --out "$candidate/separations"
+python "$lab/gothic_stability.py" "$font" \
+  --stage "$font" "$candidate/accepted" --stage "$final" "$candidate/separations" \
+  --out "$candidate/accepted-2"
+next="$candidate/next.otc"
+python "$lab/gothic_collection.py" "$font" --mj "$candidate/accepted-2" --out "$next"
+python "$lab/rebuild_gothic.py" verify "${rebuild[@]}" --base "$next"
+python "$lab/gothic_sweep.py" "$next" --out "$candidate/checks-2"
+python "$lab/gothic_screen.py" "$next" --base "$base" --out "$candidate/screen-next"
+python "$lab/gothic_gate.py" "$next" --base "$base" --sweep "$candidate/checks-2" \
+  --screen "$candidate/screen-next" --report "$candidate/gate-2.json"
+```
+
+`gothic_gate.py --screen` は原字・旧版・新版のハッシュ、FreeTypeの版、全対象GIDの順序、TSVのハッシュと集計を検証する。3ウェイト×3サイズで囲みの消失・結合の総数を別々に比較し、18項目のうち一つでも悪化したら不合格とする。集計での改善と個別の文字の改善は別に見る。小さな字で警告が残る場合は、実際に使うレンダラーで対照する。
