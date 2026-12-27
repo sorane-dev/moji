@@ -10,6 +10,9 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from zipfile import ZipFile
 
+from fontTools.fontBuilder import FontBuilder
+from fontTools.ttLib import TTCollection
+
 if __package__:
     from . import gothic_ledger as ledger
     from . import gothic_package as package
@@ -25,6 +28,32 @@ class DistributionTests(unittest.TestCase):
         td = tempfile.TemporaryDirectory()
         self.addCleanup(td.cleanup)
         self.root = Path(td.name)
+
+    def test_each_face_keeps_a_valid_checksum_after_extraction(self):
+        path = self.root / "both.otc"
+        bundle = TTCollection()
+        for name in ("MJ", "GJ"):
+            fb = FontBuilder(1000)
+            fb.setupGlyphOrder([".notdef"])
+            fb.setupNameTable({"familyName": name})
+            fb.font["maxp"].numGlyphs = 1
+            bundle.fonts.append(fb.font)
+        checks = [{"tables": 3, "glyphs": 1}] * 2
+        package.release.save_collection(bundle, path)
+        with TTCollection(path, lazy=True) as fonts:
+            faces = package.face_details(path, fonts, checks)
+            self.assertEqual(faces[0]["offset"], 20)
+            self.assertEqual(faces[1]["offset"], 20 + faces[0]["bytes"])
+            self.assertNotEqual(faces[0]["sha256"], faces[1]["sha256"])
+            offset = fonts[1].reader.tables["head"].offset + 8
+        data = bytearray(path.read_bytes())
+        data[offset] ^= 1
+        path.write_bytes(data)
+        with (
+            TTCollection(path, lazy=True) as fonts,
+            self.assertRaisesRegex(ValueError, "checksum for face 1"),
+        ):
+            package.face_details(path, fonts, checks)
 
     def test_reproducible_archives_with_complete_checksums(self):
         d = self.root / "Bundle"

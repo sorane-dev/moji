@@ -56,6 +56,8 @@ python "$lab/gothic_specimen.py" "$dist"
 
 `promote` は字形や組版を再計算せずに、正式版の名前と版番号を設定する。過去のリリースと同じファミリー名を復元し、Mac・Windowsの内部識別子と名前付きインスタンスを揃える。`--epoch` はUNIX秒。指定しなければ実行時刻を使い、再構築時には `Sources/sources.json` に保存した値を使う。両面の `name` と `head` 以外の全テーブルを校正版とバイト単位で比較する。`head` は版番号、更新時刻、チェックサム調整値だけを変更できる。
 
+OTCから面を取り出すと、全テーブルの位置が各面の開始位置だけ小さくなる。その差を含めて `head.checkSumAdjustment` を設定し、[OpenTypeのチェックサム仕様](https://learn.microsoft.com/en-us/typography/opentype/spec/otff#calculating-checksums) に基づき、分割後の各TTFの総和が `0xB1B0AFBA` になることを検査する。面ごとのサイズとSHA-256は `QA/verification.json` の `collection.faces` にある。リポジトリで `python scripts/glyph_lab/compact_collection.py "$font" --split "$dist/parts"` を実行すると両面を取り出せる。
+
 正式名に変えたファイルで全字の検査を繰り返す。校正版の検査ファイルを流用するとOTCのハッシュ照合で失敗する。
 
 ```bash

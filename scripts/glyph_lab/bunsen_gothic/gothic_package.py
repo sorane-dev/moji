@@ -5,12 +5,14 @@ from __future__ import annotations
 import argparse
 import hashlib
 import shutil
+import sys
 import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 
 from fontTools.ttLib import TTCollection
+from fontTools.ttLib.sfnt import calcChecksum
 
 if __package__:
     from . import gothic_ledger as ledger
@@ -266,6 +268,44 @@ def sample(path, font_hash):
     return report
 
 
+def face_details(path, fonts, checks):
+    """Retain the v0.22 verification fields and enforce independently extractable faces."""
+    # compact_collection also imports the sibling duo_otc module.
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    try:
+        from compact_collection import inspect
+    finally:
+        sys.path.pop(0)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        stats = inspect(path, folder)
+        for i, area in enumerate(stats):
+            part = folder / str(i)
+            require(
+                digest(part) == area["sha256"]
+                and calcChecksum(part.read_bytes()) == release.SFNT_CHECKSUM,
+                f"Invalid standalone checksum for face {i}",
+            )
+    result = []
+    for font, area, check in zip(fonts.fonts, stats, checks, strict=True):
+        require(
+            check["tables"] == area["tables"]
+            and check["glyphs"] == font["maxp"].numGlyphs,
+            "Changed face or directory",
+        )
+        result.append(
+            {
+                **check,
+                **area,
+                "has_hvar": "HVAR" in font,
+                "has_cvar": "cvar" in font,
+                "has_stat": "STAT" in font,
+            }
+        )
+    return result
+
+
 def package(args):
     proof, target = args.proof, args.release
     promotion, checks = verify(target, proof)
@@ -283,7 +323,6 @@ def package(args):
             "name": release.FILENAME,
             "sha256": checks["sha256"],
             "bytes": checks["bytes"],
-            "faces": promotion["checks"],
         },
         "glyph_sources": results["faces"],
         "layers": [{"name": name, "glyphs": len(ids)} for name, ids in edits.items()],
@@ -300,6 +339,7 @@ def package(args):
         common.mkdir()
         ledger.previous(args.previous, common)
         with TTCollection(path, lazy=True, checkChecksums=2) as c:
+            info["collection"]["faces"] = face_details(path, c, promotion["checks"])
             for f in c.fonts:
                 for key in tuple(f.reader.keys()):
                     f.reader[key]

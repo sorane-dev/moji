@@ -10,12 +10,14 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import struct
 import tempfile
 import time
 from copy import deepcopy
 from pathlib import Path
 
 from fontTools.ttLib import TTCollection
+from fontTools.ttLib.sfnt import calcChecksum, readTTCHeader
 from fontTools.ttLib.tables._g_l_y_f import Glyph, GlyphCoordinates
 from fontTools.ttLib.tables.ttProgram import Program
 from fontTools.ttLib.tables.TupleVariation import TupleVariation
@@ -28,6 +30,7 @@ FILENAME = "BunsenGothic-VF.otc"
 FACES = ("MJ", "GJ")
 COUNTS = (61360, 9624)
 MAC_EPOCH = 2082844800
+SFNT_CHECKSUM = 0xB1B0AFBA
 CHANGED = {
     "name",
     "head",
@@ -206,6 +209,27 @@ def verify_face(old, proof, new, index, epoch):
     }
 
 
+def save_collection(collection, path):
+    """Keep a valid whole-file checksum when a face is split out verbatim.
+
+    In a TTC the head adjustment is ignored. compact_collection extracts a
+    standalone sfnt by subtracting the face offset from each table pointer.
+    Account for that change when summing the directory. Table checksums
+    already treat the head adjustment as zero.
+    """
+    collection.save(path, shareTables=False)
+    with TTCollection(path, lazy=True) as saved, path.open("r+b") as stream:
+        offsets = readTTCHeader(stream).offsetTable
+        for font, offset in zip(saved.fonts, offsets, strict=True):
+            tables = font.reader.tables
+            stream.seek(offset)
+            directory = stream.read(12 + 16 * len(tables))
+            total = calcChecksum(directory) - offset * len(tables)
+            total += sum(t.checkSum for t in tables.values())
+            stream.seek(tables["head"].offset + 8)
+            stream.write(struct.pack(">I", (SFNT_CHECKSUM - total) & 0xFFFFFFFF))
+
+
 def promote(base, proof, report, out, epoch):
     """Commit separately named distribution files after checking every table."""
     require(not out.exists() or not any(out.iterdir()), "Use a fresh release directory")
@@ -227,7 +251,7 @@ def promote(base, proof, report, out, epoch):
                 f.recalcBBoxes = False
                 require(" QA" in f["name"].getDebugName(1), "Expected a QA family")
                 relabel(f, original[i], i, epoch)
-            c.save(output, shareTables=False)
+            save_collection(c, output)
         with (
             TTCollection(base, lazy=True) as old,
             TTCollection(proof, lazy=True) as tested,
@@ -423,7 +447,7 @@ def rebuild(base, src, out):
                         seen += 1
                         last = row["gid"]
                 require(seen == record["count"], "Missing glyphs")
-            c.save(dest, shareTables=False)
+            save_collection(c, dest)
         require(
             digest(dest) == manifest["sha256"], "Rebuilt OTC differs from the release"
         )
