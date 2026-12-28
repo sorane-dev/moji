@@ -33,9 +33,9 @@ def fetch(e, zips):
             install(dest, zips / name)
 
 
-def row(file, idx, group):
-    from fontTools.ttLib import TTFont
+def row(file, idx, group, extra=()):
     import uharfbuzz as hb
+    from fontTools.ttLib import TTFont
 
     with TTFont(file, fontNumber=idx, lazy=True) as font:
         names = font["name"]
@@ -53,11 +53,48 @@ def row(file, idx, group):
         require(len(buf.glyph_infos) == 1 and buf.glyph_infos[0].codepoint, "glyph")
         return buf.glyph_infos[0].codepoint
 
-    samples = [(s, glyph(s, False), glyph(s, True)) for s in SAMPLES[group]]
+    samples = [(s, glyph(s, False), glyph(s, True)) for s in SAMPLES[group] + extra]
     if group == "MJ":
         require(samples[1][1] != samples[2][1], "IVS was not selected")
-        require(samples[-1][1] != samples[-1][2], "no vertical substitution")
+        require(samples[4][1] != samples[4][2], "no vertical substitution")
     return [file.name, idx, en, ja, postscript, samples]
+
+
+def prepare_preview(zips, output):
+    """Co-load the v0.24.0 and preview OTCs in the same native font collection."""
+    from bunsen_preview import preview, unpack
+    from probe_bunsen_024 import EXPECTED, KANA, PUP, build_trials
+
+    hashes = {
+        "Gothic": "97b87e5204aef6f8ec586c3373abd9b64bb585aba1bb33413dd74ebaa738143b",
+        "Mincho": "b4683bcd62a5ad9b038cd7cda5f0573c539a01cdcfe1be3795c9f1dc80031013",
+    }
+    output.mkdir(exist_ok=True, parents=True)
+    extra = tuple("".join(map(chr, key)) for key in (*EXPECTED, KANA, PUP))
+    rows = []
+    with TemporaryDirectory(dir=output) as tmp:
+        folder = Path(tmp)
+        sources = [unpack(zips, folder, kind)[0] for kind in hashes]
+        trials = build_trials(*sources, folder)
+        for kind, source, trial in zip(hashes, sources, trials, strict=True):
+            target = preview(trial, folder, kind)
+            require(digest(target) == hashes[kind], f"wrong {kind} preview")
+            for path in (source, target):
+                install(path, output / path.name)
+                mode = "static" if path == target and kind == "Gothic" else "vf"
+                for idx, group in enumerate(("MJ", "GJ")):
+                    added = extra if path == target and group == "MJ" else ()
+                    fields = row(output / path.name, idx, group, added)
+                    if added:
+                        require(fields[-1][-1] == (chr(PUP[0]), 1860, 1908), "unexpected PUP")
+                        require(fields[-1][-2][1:] == fields[-1][-1][1:], "kana differ")
+                    rows.append((*fields, mode))
+    for i in (2, 3, 4):
+        require(len({r[i] for r in rows}) == 8, f"duplicate preview identity field {i}")
+    with (output / "cases.tsv").open("w", encoding="utf-8", newline="\n") as data:
+        for *fields, samples, mode in rows:
+            for text, glyph, vertical in samples:
+                print(*fields, text, glyph, vertical, mode, sep="\t", file=data)
 
 
 def prepare(zips, output, download):
@@ -98,5 +135,9 @@ if __name__ == "__main__":
     parser.add_argument("zips", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--download", action="store_true", help="fetch missing release ZIPs")
+    parser.add_argument("--preview-025", action="store_true", help="rebuild from local v0.24.0 ZIPs")
     args = parser.parse_args()
-    prepare(args.zips, args.output, args.download)
+    if args.preview_025:
+        prepare_preview(args.zips, args.output)
+    else:
+        prepare(args.zips, args.output, args.download)

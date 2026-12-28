@@ -30,8 +30,10 @@ jobs:
         run: |
           python -m pip install -r scripts/glyph_lab/requirements-replay.txt
           python -m unittest discover -s scripts/glyph_lab/bunsen_gothic -v
-      - name: Test the Mincho movement ledger, build and quality checks
-        run: python -m unittest scripts/glyph_lab/test_bunsen_mincho.py scripts/glyph_lab/test_promote_bunsen_version.py -v
+      - name: Test the Mincho movement ledger, version promotion and preview packages
+        run: |
+          python -m unittest scripts/glyph_lab/test_bunsen_mincho.py \
+            scripts/glyph_lab/test_promote_bunsen_version.py scripts/glyph_lab/test_bunsen_preview.py -v
 
   test-and-build:
     name: Workspace Tests & WASM Editor Build

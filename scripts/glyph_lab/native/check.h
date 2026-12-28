@@ -13,6 +13,11 @@
 struct Sample {
     std::string file, en, ja, postscript, text;
     int face, horizontal, vertical;
+    bool variable;
+    std::vector<int> weights() const {
+        if (variable) return {300, 400, 473, 500, 600, 700};
+        return {400};
+    }
 };
 
 inline void require(bool ok, const std::string& reason) {
@@ -22,6 +27,8 @@ inline void require(bool ok, const std::string& reason) {
 inline std::vector<Sample> cases() {
     std::ifstream in("cases.tsv");
     std::vector<Sample> result;
+    std::set<std::string> families, files;
+    size_t fields = 0, fixed = 0;
     std::string line;
     while (std::getline(in, line)) {
         std::vector<std::string> row;
@@ -32,12 +39,30 @@ inline std::vector<Sample> cases() {
                 start = pos + 1;
             }
         }
-        require(row.size() == 8, "invalid case");
+        if (!fields) fields = row.size();
+        require(row.size() == fields && (fields == 8 ||
+                (fields == 9 && (row[8] == "static" || row[8] == "vf"))), "invalid case");
+        const bool variable = fields == 8 || row[8] == "vf";
+        fixed += !variable;
+        files.insert(row[0]);
+        families.insert(row[2]);
         result.push_back({row[0], row[2], row[3], row[4], row[5],
-                          std::stoi(row[1]), std::stoi(row[6]), std::stoi(row[7])});
+                          std::stoi(row[1]), std::stoi(row[6]), std::stoi(row[7]), variable});
     }
-    require(result.size() == 64, "missing samples");
+    if (fields == 9) {
+        require(result.size() == 48 && files.size() == 4 && families.size() == 8 &&
+                fixed == 17, "missing preview samples");
+    } else {
+        require(result.size() == 64 && files.size() == 8 && families.size() == 20,
+                "missing samples");
+    }
     return result;
+}
+
+inline size_t family_count(const std::vector<Sample>& samples) {
+    std::set<std::string> names;
+    for (const auto& s : samples) names.insert(s.en);
+    return names.size();
 }
 
 struct Result {
@@ -49,11 +74,13 @@ struct Result {
 template<typename Shaper>
 inline void test(const std::vector<Sample>& samples, Shaper shape) {
     std::map<std::string, std::map<int, double>> areas;
+    std::map<std::string, size_t> expected_weights;
     int runs = 0, failed = 0;
     std::map<std::string, int> reasons;
     for (const auto& s : samples) {
         const bool first = !areas.count(s.en);
-        for (int weight : {300, 400, 473, 500, 600, 700}) {
+        expected_weights[s.en] = s.weights().size();
+        for (int weight : s.weights()) {
             for (const auto& family : {s.en, s.ja}) {
                 for (bool vertical : {false, true}) {
                     ++runs;
@@ -83,9 +110,9 @@ inline void test(const std::vector<Sample>& samples, Shaper shape) {
     std::cout << runs << " native selections and layouts, " << failed << " failures\n";
     for (const auto& [reason, count] : reasons)
         std::cerr << count << "x " << reason << "\n";
-    require(failed == 0 && areas.size() == 20, "native shaping");
+    require(failed == 0 && areas.size() == family_count(samples), "native shaping");
     for (const auto& [name, weights] : areas) {
-        require(weights.size() == 6, "missing sample " + name);
+        require(weights.size() == expected_weights.at(name), "missing sample " + name);
         double last = 0;
         std::cout << name << "  ";
         for (const auto& [w, area] : weights) {

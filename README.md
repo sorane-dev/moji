@@ -4,7 +4,7 @@ moji は、外字の受付、同定・作字、組織内での利用、標準化
 
 最初の成果は、**利用者が文字の関係を一組提案し、レビューを経た判断を検索・異体字辞書・上流への提出案に反映できること**です。文字・IVS・MJ/GJ 文字図形名・読みから探し、字形と出典を一画面で確認できるようにします。将来は、組織・団体が専用のマイページで外字と対応表を管理し、業務システムへ持ち出せるようにします。
 
-- [文選ゴシック v0.23.0 の書体見本とダウンロード](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.23.0) ・ [品質検査と前版との比較](scripts/glyph_lab/bunsen_gothic/QUALITY.md)
+- [文選明朝・文選ゴシック v0.24.0 のダウンロード](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.24.0) ・ [1.0 に向けた計画案と残課題](docs/bunsen-1.0.md)
 - [文選明朝・ゴシック v0.24.0 の統合リリース手順](scripts/glyph_lab/BUNSEN_RELEASE.md) ・ [字形監査ビューア](https://moji.sorane.dev/bunsen/audit/)
 - [文選明朝・文選KAGE明朝・文選KAGEゴシックの新旧名称、ウェイトの仕組み、書体見本と再現手順](scripts/glyph_lab/FAMILIES.md)
 - [複数の面を1つの書体名で使う設定（FontLink・fontconfig・@font-face・macOS・ローカル当用版）](scripts/glyph_lab/FALLBACK.md)
@@ -32,17 +32,29 @@ Rust 版 KAGE Engine と手書き検索エンジンはローカルで試せま�
 
 ## 文選の書体
 
-### 文選ゴシック v0.23.0
+### 校正版 v0.25.0-preview.1
 
-[インストール用ZIP](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.23.0/BunsenGothic-v0.23.0.zip) ・ [書体見本](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.23.0/BunsenGothic-Specimen-v0.23.0.png) ・ [編集用データと再構築手順](scripts/glyph_lab/bunsen_gothic/RELEASE.md) ・ [検査結果と注意点](scripts/glyph_lab/bunsen_gothic/QUALITY.md)
+[校正版の配布と注意点](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.25.0-preview.1) ・ [インストール不要の字形確認表（ZIP）](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.25.0-preview.1/BunsenReview-v0.25.0-preview.1.zip) ・ [検証と再現手順](docs/bunsen-1.0/preview.md)
 
-ZIPを展開し、`BunsenGothic-VF.otc` をインストールしてください。MJ面の「文選ゴシック」と私用領域に対応する「文選ゴシック GJ面」を収録しています。太さは300〜700、標準は400です。前版の画端や囲みを見直し、線幅と曲線のつなぎ目を整えました。密集した字や人名の異体字は実際に使うサイズでご確認ください。
+文選ゴシックを標準の太さ 400 に固定し、文選明朝は可変のまま 9 字形の動きを補正しました。校正用に別名を付けています。既存文書や可変ゴシックには引き続き安定版 v0.24.0 を利用できます。
 
-「文選明朝」と「文選明朝 画面版」は [v0.22.0](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.22.0) から入手できます。拡張漢字を含む3面の文選KAGEゴシックは下表を参照してください。
+### 文選明朝・文選ゴシック v0.24.0
 
-### 文選明朝 v0.23.0 通常版（公開前）
+[公開版](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.24.0) ・ [SHA-256 一覧](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.24.0/SHA256SUMS.txt) ・ [配布物の再現と実測結果](docs/bunsen-1.0/baseline.md)
 
-標準の太さ400の字形を保ち、太さを変えると画が接触・交差する62字形を修正しました。[書体見本](scripts/glyph_lab/samples/BunsenMincho-v0.23.0.png) ・ [修正前後の拡大見本](scripts/glyph_lab/samples/BunsenMincho-v0.23.0-comparison.png) ・ [検査結果と再構築手順](scripts/glyph_lab/MINCHO.md)
+v0.24.0 は明朝通常版とゴシックを同じ版にそろえたリリースです。両書体とも太さは300〜700、標準は400です。以下の書体見本と字形の検査記録は、版情報を更新する前の v0.23.0 のものです。
+
+#### 文選ゴシック
+
+[インストール用ZIP](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.24.0/BunsenGothic-v0.24.0.zip) ・ [編集用データ](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.24.0/BunsenGothic-Sources-v0.24.0.zip) ・ [書体見本](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.23.0/BunsenGothic-Specimen-v0.23.0.png) ・ [検査結果と注意点](scripts/glyph_lab/bunsen_gothic/QUALITY.md) ・ [v0.23.0 の編集・再構築手順](scripts/glyph_lab/bunsen_gothic/RELEASE.md)
+
+ZIPを展開し、`BunsenGothic-VF.otc` をインストールしてください。MJ面の「文選ゴシック」と私用領域に対応する「文選ゴシック GJ面」を収録しています。密集した字や人名の異体字は実際に使うサイズでご確認ください。
+
+#### 文選明朝 通常版
+
+[インストール用ZIP](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.24.0/BunsenMincho-v0.24.0.zip) ・ [書体見本](scripts/glyph_lab/samples/BunsenMincho-v0.23.0.png) ・ [修正前後の拡大見本](scripts/glyph_lab/samples/BunsenMincho-v0.23.0-comparison.png) ・ [検査結果と注意点](scripts/glyph_lab/MINCHO.md)
+
+ZIPを展開し、`BunsenMincho-VF.otc` をインストールしてください。v0.22.0 の標準の太さ400の字形を保ち、太さを変えたときに画が接触・交差していた62字形を修正しました。「文選明朝 画面版」は [v0.22.0](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.22.0) から入手できます。拡張漢字を含む3面の文選KAGEゴシックは下表を参照してください。
 
 ### v0.14.0 の書体と旧名称
 
