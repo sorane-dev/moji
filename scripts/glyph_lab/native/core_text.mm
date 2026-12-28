@@ -27,7 +27,7 @@ static double ink(CTFontRef font, CGGlyph glyph) {
 // the Japanese menu using the actual OS list, without our own name table.
 static std::map<std::string, std::string> menu;
 
-static void read_menu() {
+static void read_menu(size_t expected) {
     NSArray *families = CFBridgingRelease(CTFontManagerCopyAvailableFontFamilyNames());
     for (NSString *family in families) {
         if (![family hasPrefix:@"Bunsen "]) continue;
@@ -40,7 +40,7 @@ static void read_menu() {
                 "duplicate or missing Japanese menu label");
         std::cout << "menu " << label.UTF8String << " -> " << family.UTF8String << "\n";
     }
-    require(menu.size() == 20, "missing menu entry (use -AppleLanguages '(ja,en)')");
+    require(menu.size() == expected, "missing menu entry (use -AppleLanguages '(ja,en)')");
 }
 
 static Result shape(const Sample& s, const std::string& family, int weight,
@@ -78,6 +78,10 @@ static Result shape(const Sample& s, const std::string& family, int weight,
                 ([name isEqual:ns(s.en)] || [name isEqual:ns(s.ja)]),
                 std::string("substituted ") + (name.UTF8String ?: "?"));
         NSDictionary *axes = CFBridgingRelease(CTFontCopyVariation(f));
+        if (!s.variable) {
+            NSArray *available = CFBridgingRelease(CTFontCopyVariationAxes(f));
+            require(available.count == 0, "expected static Regular");
+        }
         require(CTRunGetGlyphCount(run) == 1, "multiple glyphs");
         CGGlyph glyph;
         CTRunGetGlyphs(run, CFRangeMake(0, 1), &glyph);
@@ -86,11 +90,12 @@ static Result shape(const Sample& s, const std::string& family, int weight,
     }
 }
 
-// Draw the same glyph with six different axis values on a single PDF
+// Draw the same glyph at all tested weights on a single PDF
 // page. Re-open that page with Quartz to catch weight aliasing at export.
 static void print_sample(const Sample& sample) {
     @autoreleasepool {
-        CGRect page = CGRectMake(0, 0, 6 * 24, 24);
+        const int count = int(sample.weights().size());
+        CGRect page = CGRectMake(0, 0, count * 24, 24);
         NSMutableData *data = [NSMutableData data];
         CGDataConsumerRef consumer = CGDataConsumerCreateWithCFData(
             (__bridge CFMutableDataRef)data);
@@ -99,11 +104,11 @@ static void print_sample(const Sample& sample) {
         require(context, "PDF context");
         CGPDFContextBeginPage(context, nullptr);
         int cell = 0;
-        for (int weight : {300, 400, 473, 500, 600, 700}) {
-            NSDictionary *attrs = @{
-                (__bridge id)kCTFontFamilyNameAttribute: ns(sample.en),
-                (__bridge id)kCTFontVariationAttribute: @{@(0x77676874): @(weight)}
-            };
+        for (int weight : sample.weights()) {
+            NSMutableDictionary *attrs = [@{(__bridge id)kCTFontFamilyNameAttribute:
+                                                ns(sample.en)} mutableCopy];
+            if (sample.variable)
+                attrs[(__bridge id)kCTFontVariationAttribute] = @{@(0x77676874): @(weight)};
             CTFontDescriptorRef desc = CTFontDescriptorCreateWithAttributes(
                 (__bridge CFDictionaryRef)attrs);
             id font = CFBridgingRelease(CTFontCreateWithFontDescriptor(desc, 12, nullptr));
@@ -123,9 +128,9 @@ static void print_sample(const Sample& sample) {
         CGDataProviderRelease(provider);
         require(doc && CGPDFDocumentGetNumberOfPages(doc) == 1, "unreadable PDF");
         constexpr int side = 24 * 8;
-        std::vector<unsigned char> pixels(6 * side * side, 255);
+        std::vector<unsigned char> pixels(count * side * side, 255);
         CGColorSpaceRef gray = CGColorSpaceCreateDeviceGray();
-        context = CGBitmapContextCreate(pixels.data(), 6 * side, side, 8, 6 * side,
+        context = CGBitmapContextCreate(pixels.data(), count * side, side, 8, count * side,
                                          gray, kCGImageAlphaNone);
         CGColorSpaceRelease(gray);
         require(context, "print bitmap");
@@ -133,9 +138,9 @@ static void print_sample(const Sample& sample) {
         CGContextDrawPDFPage(context, CGPDFDocumentGetPage(doc, 1));
         CGContextRelease(context);
         CGPDFDocumentRelease(doc);
-        int totals[6] = {};
+        std::vector<int> totals(count, 0);
         for (int i = 0; i < int(pixels.size()); ++i)
-            totals[(i / side) % 6] += 255 - pixels[i];
+            totals[(i / side) % count] += 255 - pixels[i];
         int previous = 0;
         std::cout << "Quartz PDF " << sample.en;
         for (const int sum : totals) {
@@ -162,8 +167,7 @@ int main() {
                     throw std::runtime_error(s.file + ": " + e.description.UTF8String);
                 }
             }
-            require(loaded.size() == 8, "missing collection");
-            read_menu();
+            read_menu(family_count(samples));
             test(samples, shape);
             std::set<std::string> printed;
             for (const auto& sample : samples)

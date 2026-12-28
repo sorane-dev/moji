@@ -120,7 +120,7 @@ int main() {
         ComPtr<IDWriteFontCollection2> families;
         check(factory->CreateFontCollectionFromFontSet(fonts.Get(),
               DWRITE_FONT_FAMILY_MODEL_TYPOGRAPHIC, &families));
-        require(families->GetFontFamilyCount() == 20, "expected 20 distinct families");
+        require(families->GetFontFamilyCount() == family_count(samples), "missing families");
         test(samples, [&](const Sample& s, const std::string& name, int weight,
                           bool vertical, bool measure) -> Result {
             DWRITE_FONT_AXIS_VALUE axis{DWRITE_FONT_AXIS_TAG_WEIGHT, FLOAT(weight)};
@@ -144,6 +144,11 @@ int main() {
                     std::filesystem::equivalent(actual, s.file),
                     "substituted " + actual.filename().u8string() + " #" +
                     std::to_string(face->GetIndex()));
+            if (!s.variable) {
+                require(!face->HasVariations() && face->GetWeight() == DWRITE_FONT_WEIGHT_REGULAR,
+                        "expected static Regular");
+                return {result->glyph, 400., measure ? ink(d2d.Get(), result.Get()) : 0};
+            }
             std::vector<DWRITE_FONT_AXIS_VALUE> values(face->GetFontAxisValueCount());
             check(face->GetFontAxisValues(values.data(), UINT32(values.size())));
             for (auto v : values) {

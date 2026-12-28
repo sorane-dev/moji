@@ -79,7 +79,12 @@ def trial(source, target, tag, modify):
             }
             require(not b.reader.keys() - a.reader.keys(), "Unexpected new tables")
             removed = a.reader.keys() - b.reader.keys()
-            if tag == "name":
+            if tag == "metadata":
+                require(
+                    not removed and changed == {"name", "head"},
+                    f"Unexpected preview changes on face {i}: {changed}",
+                )
+            elif tag == "name":
                 require(
                     removed == VAR_TABLES & a.reader.keys(),
                     "Incorrect VF table removal",
@@ -289,6 +294,42 @@ def motion(source, folder, checker, workers):
     print("Trial normalized sweep", check_blends(target, 0, edits, checker, workers))
 
 
+def build_trials(gothic, mincho, folder, checker=None, workers=4):
+    """Return the combined, unrenamed trials in a temporary working directory."""
+    require(
+        digest(gothic) == GOTHIC and digest(mincho) == MINCHO,
+        "Expected the two v0.24.0 OTCs",
+    )
+    fixed = trial(gothic, folder / "regular.otc", "name", regular)
+    mapped = trial(fixed, folder / "ivs.otc", "cmap", add_ivs)
+    g = trial(mapped, folder / "gothic.otc", "GSUB", vertical)
+    motion(mincho, folder, checker, workers)
+    m = trial(folder / "motion.otc", folder / "mincho.otc", "GSUB", vertical)
+    require(
+        digest(g) == "c325d6308369a43de3b04b9bce9a4872f8857717cc633eb9dfd481d85a123ee4"
+        and digest(m)
+        == "17814f19a6f7fe34fd535d576d985ae3ae949294543c57b1f387df1f5160503a",
+        "Combined trials changed",
+    )
+    return g, m
+
+
+def check_pair(gothic, mincho, g, m):
+    mj = check_layout(gothic, g, 0, {KANA, PUP}, set(EXPECTED))
+    check_layout(gothic, g, 1, set(), set())
+    require(check_layout(mincho, m, 0, {KANA}, set()) == mj, "MJ coverage differs")
+    check_layout(mincho, m, 1, set(), set())
+    variable = harfbuzz(m)
+    for weight in range(300, 701):
+        variable.set_variations({"wght": weight})
+        for v in (False, True):
+            require(
+                shape(variable, KANA, v) == shape(variable, PUP, v),
+                f"Kana mismatch at {weight}",
+            )
+    return mj
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -305,28 +346,9 @@ def main():
             parser.error("Cannot find the compiled compact_audit executable")
     gothic = args.published / "BunsenGothic-v0.24.0/BunsenGothic-VF.otc"
     mincho = args.published / "BunsenMincho-v0.24.0/BunsenMincho-VF.otc"
-    require(
-        digest(gothic) == GOTHIC and digest(mincho) == MINCHO,
-        "Expected the two v0.24.0 OTCs",
-    )
     with TemporaryDirectory() as tmp:
-        folder = Path(tmp)
-        fixed = trial(gothic, folder / "regular.otc", "name", regular)
-        mapped = trial(fixed, folder / "ivs.otc", "cmap", add_ivs)
-        g = trial(mapped, folder / "gothic-vertical.otc", "GSUB", vertical)
-        m = trial(mincho, folder / "mincho-vertical.otc", "GSUB", vertical)
-        mj = check_layout(gothic, g, 0, {KANA, PUP}, set(EXPECTED))
-        check_layout(gothic, g, 1, set(), set())
-        require(check_layout(mincho, m, 0, {KANA}, set()) == mj, "MJ coverage differs")
-        variable = harfbuzz(m)
-        for weight in range(300, 701):
-            variable.set_variations({"wght": weight})
-            for v in (False, True):
-                require(
-                    shape(variable, KANA, v) == shape(variable, PUP, v),
-                    f"Kana mismatch at {weight}",
-                )
-        motion(mincho, folder, args.audit, args.workers)
+        g, m = build_trials(gothic, mincho, Path(tmp), args.audit, args.workers)
+        check_pair(gothic, mincho, g, m)
 
 
 if __name__ == "__main__":
