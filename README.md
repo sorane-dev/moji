@@ -32,6 +32,12 @@ Rust 版 KAGE Engine と手書き検索エンジンはローカルで試せま�
 
 ## 文選の書体
 
+### 校正版 v0.25.0-preview.1
+
+[校正版の配布と注意点](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.25.0-preview.1) ・ [インストール不要の字形確認表（ZIP）](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.25.0-preview.1/BunsenReview-v0.25.0-preview.1.zip) ・ [検証と再現手順](docs/bunsen-1.0/preview.md)
+
+文選ゴシックを標準の太さ 400 に固定し、文選明朝は可変のまま 9 字形の動きを補正しました。校正用に別名を付けています。既存文書や可変ゴシックには引き続き安定版 v0.24.0 を利用できます。
+
 ### 文選明朝・文選ゴシック v0.24.0
 
 [公開版](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.24.0) ・ [SHA-256 一覧](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.24.0/SHA256SUMS.txt) ・ [配布物の再現と実測結果](docs/bunsen-1.0/baseline.md)

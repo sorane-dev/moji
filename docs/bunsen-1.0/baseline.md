@@ -2,7 +2,7 @@
 
 [公開順と採否の案に戻る](../bunsen-1.0.md)
 
-対象は [`bunsen-v0.24.0`](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.24.0)（[`8869575`](https://github.com/sorane-dev/moji/commit/8869575ac71e7bf8508e9c01e0627cdb69c3de89)）。以下は Linux での測定。試作は公開版と同じ名前が残る検査専用のファイルで、インストールも配布も行わない。1.0 の合格判定は最終候補で取り直す。
+対象は [`bunsen-v0.24.0`](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.24.0)（[`8869575`](https://github.com/sorane-dev/moji/commit/8869575ac71e7bf8508e9c01e0627cdb69c3de89)）。以下は Linux での測定。試作は公開版と同じ名前が残る検査専用のファイルで、インストールも配布も行わない。変更を統合し別名を付けた [校正版の検証と配布手順](preview.md) を別に記録する。1.0 の合格判定は最終候補で取り直す。
 
 ## 基準を再現する
 
