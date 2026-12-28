@@ -96,7 +96,7 @@ Pango 1.57.0 のフォントを隔離した実験では、MJ 優先で GJ 9,420 
 
 ### IPAex を基準にする範囲
 
-公開 ZIP の `MJ/Original/IPAexfont00401.zip` 内にある IPAexゴシックは Version 004.01、`OS/2.usWeightClass=400`。比較に使った [IPAmj 明朝 006.01 と追加文字行政事務標準明朝 2026-08-18 版（acgjm）](../sources.md)は、[リポジトリの照合値](../../scripts/glyph_lab/pan_plan.py)と一致した。IPAex と固定試作の MJ 面を 256 px、基線 226 px、余白 64 px、FreeType 2.13.2 のヒントなしで描画した。
+公開 ZIP の `MJ/Original/IPAexfont00401.zip` 内にある IPAexゴシックは Version 004.01、`OS/2.usWeightClass=400`。比較に使った [IPAmj 明朝 006.01 と追加文字行政事務標準明朝 2026-08-18 版（acgjm）](https://github.com/sorane-dev/moji/blob/bunsen-v0.24.0/docs/sources.md)は、[リポジトリの照合値](../../scripts/glyph_lab/pan_plan.py)と一致した。IPAex と固定試作の MJ 面を 256 px、基線 226 px、余白 64 px、FreeType 2.13.2 のヒントなしで描画した。
 
 - IPAex の入力 12,444 列のうち共通は 11,809 列。IPAex 側に墨のある 11,799 列のうち 11,657 列で濃淡画像が完全に一致した。IPAex 由来と分類された 11,667 列では完全一致 11,656、全件で濃淡を含む重なり率（soft IoU）が 0.99 以上。かな 189 列と空白を除く印字可能 ASCII 94 列は全て一致した。
 - 共通の列で縦送りの差は 0、横送りの差は U+0020 と U+00A0 のみ（IPAex 553、文選 594、両者 2,048 UPM）。文選の既存文書の改行を維持する案とし、IPAex からの置換では空白を含む文を確認する。IPAex にだけある 635 列の収録を 1.0 の条件には含めていない。
