@@ -181,6 +181,7 @@ jobs:
               verify_static_page /ink-lab/workshop/ &&
               verify_static_page /ink-lab/proof/ &&
               verify_static_page /bunsen/ &&
+              verify_static_page /bunsen/audit/ &&
               verify_static_page /bunsen/weights/ &&
               verify_static_page /bunsen/compact/ &&
               verify_static_page /bunsen/hints/ &&

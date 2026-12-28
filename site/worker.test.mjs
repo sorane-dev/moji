@@ -26,6 +26,36 @@ test("the existing health endpoint still reports the deployed revision", async (
   assert.deepEqual(await response.json(), { revision: "test-revision", version: "test-version" });
 });
 
+test("Bunsen font routes keep compare subsets and proxy only the four v0.24 audit fonts", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url) => {
+    calls.push(String(url));
+    return new Response("font", { headers: { "Content-Type": "application/octet-stream" } });
+  };
+  try {
+    for (const name of [
+      "BunsenMincho-MJ-VF.woff2",
+      "BunsenMincho-GJ-VF.woff2",
+      "BunsenGothic-MJ-VF.woff2",
+      "BunsenGothic-GJ-VF.woff2",
+    ]) {
+      const response = await fetch(`/bunsen/audit/fonts/${name}`);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("content-type"), "font/woff2");
+      assert.equal(await response.text(), "font");
+      assert.equal(calls.at(-1), `https://github.com/sorane-dev/moji/releases/download/bunsen-v0.24.0/${name}`);
+    }
+    assert.equal((await fetch("/bunsen/audit/fonts/other.woff2")).status, 404);
+    const compare = await fetch("/bunsen/compare/woff2/mincho-mj-004.woff2");
+    assert.equal(compare.status, 200);
+    assert.equal(calls.at(-1), "https://github.com/sorane-dev/moji/releases/download/bunsen-v0.20.0/mincho-mj-004.woff2");
+    assert.equal((await fetch("/bunsen/compare/woff2/other.woff2")).status, 404);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("the search service receives only the intended paths with the original URL", async () => {
   const SEARCH = { fetch: request => new Response(request.url) };
   for (const path of [

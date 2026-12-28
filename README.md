@@ -5,6 +5,7 @@ moji は、外字の受付、同定・作字、組織内での利用、標準化
 最初の成果は、**利用者が文字の関係を一組提案し、レビューを経た判断を検索・異体字辞書・上流への提出案に反映できること**です。文字・IVS・MJ/GJ 文字図形名・読みから探し、字形と出典を一画面で確認できるようにします。将来は、組織・団体が専用のマイページで外字と対応表を管理し、業務システムへ持ち出せるようにします。
 
 - [文選ゴシック v0.23.0 の書体見本とダウンロード](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.23.0) ・ [品質検査と前版との比較](scripts/glyph_lab/bunsen_gothic/QUALITY.md)
+- [文選明朝・ゴシック v0.24.0 の統合リリース手順](scripts/glyph_lab/BUNSEN_RELEASE.md) ・ [字形監査ビューア](https://moji.sorane.dev/bunsen/audit/)
 - [文選明朝・文選KAGE明朝・文選KAGEゴシックの新旧名称、ウェイトの仕組み、書体見本と再現手順](scripts/glyph_lab/FAMILIES.md)
 - [複数の面を1つの書体名で使う設定（FontLink・fontconfig・@font-face・macOS・ローカル当用版）](scripts/glyph_lab/FALLBACK.md)
 - [文選KAGE明朝・文選KAGEゴシックの旧版（Pan-CJK）v0.12.0 のダウンロード・品質検査・編集方法](scripts/glyph_lab/PAN_COMPACT.md)

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>文選明朝・ゴシック 字形監査</title>
+  <meta name="description" content="文選明朝と文選ゴシックの字形を5段階のウェイトで比較し、確認事項を記録できます。">
+  <link rel="stylesheet" href="audit.css">
+  <script type="module" src="audit.mjs"></script>
+</head>
+<body>
+  <header>
+    <p><a href="../index.html">文選の書体</a> / 字形監査</p>
+    <h1>文選明朝・ゴシック 字形監査</h1>
+    <p>対象文字を入力し、MJ面の字形とウェイト変化を並べて確認します。記録はこのブラウザー内に保存されます。</p>
+  </header>
+  <main>
+    <section class="controls" aria-labelledby="input-title">
+      <h2 id="input-title">監査する文字</h2>
+      <label for="text">文字列（異体字セレクタを含められます）</label>
+      <textarea id="text" rows="3" maxlength="256" placeholder="例: 葛󠄀 齋 齊"></textarea>
+      <div class="actions">
+        <label>表示サイズ <input id="size" type="range" min="24" max="96" value="56"><output id="size-value">56px</output></label>
+        <label>監査面 <select id="face"><option value="MJ">MJ 面</option><option value="GJ">GJ 面</option></select></label>
+        <button id="render" class="primary">表示を更新</button>
+        <button id="export">監査JSONを保存</button>
+        <label class="import-label">監査JSONを読み込む<input id="import" type="file" accept="application/json,.json"></label>
+      </div>
+      <p id="font-status" role="status">文字を入力して「表示を更新」を押すと、その面の監査フォントを読み込みます。</p>
+      <p class="note">この画面は字形を並べて記録する補助画面です。自動で正誤を判定せず、描画結果はブラウザーとOSで変わります。IVSは入力した符号列のまま扱います。</p>
+    </section>
+    <section aria-labelledby="results-title">
+      <h2 id="results-title">比較</h2>
+      <div id="results" class="results"></div>
+    </section>
+  </main>
+</body>
+</html>

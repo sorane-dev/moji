@@ -1,0 +1,168 @@
+name: Build Bunsen Mincho and Gothic v0.24.0 draft
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Coordinated Bunsen release version
+        type: string
+        required: true
+        default: 0.24.0
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bunsen-release-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-draft:
+    if: github.ref == 'refs/heads/main' && inputs.version == '0.24.0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+
+      - name: Install Linux font and Pango dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++ pkg-config libfreetype-dev libpango1.0-dev \
+            python3-gi python3-cairo python3-gi-cairo gir1.2-pango-1.0
+          python -m pip install -r scripts/glyph_lab/requirements-replay.txt
+
+      - name: Download audited Gothic v0.23 and Mincho v0.22 inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/bunsen-input"
+          gh release download bunsen-v0.22.0 -R sorane-dev/moji \
+            -p BunsenMincho-v0.22.0.zip -D "$RUNNER_TEMP/bunsen-input"
+          gh release download bunsen-v0.22.0 -R sorane-dev/moji \
+            -p BunsenGothic-v0.22.0.zip -D "$RUNNER_TEMP/bunsen-input"
+          unzip -q "$RUNNER_TEMP/bunsen-input/BunsenGothic-v0.22.0.zip" -d "$RUNNER_TEMP/bunsen-input"
+          gh release download bunsen-v0.23.0 -R sorane-dev/moji \
+            -D "$RUNNER_TEMP/bunsen-input"
+          (cd "$RUNNER_TEMP/bunsen-input" && sha256sum -c SHA256SUMS.txt)
+          unzip -q "$RUNNER_TEMP/bunsen-input/BunsenMincho-v0.22.0.zip" -d "$RUNNER_TEMP/bunsen-input"
+
+      - name: Build and fully verify unpublished Mincho v0.23 candidate
+        run: |
+          python -m unittest scripts/glyph_lab/test_bunsen_mincho.py -v
+          python scripts/glyph_lab/package_mincho.py \
+            "$RUNNER_TEMP/bunsen-input/BunsenMincho-v0.22.0.zip" \
+            "$RUNNER_TEMP/mincho-v023" --workers 4 --system-python /usr/bin/python3
+          (cd "$RUNNER_TEMP/mincho-v023" && sha256sum -c SHA256SUMS.txt)
+
+      - name: Promote both audited fonts and Gothic source archive to v0.24
+        run: |
+          python scripts/glyph_lab/promote_bunsen_version.py \
+            --mincho "$RUNNER_TEMP/mincho-v023/BunsenMincho-v0.23.0.zip" \
+            --gothic "$RUNNER_TEMP/bunsen-input/BunsenGothic-v0.23.0.zip" \
+            --gothic-source "$RUNNER_TEMP/bunsen-input/BunsenGothic-Sources-v0.23.0.zip" \
+            --version '${{ inputs.version }}' \
+            --epoch "$(git log -1 --format=%ct)" \
+            --out "$RUNNER_TEMP/bunsen-v024"
+
+      - name: Export the four audit web fonts from the release OTCs
+        run: |
+          mkdir -p "$RUNNER_TEMP/bunsen-extracted/mincho" "$RUNNER_TEMP/bunsen-extracted/gothic"
+          unzip -q "$RUNNER_TEMP/bunsen-v024/BunsenMincho-v0.24.0.zip" -d "$RUNNER_TEMP/bunsen-extracted/mincho"
+          unzip -q "$RUNNER_TEMP/bunsen-v024/BunsenGothic-v0.24.0.zip" -d "$RUNNER_TEMP/bunsen-extracted/gothic"
+          python scripts/glyph_lab/export_bunsen_audit_fonts.py \
+            --mincho "$RUNNER_TEMP/bunsen-extracted/mincho/BunsenMincho-v0.24.0/BunsenMincho-VF.otc" \
+            --gothic "$RUNNER_TEMP/bunsen-extracted/gothic/BunsenGothic-v0.24.0/BunsenGothic-VF.otc" \
+            --out "$RUNNER_TEMP/bunsen-v024" --quality 5
+          (cd "$RUNNER_TEMP/bunsen-v024" && sha256sum -- *.woff2 >> SHA256SUMS.txt && sort -o SHA256SUMS.txt SHA256SUMS.txt)
+          (cd "$RUNNER_TEMP/bunsen-v024" && sha256sum -c SHA256SUMS.txt)
+
+      - name: Rebuild Gothic from the versioned source archive and check internal checksums
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from zipfile import ZipFile
+          from tempfile import TemporaryDirectory
+          from subprocess import run
+
+          root = Path(os.environ["RUNNER_TEMP"])
+          package = root / "bunsen-v024/BunsenGothic-Sources-v0.24.0.zip"
+          with TemporaryDirectory() as tmp:
+              work = Path(tmp)
+              with ZipFile(package) as z:
+                  z.extractall(work)
+              source = work / "BunsenGothic-Sources-v0.24.0"
+              run(["sha256sum", "-c", "SHA256SUMS.txt"], cwd=source, check=True)
+              run(["python", "-I", "CODE/gothic_release.py", "rebuild",
+                   str(root / "bunsen-input/BunsenGothic-v0.22.0/BunsenGothic-VF.otc"),
+                   "Sources", str(work / "rebuilt.otc")], cwd=source, check=True)
+              from hashlib import sha256
+              actual = sha256((work / "rebuilt.otc").read_bytes()).hexdigest()
+              with ZipFile(root / "bunsen-v024/BunsenGothic-v0.24.0.zip") as z:
+                  released = sha256(z.read("BunsenGothic-v0.24.0/BunsenGothic-VF.otc")).hexdigest()
+              if actual != released:
+                  raise SystemExit("Gothic source rebuild does not match the v0.24 release")
+          PY
+
+      - name: Verify checksums and release version metadata
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from zipfile import ZipFile
+          from fontTools.ttLib import TTCollection
+          from subprocess import run
+
+          root = Path(os.environ["RUNNER_TEMP"]) / "bunsen-v024"
+          with ZipFile(root / "BunsenMincho-v0.24.0.zip") as z:
+              z.extractall(root / "mincho")
+          with ZipFile(root / "BunsenGothic-v0.24.0.zip") as z:
+              z.extractall(root / "gothic")
+          for folder, family in ((root / "mincho/BunsenMincho-v0.24.0", "Mincho"),
+                                 (root / "gothic/BunsenGothic-v0.24.0", "Gothic")):
+              with TTCollection(folder / f"Bunsen{family}-VF.otc", lazy=True, checkChecksums=2) as fonts:
+                  if any("0.24.0" not in f["name"].getDebugName(5) for f in fonts.fonts):
+                      raise SystemExit(f"{family} version metadata mismatch")
+              run(["sha256sum", "-c", "SHA256SUMS.txt"], cwd=folder, check=True)
+          mincho_dir = root / "mincho/BunsenMincho-v0.24.0"
+          base = Path(os.environ["RUNNER_TEMP"]) / "bunsen-input/BunsenMincho-v0.22.0/BunsenMincho-VF.otc"
+          rebuilt = root / "mincho-rebuilt.otc"
+          run(["python", "CODE/bunsen_mincho.py", str(base), str(rebuilt)], cwd=mincho_dir, check=True)
+          from hashlib import sha256
+          with ZipFile(root / "BunsenMincho-v0.24.0.zip") as z:
+              released = z.read("BunsenMincho-v0.24.0/BunsenMincho-VF.otc")
+          if sha256(rebuilt.read_bytes()).digest() != sha256(released).digest():
+              raise SystemExit("Mincho source rebuild does not match the v0.24 release")
+          PY
+
+      - name: Create the v0.24 release as a draft for review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag='bunsen-v${{ inputs.version }}'
+          if gh release view "$tag" -R sorane-dev/moji >/dev/null 2>&1; then
+            echo "Release $tag already exists" >&2
+            exit 1
+          fi
+          cat > "$RUNNER_TEMP/release-notes.md" <<'EOF'
+          文選明朝・文選ゴシックの統合リリースです。公開前のドラフトとして作成しました。
+
+          - 明朝は v0.22.0 から、ウェイト変更時に輪郭が接触・交差する62字形を補正。
+          - ゴシックは v0.23.0 の監査済みアウトラインを維持し、配布版を0.24.0として揃えました。
+          - ZIPには検査記録と再構築用ソースを含みます。GothicのソースZIPからの再構築をCIで照合します。
+          - 4つのMJ/GJ WOFF2は moji.sorane.dev の字形監査画面で使用します。
+
+          公開前に下記資産、同梱SHA-256、変更点を確認してください。
+          EOF
+          gh release create "$tag" "$RUNNER_TEMP/bunsen-v024"/*.zip \
+            "$RUNNER_TEMP/bunsen-v024"/*.woff2 \
+            "$RUNNER_TEMP/bunsen-v024/promotion.json" \
+            "$RUNNER_TEMP/bunsen-v024/SHA256SUMS.txt" \
+            -R sorane-dev/moji --draft --title '文選明朝・文選ゴシック v0.24.0' \
+            --notes-file "$RUNNER_TEMP/release-notes.md"

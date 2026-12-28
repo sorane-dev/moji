@@ -94,7 +94,7 @@ async function handleSearch(request, env, ctx, url, path) {
   return response;
 }
 
-async function handleCompareWoff2(request, ctx, url, filename) {
+async function handleCompareWoff2(request, ctx, url, filename, version) {
   if (request.method !== "GET" && request.method !== "HEAD") {
     return new Response("Method not allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
   }
@@ -106,7 +106,7 @@ async function handleCompareWoff2(request, ctx, url, filename) {
       if (hit) return hit;
     } catch {}
   }
-  const upstream = `https://github.com/sorane-dev/moji/releases/download/bunsen-v0.20.0/${filename}`;
+  const upstream = `https://github.com/sorane-dev/moji/releases/download/bunsen-v${version}/${filename}`;
   const res = await fetch(upstream, { redirect: "follow" });
   if (!res.ok) return new Response("Not found", { status: res.status === 404 ? 404 : 502 });
   const out = new Response(res.body, {
@@ -146,9 +146,13 @@ export default {
       });
     }
 
-    const cmpMatch = /^\/bunsen\/compare\/woff2\/((?:mincho|gothic)-(?:mj|gj)-\d{3}\.woff2)$/.exec(path);
-    if (cmpMatch) {
-      return handleCompareWoff2(request, ctx, url, cmpMatch[1]);
+    const auditFontMatch = /^\/bunsen\/audit\/fonts\/(Bunsen(?:Mincho|Gothic)-(?:MJ|GJ)-VF\.woff2)$/.exec(path);
+    if (auditFontMatch) {
+      return handleCompareWoff2(request, ctx, url, auditFontMatch[1], "0.24.0");
+    }
+    const compareFontMatch = /^\/bunsen\/compare\/woff2\/((?:mincho|gothic)-(?:mj|gj)-(?:\d{3}|pup)\.woff2)$/.exec(path);
+    if (compareFontMatch) {
+      return handleCompareWoff2(request, ctx, url, compareFontMatch[1], "0.20.0");
     }
 
     if (path !== "/_moji/health") {
