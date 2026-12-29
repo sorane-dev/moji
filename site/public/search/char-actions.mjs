@@ -47,6 +47,10 @@ export function initCharActions(doc = globalThis.document, options = {}) {
     });
   }
 
+  if (doc.querySelectorAll(".font-sample-gothic").length > 0) {
+    void loadGlyphs(doc, { style: "gothic" });
+  }
+
   const fontButtons = [...doc.querySelectorAll("[data-glyph-font-btn]")];
   if (fontButtons.length > 0) {
     const selectFont = (style) => {

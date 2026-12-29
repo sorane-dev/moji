@@ -431,7 +431,8 @@ async fn call_tool(
                     }
                 },
             };
-            let res = search_api::check_text(db, pub_key, text, layer).await?;
+            let profile = arg_str(args, "profile").unwrap_or("all");
+            let res = search_api::check_text(db, pub_key, text, layer, profile).await?;
             Ok(Ok(serde_json::to_value(res).unwrap_or(Value::Null)))
         }
         "compare_publications" => {

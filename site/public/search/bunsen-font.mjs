@@ -139,6 +139,15 @@ export async function loadBunsenGlyphs(root, options = {}) {
         if (!res.ok) continue;
         const buf = await res.arrayBuffer();
         if (!buf || buf.byteLength === 0) continue;
+        const verHeader = res.headers?.get?.("x-font-version");
+        const docEl = root?.ownerDocument?.documentElement ?? globalThis.document?.documentElement;
+        if (verHeader && docEl?.dataset) {
+          if (style === "gothic") {
+            docEl.dataset.bunsenGothicVersion = verHeader;
+          } else {
+            docEl.dataset.bunsenMinchoVersion = verHeader;
+          }
+        }
         const face = new fontFaceCtor(family, buf, {
           weight: "400",
           style: "normal",

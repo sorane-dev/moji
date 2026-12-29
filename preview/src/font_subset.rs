@@ -1,9 +1,10 @@
 //! On-the-fly WOFF2 dynamic font subsetting endpoint (`GET /api/v1/font/subset?text=...`).
 //!
 //! Fetches only the `MJGS` outline shards covering requested codepoints from the `FONTS` R2
-//! bucket (`shards/bunsen-v0.7.0/{id:04x}.bin`), builds a minimal CFF/OTF WOFF2 subset via
+//! bucket (preferring `bunsen-v0.24.0` Duo with per-glyph fallback to `bunsen-v0.14.0` /
+//! `bunsen-v0.9.0` / `bunsen-v0.7.0`), builds a minimal CFF/OTF WOFF2 subset via
 //! `moji_kage_font::glyph_shard::build_subset_woff2`, and caches the result immutably in R2
-//! under `subset/bunsen-v0.7.0/{sha256}.woff2`.
+//! under `subset/{version}/{sha256}.woff2`.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -13,9 +14,26 @@ use moji_kage_font::glyph_shard::{
 use url::Url;
 use worker::{Env, HttpMetadata, Response, Result};
 
-const DEFAULT_SHARD_VERSIONS: &[&str] = &["bunsen-v0.9.0", "bunsen-v0.7.0"];
-const FONT_LICENSE_HEADER: &str = "SIL-OFL-1.1";
+const DEFAULT_SHARD_VERSIONS: &[&str] = &[
+    "bunsen-v0.24.0",
+    "bunsen-v0.14.0",
+    "bunsen-v0.9.0",
+    "bunsen-v0.7.0",
+];
 const MAX_SUBSET_GLYPHS: usize = 128;
+
+fn license_header_for(version: &str) -> &'static str {
+    // Duo editions (v0.20+ / v1.x) combine MJ (IPA Font License v1.0) and GJ (SIL OFL 1.1).
+    // KAGE Pan-CJK editions (v0.14.0, v0.9.0, v0.7.0) are SIL OFL 1.1 only.
+    if version.starts_with("bunsen-v0.2")
+        || version.starts_with("bunsen-v0.3")
+        || version.starts_with("bunsen-v1.")
+    {
+        "SIL-OFL-1.1; IPAfont-1.0"
+    } else {
+        "SIL-OFL-1.1"
+    }
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum FontStyle {
@@ -155,9 +173,39 @@ fn woff2_response(
     headers.set("X-Cache", cache_status)?;
     headers.set("X-Font-Id", style.font_id())?;
     headers.set("X-Font-Version", version)?;
-    headers.set("X-Font-License", FONT_LICENSE_HEADER)?;
+    headers.set("X-Font-License", license_header_for(version))?;
     headers.set("X-Robots-Tag", "noindex")?;
     Ok(response)
+}
+
+async fn load_shard_cached(
+    bucket: &worker::Bucket,
+    style: FontStyle,
+    version: &str,
+    id: u32,
+    cache: &mut BTreeMap<(String, u32), Option<Vec<u8>>>,
+) -> Option<Vec<u8>> {
+    let key = (version.to_owned(), id);
+    if let Some(existing) = cache.get(&key) {
+        return existing.clone();
+    }
+    let shard_key = format!("{}/{id:04x}.bin", style.shard_prefix(version));
+    let loaded = match bucket.get(&shard_key).execute().await {
+        Ok(Some(obj)) => match obj.body() {
+            Some(body) => body.bytes().await.ok(),
+            None => None,
+        },
+        _ => None,
+    };
+    cache.insert(key, loaded.clone());
+    loaded
+}
+
+fn shard_contains_glyph(data: &[u8], base_cp: u32, vs_cp: u32) -> bool {
+    lookup_shard(data, base_cp, vs_cp)
+        .ok()
+        .flatten()
+        .is_some()
 }
 
 fn candidate_versions(env: &Env) -> Vec<String> {
@@ -229,8 +277,9 @@ pub(super) async fn handle_subset(env: &Env, url: &Url) -> Result<Response> {
     let hash = sha256_hex(canonical.as_bytes());
     let versions = candidate_versions(env);
     let shard_ids: BTreeSet<u32> = key_pairs.iter().map(|&(b, _)| shard_id(b)).collect();
+    let mut shard_cache: BTreeMap<(String, u32), Option<Vec<u8>>> = BTreeMap::new();
 
-    for ver in &versions {
+    for (ver_idx, ver) in versions.iter().enumerate() {
         let cache_key = format!("{}/{hash}.woff2", style.cache_prefix(ver));
         if let Ok(Some(obj)) = bucket.get(&cache_key).execute().await
             && let Some(body) = obj.body()
@@ -241,26 +290,91 @@ pub(super) async fn handle_subset(env: &Env, url: &Url) -> Result<Response> {
             }
         }
 
-        let shard_prefix = style.shard_prefix(ver);
-        let mut loaded_shards: BTreeMap<u32, Vec<u8>> = BTreeMap::new();
+        let mut loaded_primary: BTreeMap<u32, Vec<u8>> = BTreeMap::new();
         for &id in &shard_ids {
-            let shard_key = format!("{shard_prefix}/{id:04x}.bin");
-            if let Ok(Some(obj)) = bucket.get(&shard_key).execute().await
-                && let Some(body) = obj.body()
+            if let Some(bytes) =
+                load_shard_cached(&bucket, style, ver, id, &mut shard_cache).await
             {
-                loaded_shards.insert(id, body.bytes().await?);
+                loaded_primary.insert(id, bytes);
             }
         }
-        if loaded_shards.is_empty() {
+        if loaded_primary.is_empty() {
+            continue;
+        }
+
+        // Track which requested (base, vs) pairs are still unresolved after the primary version
+        // so that extended glyphs (e.g. EX face in Pan-CJK KAGE editions) fall back per glyph.
+        let mut needed: Vec<(u32, u32)> = key_pairs.clone();
+        let mut primary_has_any = false;
+        needed.retain(|&(b, v)| {
+            let sid = shard_id(b);
+            let hit_base = loaded_primary
+                .get(&sid)
+                .is_some_and(|d| shard_contains_glyph(d, b, 0));
+            let hit_req = if v == 0 {
+                hit_base
+            } else {
+                hit_base
+                    && loaded_primary
+                        .get(&sid)
+                        .is_some_and(|d| shard_contains_glyph(d, b, v))
+            };
+            if hit_base {
+                primary_has_any = true;
+            }
+            !hit_req
+        });
+
+        let mut fallback_layers: Vec<BTreeMap<u32, Vec<u8>>> = Vec::new();
+        if !needed.is_empty() {
+            for fb_ver in &versions[ver_idx + 1..] {
+                if needed.is_empty() {
+                    break;
+                }
+                let fb_ids: BTreeSet<u32> = needed.iter().map(|&(b, _)| shard_id(b)).collect();
+                let mut fb_layer: BTreeMap<u32, Vec<u8>> = BTreeMap::new();
+                for id in fb_ids {
+                    if let Some(bytes) =
+                        load_shard_cached(&bucket, style, fb_ver, id, &mut shard_cache).await
+                    {
+                        fb_layer.insert(id, bytes);
+                    }
+                }
+                if fb_layer.is_empty() {
+                    continue;
+                }
+                needed.retain(|&(b, v)| {
+                    let sid = shard_id(b);
+                    let hit = fb_layer
+                        .get(&sid)
+                        .is_some_and(|d| shard_contains_glyph(d, b, v));
+                    !hit
+                });
+                fallback_layers.push(fb_layer);
+            }
+        }
+
+        if !primary_has_any && fallback_layers.is_empty() {
             continue;
         }
 
         let subset = build_subset_woff2(&requests, |base_cp, vs_cp| {
-            let Some(data) = loaded_shards.get(&shard_id(base_cp)) else {
-                return Ok(None);
-            };
-            let (upem, ascender, _, _) = parse_shard_header(data)?;
-            Ok(lookup_shard(data, base_cp, vs_cp)?.map(|g| (upem, ascender, g)))
+            let sid = shard_id(base_cp);
+            if let Some(data) = loaded_primary.get(&sid) {
+                let (upem, ascender, _, _) = parse_shard_header(data)?;
+                if let Some(g) = lookup_shard(data, base_cp, vs_cp)? {
+                    return Ok(Some((upem, ascender, g)));
+                }
+            }
+            for layer in &fallback_layers {
+                if let Some(data) = layer.get(&sid) {
+                    let (upem, ascender, _, _) = parse_shard_header(data)?;
+                    if let Some(g) = lookup_shard(data, base_cp, vs_cp)? {
+                        return Ok(Some((upem, ascender, g)));
+                    }
+                }
+            }
+            Ok(None)
         })
         .map_err(|e| worker::Error::RustError(format!("WOFF2 subset failed: {e}")))?;
 

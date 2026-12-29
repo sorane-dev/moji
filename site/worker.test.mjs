@@ -239,3 +239,48 @@ test("/bunsenbako redirects to /kage-editor/ preserving query parameters", () =>
     assert.equal(response.headers.get("Location"), expected);
   }
 });
+
+test("POST /check and POST /api/v1/check forward to SEARCH without caching", async () => {
+  const seen = [];
+  const store = new Map();
+  const prevCaches = globalThis.caches;
+  globalThis.caches = {
+    default: {
+      match: async req => store.get(req.url)?.clone() ?? undefined,
+      put: async (req, res) => { store.set(req.url, res.clone()); },
+    },
+  };
+  try {
+    const SEARCH = {
+      fetch: async request => {
+        seen.push(`${request.method} ${request.url}`);
+        return new Response("ok", { headers: { "Cache-Control": "public, max-age=300" } });
+      },
+    };
+    const r1 = await worker.fetch(
+      new Request("https://moji.sorane.dev/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: "text=%E8%91%9B",
+      }),
+      { ...environment, SEARCH },
+    );
+    const r2 = await worker.fetch(
+      new Request("https://moji.sorane.dev/api/v1/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: "葛" }),
+      }),
+      { ...environment, SEARCH },
+    );
+    assert.equal(r1.status, 200);
+    assert.equal(r2.status, 200);
+    assert.deepEqual(seen, [
+      "POST https://moji.sorane.dev/check",
+      "POST https://moji.sorane.dev/api/v1/check",
+    ]);
+    assert.equal(store.size, 0);
+  } finally {
+    globalThis.caches = prevCaches;
+  }
+});
