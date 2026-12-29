@@ -414,7 +414,7 @@ pub async fn fetch(request: Request, env: Env, ctx: Context) -> Result<Response>
     }
 }
 
-async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
+async fn route(mut request: Request, env: Env, _ctx: &Context) -> Result<Response> {
     let url = request.url()?;
     let path = url.path();
     let editorial = cfg!(feature = "editorial-preview");
@@ -467,6 +467,114 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
             return Response::error("検索版がありません。", 404);
         };
         return mcp::handle_mcp(request, &db, &versions, selected).await;
+    }
+    if request.method() == Method::Post && matches!(path, "/check" | "/api/v1/check") {
+        const MAX_CHECK_BODY: usize = 65_536;
+        let content_type = request
+            .headers()
+            .get("Content-Type")?
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        let bytes = request.bytes().await?;
+        if bytes.len() > MAX_CHECK_BODY {
+            return prevent_indexing(Response::error("Payload too large (max 64 KiB)", 413)?);
+        }
+        let mut text = String::new();
+        let mut profile = String::new();
+        let mut requested_ver: Option<String> = url
+            .query_pairs()
+            .find(|(k, _)| k == "version")
+            .map(|(_, v)| v.into_owned())
+            .filter(|v| !v.is_empty());
+        let mut layer_raw: Option<String> = None;
+
+        if path == "/api/v1/check" && content_type.starts_with("application/json") {
+            let Ok(v) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+                return prevent_indexing(Response::error("Invalid JSON body", 400)?);
+            };
+            text = v
+                .get("text")
+                .and_then(|x| x.as_str())
+                .unwrap_or_default()
+                .to_owned();
+            profile = v
+                .get("profile")
+                .and_then(|x| x.as_str())
+                .unwrap_or_default()
+                .to_owned();
+            if let Some(ver) = v.get("version").and_then(|x| x.as_str()).filter(|s| !s.is_empty()) {
+                requested_ver = Some(ver.to_owned());
+            }
+            if let Some(l) = v.get("layer").and_then(|x| x.as_str()).filter(|s| !s.is_empty()) {
+                layer_raw = Some(l.to_owned());
+            }
+        } else if content_type.starts_with("application/x-www-form-urlencoded") {
+            let mut form = url::form_urlencoded::parse(&bytes);
+            for (k, v) in form.by_ref() {
+                match k.as_ref() {
+                    "text" => text = v.into_owned(),
+                    "profile" => profile = v.into_owned(),
+                    "version" if !v.is_empty() => requested_ver = Some(v.into_owned()),
+                    "layer" if !v.is_empty() => layer_raw = Some(v.into_owned()),
+                    _ => {}
+                }
+            }
+        } else {
+            return prevent_indexing(Response::error(
+                "Unsupported Content-Type (expected application/x-www-form-urlencoded or application/json)",
+                415,
+            )?);
+        }
+
+        let db = env.d1("DB")?;
+        let versions = load_versions(&db).await?;
+        let Some(selected) = versions.iter().find(|version| {
+            requested_ver
+                .as_ref()
+                .map_or(version.active != 0, |key| &version.publication_key == key)
+        }) else {
+            return prevent_indexing(Response::error("指定した検索版が見つかりません。", 404)?);
+        };
+        let norm_profile = search_api::normalize_check_profile(&profile);
+        let layer = match layer_raw.as_deref() {
+            None | Some("all") => None,
+            Some(raw) => match moji_search_core::license::LicenseLayer::parse(raw) {
+                Some(l) => Some(l),
+                None => {
+                    return prevent_indexing(Response::error(
+                        "Invalid layer. Valid values: base, mj-cc-by-sa, all",
+                        400,
+                    )?);
+                }
+            },
+        };
+        if path == "/api/v1/check" {
+            if text.is_empty() {
+                return prevent_indexing(Response::error(
+                    "Field \"text\" is required",
+                    400,
+                )?);
+            }
+            let res = search_api::check_text(&db, &selected.publication_key, &text, layer, norm_profile).await?;
+            return prevent_indexing(Response::from_json(&res)?);
+        }
+        let view = page::VersionView {
+            choices: &versions,
+            selected,
+            pinned: requested_ver.is_some(),
+            editorial,
+        };
+        let res = if !text.trim().is_empty() {
+            Some(search_api::check_text(&db, &selected.publication_key, &text, None, norm_profile).await?)
+        } else {
+            None
+        };
+        return prevent_indexing(Response::from_html(page::render_check(
+            &text,
+            &view,
+            norm_profile,
+            res.as_ref(),
+        ))?);
     }
     if request.method() != Method::Get {
         let mut response = Response::error("GET only", 405)?;
@@ -663,10 +771,19 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
             }
             "/check" => {
                 let text = parameter("text").unwrap_or_default();
+                let profile = search_api::normalize_check_profile(
+                    parameter("profile").as_deref().unwrap_or("all"),
+                );
                 let res = if !text.trim().is_empty() {
                     Some(
-                        search_api::check_text(&db, &selected.publication_key, &text, None)
-                            .await?,
+                        search_api::check_text(
+                            &db,
+                            &selected.publication_key,
+                            &text,
+                            None,
+                            profile,
+                        )
+                        .await?,
                     )
                 } else {
                     None
@@ -674,6 +791,7 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
                 prevent_indexing(Response::from_html(page::render_check(
                     &text,
                     &view,
+                    profile,
                     res.as_ref(),
                 ))?)
             }
@@ -806,7 +924,7 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
 
     let mut effective_input = input.clone();
     if !api && permalink.is_none() {
-        use moji_search_core::detect::{DetectedQuery, detect_query, format_codepoint};
+        use moji_search_core::detect::{DetectedQuery, detect_query, format_codepoint, format_ivs};
         let detected = detect_query(&input);
         match detected {
             DetectedQuery::ReadingOrRadical(ref q) => {
@@ -1129,8 +1247,12 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
                 ))?);
             }
             DetectedQuery::Codepoint { cp, .. } => {
-                // Handles UTF-8 byte sequence queries (e.g. "E6 BC A2") resolved by detect_query.
+                // Handles UTF-8 byte sequence / escape / CP932 queries resolved by detect_query.
                 effective_input = format_codepoint(cp);
+            }
+            DetectedQuery::IvsCodepoint { base, vs } => {
+                // Handles escape / entity / percent-encoded IVS pairs resolved by detect_query.
+                effective_input = format_ivs(base, vs);
             }
             _ => {}
         }

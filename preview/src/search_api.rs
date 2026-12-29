@@ -9,13 +9,13 @@ use moji_search_core::api::{
     MeaningRow, PublicationDiffResponse, PublicTableInfo, RadicalRow, RadicalSummaryRow,
     ReadingRow, RelationRow, SearchListResponse, ShrinkmapLookupResponse, ShrinkmapRow,
     StatsResponse, SuggestItem, SuggestResponse, TextCheckItem, TextCheckResponse,
-    TextCheckSubstitute, TextCheckSummary, VariantEdgeRow,
+    TextCheckSubstitute, TextCheckSummary, TextCheckVariantGroup, VariantEdgeRow,
 };
 use moji_search_core::charset::{
     BIT_JINMEI, BIT_JISX0213, BIT_JOYO, charset_mask, parse_charset_values,
 };
 use moji_search_core::detect::{
-    DetectedQuery, detect_query, format_codepoint, normalize_kana, split_text_tokens,
+    DetectedQuery, detect_query, format_codepoint, format_ivs, normalize_kana, split_text_tokens,
 };
 use moji_search_core::license::{Attribution, LicenseLayer};
 use moji_search_core::radicals::{KANGXI_RADICALS, find_radical, search_radicals};
@@ -1448,7 +1448,8 @@ pub(super) async fn route_api_v1(
         let Some(text) = param(url, "text").filter(|v| !v.is_empty()) else {
             return Ok(Some(prevent_indexing(Response::error("Query parameter \"text\" is required", 400)?)?));
         };
-        let res = check_text(db, pub_key, &text, layer).await?;
+        let profile = param(url, "profile").unwrap_or_default();
+        let res = check_text(db, pub_key, &text, layer, &profile).await?;
         return Ok(Some(prevent_indexing(Response::from_json(&res)?)?));
     }
 
@@ -2941,19 +2942,39 @@ fn is_basic_jis_non_kanji(cp: u32) -> bool {
 
 /// Batch-checks up to 200 text tokens (preserving IVS and combining kana marks) against
 /// official Japanese character sets, JIS X 0213 shrinkmaps, and JIS-compatible cluster variants.
+pub(super) fn normalize_check_profile(raw: &str) -> &'static str {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "dev" => "dev",
+        "dtp" => "dtp",
+        "admin" => "admin",
+        _ => "all",
+    }
+}
+
 pub(super) async fn check_text(
     db: &D1Database,
     publication_key: &str,
     input: &str,
     layer: Option<LicenseLayer>,
+    raw_profile: &str,
 ) -> Result<TextCheckResponse> {
+    use moji_search_core::detect::{is_pua_codepoint, is_variation_selector};
+    use moji_search_core::diagnostics::{
+        Cp932Class, cp932_lookup, invisible_or_nfd_label, jp90_lookup, normalization_lookup,
+    };
+
+    const MAX_CHECK_TOKENS: usize = 2_000;
+    const MAX_UNIQUE_NON_ASCII: usize = 400;
+
+    let profile = normalize_check_profile(raw_profile);
     let raw_tokens = split_text_tokens(input);
-    let capped: Vec<(u32, Option<u32>)> = raw_tokens.into_iter().take(200).collect();
+    let truncated = raw_tokens.len() > MAX_CHECK_TOKENS;
+    let capped: Vec<(u32, Option<u32>)> = raw_tokens.into_iter().take(MAX_CHECK_TOKENS).collect();
 
     let mut base_vals: BTreeSet<String> = BTreeSet::new();
     let mut pua_vals: BTreeSet<String> = BTreeSet::new();
     for &(base, _) in &capped {
-        if base > 0x7F {
+        if base > 0x7F && base_vals.len() < MAX_UNIQUE_NON_ASCII {
             let val = format_codepoint(base);
             if (0x100000..=0x10FFFD).contains(&base) {
                 pua_vals.insert(val.clone());
@@ -3017,16 +3038,18 @@ pub(super) async fn check_text(
         }
     }
 
-    // 3. Resolve figure codes for IVS sequences & Unicode base codepoints
+    // 3. Resolve figure codes & collections for IVS sequences & Unicode base codepoints
     let mut fig_by_ivs: BTreeMap<(u32, u32), Vec<String>> = BTreeMap::new();
+    let mut cols_by_ivs: BTreeMap<(u32, u32), Vec<String>> = BTreeMap::new();
     let mut figs_by_base_val: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut all_figures: BTreeSet<String> = gj_by_pua.values().cloned().collect();
 
     let ivs_bases: Vec<u32> = capped
         .iter()
-        .filter_map(|&(b, vs)| vs.map(|_| b))
+        .filter_map(|&(b, vs)| vs.filter(|&v| is_variation_selector(v)).map(|_| b))
         .collect::<BTreeSet<_>>()
         .into_iter()
+        .take(MAX_UNIQUE_NON_ASCII)
         .collect();
     for chunk in ivs_bases.chunks(40) {
         #[derive(Deserialize)]
@@ -3034,10 +3057,11 @@ pub(super) async fn check_text(
             base_cp: u32,
             vs_cp: u32,
             figure_code: String,
+            collection: String,
         }
         let in_list = chunk.iter().map(u32::to_string).collect::<Vec<_>>().join(", ");
         let sql = format!(
-            "SELECT base_cp, vs_cp, figure_code
+            "SELECT base_cp, vs_cp, figure_code, collection
              FROM search_ivd_sequences
              WHERE publication_key = ?1 AND base_cp IN ({in_list})"
         );
@@ -3046,6 +3070,10 @@ pub(super) async fn check_text(
                 .entry((r.base_cp, r.vs_cp))
                 .or_default()
                 .push(r.figure_code.clone());
+            let col_list = cols_by_ivs.entry((r.base_cp, r.vs_cp)).or_default();
+            if !col_list.contains(&r.collection) {
+                col_list.push(r.collection);
+            }
             all_figures.insert(r.figure_code);
         }
     }
@@ -3080,7 +3108,79 @@ pub(super) async fn check_text(
         }
     }
 
-    // 4. Batch shrinkmaps for all collected MJ / GJ figure codes
+    // 4. Batch cluster representative lookup for variant-mix detection
+    let mut rep_by_val: BTreeMap<String, String> = BTreeMap::new();
+    for chunk in base_vec.chunks(40) {
+        #[derive(Deserialize)]
+        struct RepRow {
+            member_value: String,
+            representative_value: String,
+        }
+        let placeholders = (0..chunk.len())
+            .map(|i| format!("?{}", i + 2))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let sql = format!(
+            "SELECT member_value, representative_value
+             FROM search_cluster_members
+             WHERE publication_key = ?1 AND member_value IN ({placeholders})"
+        );
+        let mut args: Vec<&str> = Vec::with_capacity(chunk.len() + 1);
+        args.push(publication_key);
+        for v in chunk {
+            args.push(v.as_str());
+        }
+        for r in rows::<RepRow>(db, &sql, &args).await? {
+            rep_by_val.entry(r.member_value).or_insert(r.representative_value);
+        }
+    }
+
+    // Group distinct tokens appearing in input by cluster representative
+    let mut group_order: Vec<String> = Vec::new();
+    let mut group_variants: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut group_positions: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    for (idx, &(base, vs)) in capped.iter().enumerate() {
+        if base <= 0x7F {
+            continue;
+        }
+        let base_val = format_codepoint(base);
+        let Some(rep) = rep_by_val.get(&base_val) else {
+            continue;
+        };
+        let mut tok = String::new();
+        if let Some(ch) = char::from_u32(base) {
+            tok.push(ch);
+        }
+        if let Some(v) = vs
+            && let Some(ch) = char::from_u32(v)
+        {
+            tok.push(ch);
+        }
+        if !group_variants.contains_key(rep) {
+            group_order.push(rep.clone());
+        }
+        let vars = group_variants.entry(rep.clone()).or_default();
+        if !vars.contains(&tok) {
+            vars.push(tok);
+        }
+        group_positions.entry(rep.clone()).or_default().push(idx + 1);
+    }
+    let mut variant_mixes: Vec<TextCheckVariantGroup> = Vec::new();
+    let mut mixed_reps: BTreeSet<String> = BTreeSet::new();
+    for rep in group_order {
+        let variants = group_variants.remove(&rep).unwrap_or_default();
+        if variants.len() >= 2 {
+            let positions = group_positions.remove(&rep).unwrap_or_default();
+            mixed_reps.insert(rep.clone());
+            variant_mixes.push(TextCheckVariantGroup {
+                representative: rep,
+                variants,
+                positions,
+            });
+        }
+    }
+
+    // 5. Batch shrinkmaps for all collected MJ / GJ figure codes
     let mut shrink_by_fig: BTreeMap<String, Vec<TextCheckSubstitute>> = BTreeMap::new();
     let fig_vec: Vec<String> = all_figures.into_iter().collect();
     let lc_sh = layer_clause("s", layer);
@@ -3115,7 +3215,7 @@ pub(super) async fn check_text(
         }
     }
 
-    // 5. Batch JIS X 0213 cluster alternatives for out-of-JIS characters
+    // 6. Batch JIS X 0213 cluster alternatives for out-of-JIS characters
     let mut jis_alts_by_val: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let non_jis_vals: Vec<String> = base_vec
         .iter()
@@ -3183,6 +3283,15 @@ pub(super) async fn check_text(
         outside_jisx0213_count: 0,
         ivs_count: 0,
         with_substitute_count: 0,
+        truncated,
+        cp932_unsupported_count: 0,
+        cp932_vendor_count: 0,
+        cp932_non_roundtrip_count: 0,
+        norm_change_count: 0,
+        surrogate_count: 0,
+        jp90_diff_count: 0,
+        invisible_count: 0,
+        variant_mix_group_count: variant_mixes.len(),
     };
 
     for (index, &(base, vs)) in capped.iter().enumerate() {
@@ -3198,7 +3307,8 @@ pub(super) async fn check_text(
         let base_val = format_codepoint(base);
         let is_ivs = vs.is_some();
         let is_non_ascii = base > 0x7F;
-        let is_pua = (0x100000..=0x10FFFD).contains(&base);
+        let is_pua = is_pua_codepoint(base);
+        let is_surrogate = base > 0xFFFF || vs.is_some_and(|v| v > 0xFFFF);
 
         let (namespace, identifier_value) = if let Some(v) = vs {
             ("unicode".to_owned(), format!("U+{base:04X} U+{v:04X}"))
@@ -3279,6 +3389,124 @@ pub(super) async fn check_text(
             converted_text.push_str(&token);
         }
 
+        let mut warnings: Vec<String> = Vec::new();
+        if is_non_ascii && !in_jisx0213 {
+            warnings.push("outside_jisx0213".to_owned());
+        }
+
+        // CP932 diagnostics
+        let cp932 = cp932_lookup(base);
+        let (cp932_hex, cp932_class, cp932_label) = if is_ivs {
+            summary.cp932_unsupported_count += 1;
+            warnings.push("cp932_unsupported".to_owned());
+            (
+                None,
+                "unsupported".to_owned(),
+                "不可（IVS/結合）".to_owned(),
+            )
+        } else {
+            let class_str = match cp932.class {
+                Cp932Class::Ascii => "ascii",
+                Cp932Class::HalfwidthKana => "halfwidth_kana",
+                Cp932Class::JisX0208 => "jisx0208",
+                Cp932Class::NecSpecial => {
+                    summary.cp932_vendor_count += 1;
+                    warnings.push("cp932_vendor_ext".to_owned());
+                    "nec_special"
+                }
+                Cp932Class::NecSelectedIbm => {
+                    summary.cp932_vendor_count += 1;
+                    warnings.push("cp932_vendor_ext".to_owned());
+                    "nec_selected_ibm"
+                }
+                Cp932Class::IbmExtended => {
+                    summary.cp932_vendor_count += 1;
+                    warnings.push("cp932_vendor_ext".to_owned());
+                    "ibm_extended"
+                }
+                Cp932Class::NonRoundtrip { .. } => {
+                    summary.cp932_non_roundtrip_count += 1;
+                    warnings.push("cp932_non_roundtrip".to_owned());
+                    "non_roundtrip"
+                }
+                Cp932Class::Unsupported => {
+                    summary.cp932_unsupported_count += 1;
+                    warnings.push("cp932_unsupported".to_owned());
+                    "unsupported"
+                }
+            };
+            let label = match cp932.class {
+                Cp932Class::NonRoundtrip { roundtrip_cp } => {
+                    let rt_ch = char::from_u32(roundtrip_cp)
+                        .map(|c| c.to_string())
+                        .unwrap_or_else(|| format!("U+{roundtrip_cp:04X}"));
+                    format!("往復不可 → {rt_ch}")
+                }
+                _ => cp932.label_ja().to_owned(),
+            };
+            (cp932.hex_string(), class_str.to_owned(), label)
+        };
+
+        // Normalization diagnostics (NFC / NFKC radical)
+        let norm_change = normalization_lookup(base).map(|n| {
+            let target_ch = char::from_u32(n.target_cp)
+                .map(|c| c.to_string())
+                .unwrap_or_else(|| format!("U+{:04X}", n.target_cp));
+            summary.norm_change_count += 1;
+            if n.kind == "NFC" {
+                warnings.push("nfc_change".to_owned());
+                format!("NFC → {target_ch} (U+{:04X})", n.target_cp)
+            } else {
+                warnings.push("nfkc_radical".to_owned());
+                format!("部首NFKC → {target_ch} (U+{:04X})", n.target_cp)
+            }
+        });
+
+        if is_surrogate {
+            summary.surrogate_count += 1;
+            warnings.push("surrogate_pair".to_owned());
+        }
+        if is_pua {
+            warnings.push("pua".to_owned());
+        }
+
+        // JIS90 / JIS2004 difference
+        let jp90 = jp90_lookup(base);
+        let is_jp90_diff = jp90.is_some();
+        let jp90_jis_cell = jp90.map(|j| j.jis_cell.to_owned());
+        if is_jp90_diff {
+            summary.jp90_diff_count += 1;
+            warnings.push("jp90_diff".to_owned());
+        }
+
+        // IVS collections
+        let ivs_collections = vs
+            .and_then(|v| cols_by_ivs.get(&(base, v)).cloned())
+            .unwrap_or_default();
+        if !ivs_collections.is_empty() {
+            let has_aj1 = ivs_collections.iter().any(|c| c.contains("Adobe-Japan1"));
+            let has_mj = ivs_collections.iter().any(|c| c.contains("Moji_Joho"));
+            if has_mj && !has_aj1 {
+                warnings.push("ivs_moji_joho_only".to_owned());
+            }
+        }
+
+        // Invisible / NFD combining kana
+        let invisible_label = invisible_or_nfd_label(base, vs).map(|(_code, label)| {
+            summary.invisible_count += 1;
+            warnings.push("invisible_or_nfd".to_owned());
+            label.to_owned()
+        });
+
+        // Variant mix in input text
+        if is_non_ascii
+            && rep_by_val
+                .get(&base_val)
+                .is_some_and(|rep| mixed_reps.contains(rep))
+        {
+            warnings.push("variant_mix".to_owned());
+        }
+
         if is_non_ascii {
             summary.non_ascii_tokens += 1;
         }
@@ -3319,6 +3547,17 @@ pub(super) async fn check_text(
             substitutes,
             jis_cluster_candidates,
             suggested_replacement,
+            cp932_hex,
+            cp932_class,
+            cp932_label,
+            is_surrogate,
+            is_pua,
+            norm_change,
+            is_jp90_diff,
+            jp90_jis_cell,
+            ivs_collections,
+            invisible_label,
+            warnings,
         });
     }
 
@@ -3330,6 +3569,8 @@ pub(super) async fn check_text(
         summary,
         items,
         attribution,
+        profile: profile.to_owned(),
+        variant_mixes,
     })
 }
 
@@ -4130,6 +4371,7 @@ pub(super) async fn auto_search_json(
         _ => {
             let resolved_q = match &detected {
                 DetectedQuery::Codepoint { cp, .. } => format_codepoint(*cp),
+                DetectedQuery::IvsCodepoint { base, vs } => format_ivs(*base, *vs),
                 _ => query.to_owned(),
             };
             if let Some(cid) = identifier(&resolved_q, None) {

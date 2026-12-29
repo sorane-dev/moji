@@ -278,6 +278,204 @@ fn parse_codepoint_range(query: &str) -> Option<(u32, u32)> {
     }
 }
 
+fn scalars_to_query(scalars: &[u32]) -> Option<DetectedQuery> {
+    match scalars {
+        [cp] => char::from_u32(*cp).map(|_| DetectedQuery::Codepoint {
+            cp: *cp,
+            is_pua: is_pua_codepoint(*cp),
+        }),
+        [base, vs] if is_unicode_sequence_modifier(*vs) && char::from_u32(*base).is_some() => {
+            Some(DetectedQuery::IvsCodepoint {
+                base: *base,
+                vs: *vs,
+            })
+        }
+        _ => None,
+    }
+}
+
+fn combine_utf16_surrogates(units: &[u16]) -> Option<Vec<u32>> {
+    let mut out = Vec::with_capacity(units.len());
+    let mut i = 0;
+    while i < units.len() {
+        let u = units[i];
+        if (0xD800..=0xDBFF).contains(&u) {
+            let low = *units.get(i + 1)?;
+            if !(0xDC00..=0xDFFF).contains(&low) {
+                return None;
+            }
+            let cp = 0x10000 + (((u32::from(u - 0xD800)) << 10) | u32::from(low - 0xDC00));
+            out.push(cp);
+            i += 2;
+        } else if (0xDC00..=0xDFFF).contains(&u) {
+            return None;
+        } else {
+            out.push(u32::from(u));
+            i += 1;
+        }
+    }
+    Some(out)
+}
+
+fn parse_backslash_escape_query(query: &str) -> Option<DetectedQuery> {
+    if !query.starts_with('\\') {
+        return None;
+    }
+    // 1) \u{...} (1 or 2)
+    if query.starts_with("\\u{") {
+        let mut rest = query;
+        let mut scalars = Vec::new();
+        while !rest.is_empty() {
+            let after = rest.strip_prefix("\\u{")?;
+            let (hex, tail) = after.split_once('}')?;
+            if !(1..=6).contains(&hex.len()) || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return None;
+            }
+            scalars.push(u32::from_str_radix(hex, 16).ok()?);
+            rest = tail.trim_start();
+            if scalars.len() > 2 {
+                return None;
+            }
+        }
+        return scalars_to_query(&scalars);
+    }
+    // 2) \uXXXX (supports UTF-16 surrogate pairs, e.g. \uD842\uDFB7 or \u845B\uDB40\uDD00)
+    if query.starts_with("\\u") {
+        let mut rest = query;
+        let mut units = Vec::new();
+        while !rest.is_empty() {
+            let after = rest.strip_prefix("\\u")?;
+            let hex = after.get(..4)?;
+            if !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return None;
+            }
+            units.push(u16::from_str_radix(hex, 16).ok()?);
+            rest = after[4..].trim_start();
+            if units.len() > 4 {
+                return None;
+            }
+        }
+        let scalars = combine_utf16_surrogates(&units)?;
+        return scalars_to_query(&scalars);
+    }
+    // 3) \UXXXXXXXX (Python/C 8-digit Unicode escape)
+    if query.starts_with("\\U") {
+        let mut rest = query;
+        let mut scalars = Vec::new();
+        while !rest.is_empty() {
+            let after = rest.strip_prefix("\\U")?;
+            let hex = after.get(..8)?;
+            if !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return None;
+            }
+            scalars.push(u32::from_str_radix(hex, 16).ok()?);
+            rest = after[8..].trim_start();
+            if scalars.len() > 2 {
+                return None;
+            }
+        }
+        return scalars_to_query(&scalars);
+    }
+    // 4) CSS escape: \58F9 or \20BB7 (4..=6 hex digits, optional trailing space)
+    let hex = query.strip_prefix('\\')?.trim_end();
+    if (4..=6).contains(&hex.len()) && hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+        let cp = u32::from_str_radix(hex, 16).ok()?;
+        return scalars_to_query(&[cp]);
+    }
+    None
+}
+
+fn parse_html_entity_query(query: &str) -> Option<DetectedQuery> {
+    if !query.starts_with("&#") {
+        return None;
+    }
+    let mut rest = query;
+    let mut scalars = Vec::new();
+    while !rest.is_empty() {
+        let after = rest.strip_prefix("&#")?;
+        let (body, tail) = after.split_once(';')?;
+        let cp = if let Some(hex) = body.strip_prefix('x').or_else(|| body.strip_prefix('X')) {
+            if !(1..=6).contains(&hex.len()) || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return None;
+            }
+            u32::from_str_radix(hex, 16).ok()?
+        } else {
+            if body.is_empty() || body.len() > 7 || !body.bytes().all(|b| b.is_ascii_digit()) {
+                return None;
+            }
+            body.parse::<u32>().ok()?
+        };
+        scalars.push(cp);
+        rest = tail.trim_start();
+        if scalars.len() > 2 {
+            return None;
+        }
+    }
+    scalars_to_query(&scalars)
+}
+
+fn parse_percent_utf8_query(query: &str) -> Option<DetectedQuery> {
+    if !query.starts_with('%') || !query.len().is_multiple_of(3) {
+        return None;
+    }
+    let raw = query.as_bytes();
+    let byte_len = raw.len() / 3;
+    if !(2..=8).contains(&byte_len) {
+        return None;
+    }
+    let mut bytes = Vec::with_capacity(byte_len);
+    for chunk in raw.as_chunks::<3>().0 {
+        if chunk[0] != b'%' {
+            return None;
+        }
+        let hex = std::str::from_utf8(&chunk[1..3]).ok()?;
+        if !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return None;
+        }
+        bytes.push(u8::from_str_radix(hex, 16).ok()?);
+    }
+    let text = std::str::from_utf8(&bytes).ok()?;
+    let scalars: Vec<u32> = text.chars().map(|c| c as u32).collect();
+    scalars_to_query(&scalars)
+}
+
+fn parse_cp932_query(query: &str) -> Option<DetectedQuery> {
+    const PREFIXES: &[&str] = &["shift_jis", "cp932", "sjis"];
+    let lower = query.to_ascii_lowercase();
+    let rest = PREFIXES.iter().find_map(|p| {
+        if let Some(after) = lower.strip_prefix(p)
+            && (after.starts_with(':') || after.starts_with(' '))
+        {
+            Some(query[p.len() + 1..].trim())
+        } else {
+            None
+        }
+    })?;
+    if rest.is_empty() {
+        return None;
+    }
+    let mut compact = String::new();
+    for part in rest.split(|c: char| c.is_ascii_whitespace() || c == '-') {
+        if part.is_empty() {
+            continue;
+        }
+        let hex = part
+            .strip_prefix("0x")
+            .or_else(|| part.strip_prefix("0X"))
+            .unwrap_or(part);
+        if !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return None;
+        }
+        compact.push_str(hex);
+    }
+    let word = match compact.len() {
+        2 | 4 => u16::from_str_radix(&compact, 16).ok()?,
+        _ => return None,
+    };
+    let cp = crate::diagnostics::cp932_decode_word(word)?;
+    scalars_to_query(&[cp])
+}
+
 /// Classifies a user search string into a structured query intent.
 pub fn detect_query(raw: &str) -> DetectedQuery {
     let query = raw.trim();
@@ -305,6 +503,15 @@ pub fn detect_query(raw: &str) -> DetectedQuery {
             cp,
             is_pua: is_pua_codepoint(cp),
         };
+    }
+
+    // 2b. Developer escape sequences, HTML entities, UTF-8 percent-encoding, and prefixed CP932/SJIS hex
+    if let Some(hit) = parse_backslash_escape_query(query)
+        .or_else(|| parse_html_entity_query(query))
+        .or_else(|| parse_percent_utf8_query(query))
+        .or_else(|| parse_cp932_query(query))
+    {
+        return hit;
     }
 
     // 3. MJ / GJ figure code
@@ -721,6 +928,130 @@ mod tests {
         assert!(!matches!(
             detect_query("U+4E00..U+9FFF"),
             DetectedQuery::CodepointRange { .. }
+        ));
+    }
+
+    #[test]
+    fn detects_developer_escapes_entities_percent_and_cp932() {
+        assert_eq!(
+            detect_query("\\u58F9"),
+            DetectedQuery::Codepoint {
+                cp: 0x58F9,
+                is_pua: false
+            }
+        );
+        assert_eq!(
+            detect_query("\\uD842\\uDFB7"),
+            DetectedQuery::Codepoint {
+                cp: 0x20BB7,
+                is_pua: false
+            }
+        );
+        assert_eq!(
+            detect_query("\\u845B\\uDB40\\uDD00"),
+            DetectedQuery::IvsCodepoint {
+                base: 0x845B,
+                vs: 0xE0100
+            }
+        );
+        assert_eq!(
+            detect_query("\\u{20BB7}"),
+            DetectedQuery::Codepoint {
+                cp: 0x20BB7,
+                is_pua: false
+            }
+        );
+        assert_eq!(
+            detect_query("\\u{845B}\\u{E0100}"),
+            DetectedQuery::IvsCodepoint {
+                base: 0x845B,
+                vs: 0xE0100
+            }
+        );
+        assert_eq!(
+            detect_query("\\U00020BB7"),
+            DetectedQuery::Codepoint {
+                cp: 0x20BB7,
+                is_pua: false
+            }
+        );
+        assert_eq!(
+            detect_query("\\58F9"),
+            DetectedQuery::Codepoint {
+                cp: 0x58F9,
+                is_pua: false
+            }
+        );
+        assert_eq!(
+            detect_query("\\20BB7 "),
+            DetectedQuery::Codepoint {
+                cp: 0x20BB7,
+                is_pua: false
+            }
+        );
+        assert_eq!(
+            detect_query("&#x58F9;"),
+            DetectedQuery::Codepoint {
+                cp: 0x58F9,
+                is_pua: false
+            }
+        );
+        assert_eq!(
+            detect_query("&#22777;"),
+            DetectedQuery::Codepoint {
+                cp: 0x58F9,
+                is_pua: false
+            }
+        );
+        assert_eq!(
+            detect_query("&#x845B;&#xE0100;"),
+            DetectedQuery::IvsCodepoint {
+                base: 0x845B,
+                vs: 0xE0100
+            }
+        );
+        assert_eq!(
+            detect_query("%E5%A3%B9"),
+            DetectedQuery::Codepoint {
+                cp: 0x58F9,
+                is_pua: false
+            }
+        );
+        assert_eq!(
+            detect_query("%E8%91%9B%F3%A0%84%80"),
+            DetectedQuery::IvsCodepoint {
+                base: 0x845B,
+                vs: 0xE0100
+            }
+        );
+        assert_eq!(
+            detect_query("sjis:88EA"),
+            DetectedQuery::Codepoint {
+                cp: '一' as u32,
+                is_pua: false
+            }
+        );
+        assert_eq!(
+            detect_query("cp932: 0xEE 0xE0"),
+            DetectedQuery::Codepoint {
+                cp: '髙' as u32,
+                is_pua: false
+            }
+        );
+        assert_eq!(
+            detect_query("shift_jis:ED-95"),
+            DetectedQuery::Codepoint {
+                cp: '﨑' as u32,
+                is_pua: false
+            }
+        );
+        assert!(!matches!(
+            detect_query("\\uD842"),
+            DetectedQuery::Codepoint { .. }
+        ));
+        assert!(!matches!(
+            detect_query("sjis:8100"),
+            DetectedQuery::Codepoint { .. }
         ));
     }
 

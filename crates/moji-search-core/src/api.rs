@@ -334,6 +334,13 @@ pub struct TextCheckSubstitute {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TextCheckVariantGroup {
+    pub representative: String,
+    pub variants: Vec<String>,
+    pub positions: Vec<usize>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TextCheckItem {
     pub index: usize,
     pub token: String,
@@ -351,6 +358,28 @@ pub struct TextCheckItem {
     pub substitutes: Vec<TextCheckSubstitute>,
     pub jis_cluster_candidates: Vec<String>,
     pub suggested_replacement: Option<String>,
+    #[serde(default)]
+    pub cp932_hex: Option<String>,
+    #[serde(default)]
+    pub cp932_class: String,
+    #[serde(default)]
+    pub cp932_label: String,
+    #[serde(default)]
+    pub is_surrogate: bool,
+    #[serde(default)]
+    pub is_pua: bool,
+    #[serde(default)]
+    pub norm_change: Option<String>,
+    #[serde(default)]
+    pub is_jp90_diff: bool,
+    #[serde(default)]
+    pub jp90_jis_cell: Option<String>,
+    #[serde(default)]
+    pub ivs_collections: Vec<String>,
+    #[serde(default)]
+    pub invisible_label: Option<String>,
+    #[serde(default)]
+    pub warnings: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -363,6 +392,24 @@ pub struct TextCheckSummary {
     pub outside_jisx0213_count: usize,
     pub ivs_count: usize,
     pub with_substitute_count: usize,
+    #[serde(default)]
+    pub truncated: bool,
+    #[serde(default)]
+    pub cp932_unsupported_count: usize,
+    #[serde(default)]
+    pub cp932_vendor_count: usize,
+    #[serde(default)]
+    pub cp932_non_roundtrip_count: usize,
+    #[serde(default)]
+    pub norm_change_count: usize,
+    #[serde(default)]
+    pub surrogate_count: usize,
+    #[serde(default)]
+    pub jp90_diff_count: usize,
+    #[serde(default)]
+    pub invisible_count: usize,
+    #[serde(default)]
+    pub variant_mix_group_count: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -373,6 +420,10 @@ pub struct TextCheckResponse {
     pub summary: TextCheckSummary,
     pub items: Vec<TextCheckItem>,
     pub attribution: Vec<Attribution>,
+    #[serde(default)]
+    pub profile: String,
+    #[serde(default)]
+    pub variant_mixes: Vec<TextCheckVariantGroup>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

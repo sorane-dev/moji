@@ -241,17 +241,213 @@ fn relation_row(
     out.push_str("</td></tr>");
 }
 
+fn cluster_compare_query(members: &[String]) -> Option<String> {
+    let mut chars = String::new();
+    let mut count = 0usize;
+    for member in members {
+        if member.starts_with("U+")
+            && let Some(text) = glyph(member)
+        {
+            chars.push_str(&text);
+            count += 1;
+            if count >= 16 {
+                break;
+            }
+        }
+    }
+    (count >= 2).then_some(chars)
+}
+
+fn collection_badge_class(collection: &str) -> &'static str {
+    if collection.contains("Adobe-Japan1") {
+        "collection-badge collection-badge-aj1"
+    } else if collection.contains("Moji_Joho") {
+        "collection-badge collection-badge-mj"
+    } else {
+        "collection-badge"
+    }
+}
+
+fn render_pitfall_badges(
+    out: &mut String,
+    badges: &[moji_search_core::diagnostics::PitfallBadge],
+    linked_version: Option<&str>,
+) {
+    use moji_search_core::diagnostics::PitfallSeverity;
+    if badges.is_empty() {
+        return;
+    }
+    out.push_str("<div class=\"pitfall-badges\" aria-label=\"開発・DTP 注意点\">");
+    for badge in badges {
+        let sev_cls = match badge.severity {
+            PitfallSeverity::Warn => "pitfall-badge pitfall-badge-warn",
+            PitfallSeverity::Info => "pitfall-badge pitfall-badge-info",
+        };
+        if let Some(target_cp) = badge.link_cp {
+            let target_val = format!("U+{target_cp:04X}");
+            let mut href = detail_path(&target_val);
+            if let Some(v) = linked_version {
+                href = url::form_urlencoded::Serializer::new(format!("{href}?"))
+                    .append_pair("version", v)
+                    .finish();
+            }
+            let _ = write!(
+                out,
+                "<a class=\"{sev_cls}\" href=\"{}\" title=\"{}\">{}</a>",
+                escape(&href),
+                escape(&badge.detail),
+                escape(&badge.label),
+            );
+        } else {
+            let _ = write!(
+                out,
+                "<span class=\"{sev_cls}\" title=\"{}\">{}</span>",
+                escape(&badge.detail),
+                escape(&badge.label),
+            );
+        }
+    }
+    out.push_str("</div>");
+}
+
+fn render_jp90_compare(
+    out: &mut String,
+    base_cp: u32,
+    info: moji_search_core::diagnostics::Jp90Info,
+) {
+    let jp04_glyph = glyph(info.jp04_ivs).unwrap_or_default();
+    let jp90_glyph = glyph(info.jp90_ivs).unwrap_or_default();
+    let _ = write!(
+        out,
+        "<section class=\"panel jp90-compare\" aria-label=\"JIS2004 / JIS90 字形比較\">\
+         <h2>JIS2004 / JIS90 字形比較 <small>区点 {} · U+{base_cp:04X}</small></h2>\
+         <div class=\"jp90-grid\">\
+         <div class=\"jp90-card\">\
+         <span class=\"jp90-label\">JIS X 0213:2004（現行既定）</span>\
+         <div class=\"jp90-glyph bunsen-glyph\" data-bunsen-glyph=\"{}\">{}</div>\
+         <code>{}</code>\
+         {}\
+         </div>\
+         <div class=\"jp90-card\">\
+         <span class=\"jp90-label\">JIS X 0208:1990（jp90 旧字形）</span>\
+         <div class=\"jp90-glyph bunsen-glyph\" data-bunsen-glyph=\"{}\">{}</div>\
+         <code>{}</code>\
+         {}\
+         </div>\
+         </div>\
+         <p class=\"secondary\">IVS 付きの符号列で字形を明示指定できます。対応フォント以外では両者が同じ字形に見えることがあります。</p>\
+         </section>",
+        escape(info.jis_cell),
+        escape(&jp04_glyph),
+        escape(&jp04_glyph),
+        escape(info.jp04_ivs),
+        copy_button(&jp04_glyph, "2004 字形をコピー"),
+        escape(&jp90_glyph),
+        escape(&jp90_glyph),
+        escape(info.jp90_ivs),
+        copy_button(&jp90_glyph, "90 字形をコピー"),
+    );
+}
+
+fn render_cp932_cell_text(cp: u32) -> (String, String) {
+    use moji_search_core::diagnostics::{Cp932Class, cp932_lookup};
+    let info = cp932_lookup(cp);
+    let hex = info.hex_string().unwrap_or_else(|| "不可".to_owned());
+    let note = match info.class {
+        Cp932Class::NonRoundtrip { roundtrip_cp } => {
+            let rt_ch = char::from_u32(roundtrip_cp)
+                .map(|c| c.to_string())
+                .unwrap_or_else(|| format!("U+{roundtrip_cp:04X}"));
+            format!("往復不可（→ {rt_ch}）")
+        }
+        _ => info.label_ja().to_owned(),
+    };
+    (hex, note)
+}
+
+fn jis_badge_summary(mask: u32, jis_level: u8) -> String {
+    use moji_search_core::charset::{BIT_GJ, BIT_JINMEI, BIT_JISX0213, BIT_JOYO, BIT_MJ};
+    let mut parts: Vec<&str> = Vec::new();
+    if (mask & BIT_JOYO) != 0 {
+        parts.push("常用");
+    }
+    if (mask & BIT_JINMEI) != 0 {
+        parts.push("人名用");
+    }
+    if (mask & BIT_JISX0213) != 0 || (1..=4).contains(&jis_level) {
+        parts.push(match jis_level {
+            1 => "JIS第1水準",
+            2 => "JIS第2水準",
+            3 => "JIS第3水準",
+            4 => "JIS第4水準",
+            _ => "JIS X 0213",
+        });
+    }
+    if (mask & BIT_MJ) != 0 {
+        parts.push("MJ");
+    }
+    if (mask & BIT_GJ) != 0 {
+        parts.push("GJ");
+    }
+    parts.join(" / ")
+}
+
+fn tray_add_button(
+    id: &str,
+    glyph_text: &str,
+    cp932: &str,
+    jis: &str,
+    label: &str,
+    compact: bool,
+) -> String {
+    let cls = if compact {
+        "tray-add-btn tray-add-btn-compact"
+    } else {
+        "tray-add-btn"
+    };
+    format!(
+        "<button type=\"button\" class=\"{cls}\" data-tray-add data-tray-id=\"{}\" data-tray-glyph=\"{}\" data-tray-cp932=\"{}\" data-tray-jis=\"{}\" title=\"作業かごに入れる\">{}</button>",
+        escape(id),
+        escape(glyph_text),
+        escape(cp932),
+        escape(jis),
+        escape(label),
+    )
+}
+
+fn tray_script(editorial: bool) -> &'static str {
+    if editorial {
+        ""
+    } else {
+        "<script type=\"module\" src=\"/search/tray.mjs\"></script>"
+    }
+}
+
 fn cluster(
     out: &mut String,
     detail: &Detail,
     version: Option<&str>,
+    editorial: bool,
     gj_pua_map: &BTreeMap<String, String>,
 ) {
-    out.push_str("<section class=\"panel\"><h2>異体字クラスタ</h2><p class=\"secondary\"><a href=\"/glossary/#variant\">異体字クラスタとは</a></p>");
+    out.push_str("<section class=\"panel\"><div class=\"panel-head-row\"><h2>異体字クラスタ</h2>");
+    if let Some(cmp_q) = cluster_compare_query(&detail.cluster) {
+        let mut ser = url::form_urlencoded::Serializer::new(String::from("/search?"));
+        ser.append_pair("q", &cmp_q);
+        if let Some(v) = version {
+            ser.append_pair("version", v);
+        }
+        let _ = write!(
+            out,
+            "<a class=\"tool-link\" href=\"{}\">クラスタ内をまとめて比較</a>",
+            escape(&ser.finish())
+        );
+    }
+    out.push_str("</div><p class=\"secondary\"><a href=\"/glossary/#variant\">異体字クラスタとは</a></p>");
     if detail.cluster.is_empty() {
         out.push_str("<p class=\"secondary\">この版にクラスタの記録はありません。</p>");
     } else {
-        out.push_str("<ul class=\"members\">");
+        out.push_str("<ul class=\"glyph-card-grid\">");
         for member in &detail.cluster {
             let ns = if member.starts_with("GJ")
                 && member.len() == 8
@@ -266,11 +462,40 @@ fn cluster(
             } else {
                 "unicode"
             };
+            let resolved = resolve_glyph_text(ns, member, gj_pua_map);
+            let copy_val = resolved.as_deref().unwrap_or(member.as_str());
+            let mut href = detail_path(member);
+            if let Some(v) = version {
+                href = url::form_urlencoded::Serializer::new(format!("{href}?"))
+                    .append_pair("version", v)
+                    .finish();
+            }
+            let glyph_html = resolved
+                .as_deref()
+                .map(|ch| {
+                    let e = escape(ch);
+                    format!("<span class=\"glyph-card-glyph bunsen-glyph\" data-bunsen-glyph=\"{e}\">{e}</span>")
+                })
+                .unwrap_or_else(|| {
+                    format!("<span class=\"glyph-card-code\">{}</span>", escape(member))
+                });
+            let tray_btn = if editorial {
+                String::new()
+            } else {
+                let g_str = resolved.as_deref().unwrap_or("");
+                format!(" {}", tray_add_button(member, g_str, "", "", "+ かご", true))
+            };
             let _ = write!(
                 out,
-                "<li>{} <small>{}</small></li>",
-                identifier_link_with_pua(ns, member, version, gj_pua_map),
-                escape(member)
+                "<li class=\"glyph-card\">\
+                 <a class=\"glyph-card-link\" href=\"{}\" title=\"{}\">{glyph_html}</a>\
+                 <div class=\"glyph-card-meta\"><code>{}</code></div>\
+                 <div class=\"glyph-card-actions\">{}{tray_btn}</div>\
+                 </li>",
+                escape(&href),
+                escape(member),
+                escape(member),
+                copy_button(copy_val, "コピー"),
             );
         }
         out.push_str("</ul>");
@@ -545,23 +770,26 @@ fn render_search_form(
 
 fn render_tool_links(
     out: &mut String,
-    id_ns: &str,
-    id_val: &str,
     specimen_glyph: Option<&str>,
+    cluster_members: &[String],
+    linked_version: Option<&str>,
 ) {
     let mut links: Vec<(String, String)> = Vec::new();
-    if id_ns == "gj" {
-        let mut q = url::form_urlencoded::Serializer::new(String::from("/kage-editor/?"));
-        q.append_pair("gj", id_val);
-        links.push((q.finish(), "文選箱 (KAGE Studio) で開く".to_owned()));
-        let mut fg = url::form_urlencoded::Serializer::new(String::from("/fit-gap/?"));
-        fg.append_pair("q", id_val);
-        links.push((fg.finish(), "フィットギャップ監査で見る".to_owned()));
-    } else if let Some(ch) = specimen_glyph {
-        let mut fg = url::form_urlencoded::Serializer::new(String::from("/fit-gap/?"));
-        fg.append_pair("q", ch);
-        links.push((fg.finish(), "フィットギャップ監査で見る".to_owned()));
-        links.push(("/kage-editor/".to_owned(), "文選箱 (KAGE Studio)".to_owned()));
+    if let Some(ch) = specimen_glyph {
+        let mut ck = url::form_urlencoded::Serializer::new(String::from("/check?"));
+        ck.append_pair("text", ch);
+        if let Some(v) = linked_version {
+            ck.append_pair("version", v);
+        }
+        links.push((ck.finish(), "文字列チェックで診断".to_owned()));
+    }
+    if let Some(cmp_q) = cluster_compare_query(cluster_members) {
+        let mut cmp = url::form_urlencoded::Serializer::new(String::from("/search?"));
+        cmp.append_pair("q", &cmp_q);
+        if let Some(v) = linked_version {
+            cmp.append_pair("version", v);
+        }
+        links.push((cmp.finish(), "異体字をまとめて比較".to_owned()));
     }
     if links.is_empty() {
         return;
@@ -583,6 +811,7 @@ fn render_rich_detail_panels(
     rich: &moji_search_core::api::CharacterDetailResponse,
     specimen_glyph: Option<&str>,
     linked_version: Option<&str>,
+    editorial: bool,
     gj_pua_map: &BTreeMap<String, String>,
 ) {
     // 1. 基本属性・符号とバイト表現
@@ -641,12 +870,42 @@ fn render_rich_detail_panels(
             let utf8 = format_utf8_hex(ch);
             let utf16 = format_utf16_hex(ch);
             let entities = format_html_entities(ch);
+            let js_esc = moji_search_core::diagnostics::format_js_utf16_escape(ch);
+            let brace_esc = moji_search_core::diagnostics::format_unicode_brace_escape(ch);
+            let css_esc = moji_search_core::diagnostics::format_css_escape(ch);
+            let url_esc = moji_search_core::diagnostics::format_url_percent_utf8(ch);
             let _ = write!(
                 out,
                 "<div><dt>符号位置</dt><dd><code>{}</code> {}</dd></div>",
                 escape(&rich.value),
                 copy_button(&rich.value, "コピー")
             );
+            let mut ch_chars = ch.chars();
+            if let Some(base_c) = ch_chars.next() {
+                let has_vs = ch_chars.any(|c| {
+                    moji_search_core::detect::is_variation_selector(c as u32)
+                });
+                if has_vs {
+                    out.push_str("<div><dt>CP932 (Shift_JIS)</dt><dd><code>不可</code> <small>異体字セレクタを含むため表現不可</small></dd></div>");
+                } else {
+                    let (hex, note) = render_cp932_cell_text(base_c as u32);
+                    if hex == "不可" {
+                        let _ = write!(
+                            out,
+                            "<div><dt>CP932 (Shift_JIS)</dt><dd><code>不可</code> <small>{}</small></dd></div>",
+                            escape(&note)
+                        );
+                    } else {
+                        let _ = write!(
+                            out,
+                            "<div><dt>CP932 (Shift_JIS)</dt><dd><code>{}</code> <small>{}</small> {}</dd></div>",
+                            escape(&hex),
+                            escape(&note),
+                            copy_button(&hex, "コピー")
+                        );
+                    }
+                }
+            }
             let _ = write!(
                 out,
                 "<div><dt>UTF-8 バイト列</dt><dd><code>{}</code> {}</dd></div>",
@@ -664,6 +923,30 @@ fn render_rich_detail_panels(
                 "<div><dt>HTML 数値文字参照</dt><dd><code>{}</code> {}</dd></div>",
                 escape(&entities),
                 copy_button(&entities, "コピー")
+            );
+            let _ = write!(
+                out,
+                "<div><dt>JS / UTF-16 エスケープ</dt><dd><code>{}</code> {}</dd></div>",
+                escape(&js_esc),
+                copy_button(&js_esc, "コピー")
+            );
+            let _ = write!(
+                out,
+                "<div><dt>Rust / ES6 エスケープ</dt><dd><code>{}</code> {}</dd></div>",
+                escape(&brace_esc),
+                copy_button(&brace_esc, "コピー")
+            );
+            let _ = write!(
+                out,
+                "<div><dt>CSS エスケープ</dt><dd><code>{}</code> {}</dd></div>",
+                escape(&css_esc),
+                copy_button(&css_esc, "コピー")
+            );
+            let _ = write!(
+                out,
+                "<div><dt>URL エンコード (UTF-8)</dt><dd><code>{}</code> {}</dd></div>",
+                escape(&url_esc),
+                copy_button(&url_esc, "コピー")
             );
         }
         out.push_str("</dl></section>");
@@ -748,18 +1031,45 @@ fn render_rich_detail_panels(
         out.push_str("</div></section>");
     }
 
-    // 4. IVS 一覧
+    // 4. IVS 一覧（大きな字形カードで横並び比較）
     if !rich.ivs_sequences.is_empty() {
-        out.push_str("<section class=\"panel\"><h2>登録 IVS（異体字セレクタ）</h2><ul class=\"members\">");
+        out.push_str("<section class=\"panel\"><h2>登録 IVS（異体字セレクタ）</h2><ul class=\"glyph-card-grid\">");
         for ivs in &rich.ivs_sequences {
             let seq_val = format!("U+{:04X} U+{:04X}", ivs.base_cp, ivs.vs_cp);
+            let seq_glyph = glyph(&seq_val).unwrap_or_default();
+            let mut href = detail_path(&seq_val);
+            if let Some(v) = linked_version {
+                href = url::form_urlencoded::Serializer::new(format!("{href}?"))
+                    .append_pair("version", v)
+                    .finish();
+            }
+            let badge_cls = collection_badge_class(&ivs.collection);
+            let tray_btn = if editorial {
+                String::new()
+            } else {
+                format!(
+                    " {}",
+                    tray_add_button(&seq_val, &seq_glyph, "不可 (IVS)", &ivs.collection, "+ かご", true)
+                )
+            };
             let _ = write!(
                 out,
-                "<li>{} <small>{} · {} · {}</small></li>",
-                identifier_link_with_pua("unicode", &seq_val, linked_version, gj_pua_map),
-                escape(&ivs.figure_code),
-                escape(&ivs.collection),
+                "<li class=\"glyph-card\">\
+                 <a class=\"glyph-card-link\" href=\"{}\" title=\"{}\">\
+                 <span class=\"glyph-card-glyph bunsen-glyph\" data-bunsen-glyph=\"{}\">{}</span>\
+                 </a>\
+                 <span class=\"{badge_cls}\">{}</span>\
+                 <div class=\"glyph-card-meta\"><code>{}</code><small>{}</small></div>\
+                 <div class=\"glyph-card-actions\">{}{tray_btn}</div>\
+                 </li>",
+                escape(&href),
                 escape(&seq_val),
+                escape(&seq_glyph),
+                escape(&seq_glyph),
+                escape(&ivs.collection),
+                escape(&ivs.figure_code),
+                escape(&seq_val),
+                copy_button(&seq_glyph, "コピー"),
             );
         }
         out.push_str("</ul></section>");
@@ -1017,21 +1327,82 @@ pub(super) fn render(
         if let Some(summary) = rich.and_then(|r| r.summary.as_ref()) {
             render_charset_badges(&mut out, summary.charset_mask, summary.jis_level);
         }
+        let mut jp90_base: Option<(u32, moji_search_core::diagnostics::Jp90Info)> = None;
+        if let Some(text) = &specimen_glyph {
+            let mut ivs_cols: Vec<&str> = Vec::new();
+            if let Some(r) = rich {
+                for ivs in &r.ivs_sequences {
+                    if !ivs_cols.contains(&ivs.collection.as_str()) {
+                        ivs_cols.push(ivs.collection.as_str());
+                    }
+                }
+            }
+            let active_col = if id.namespace == "unicode" && id.value.contains(' ') {
+                rich.and_then(|r| {
+                    r.ivs_sequences.iter().find_map(|ivs| {
+                        let seq = format!("U+{:04X} U+{:04X}", ivs.base_cp, ivs.vs_cp);
+                        (seq == id.value).then_some(ivs.collection.as_str())
+                    })
+                })
+            } else {
+                None
+            };
+            let pitfalls =
+                moji_search_core::diagnostics::analyze_char_pitfalls(text, &ivs_cols, active_col);
+            render_pitfall_badges(&mut out, &pitfalls, linked_version);
+            if let Some(base_c) = text.chars().next() {
+                let bcp = base_c as u32;
+                if let Some(info) = moji_search_core::diagnostics::jp90_lookup(bcp) {
+                    jp90_base = Some((bcp, info));
+                }
+            }
+        }
         if let Some(text) = &specimen_glyph {
             out.push_str("<div class=\"glyph-toolbar\">");
             let _ = write!(out, "{}", copy_button(text, "文字をコピー"));
             let _ = write!(out, "{}", copy_button(&id.value, "符号をコピー"));
             if !view.editorial {
+                let mut cs = text.chars();
+                let cp932_str = if let Some(bc) = cs.next() {
+                    if cs.any(|c| moji_search_core::detect::is_variation_selector(c as u32)) {
+                        "不可 (IVS)".to_owned()
+                    } else {
+                        let (hex, note) = render_cp932_cell_text(bc as u32);
+                        format!("{hex} ({note})")
+                    }
+                } else {
+                    String::new()
+                };
+                let jis_str = rich
+                    .and_then(|r| r.summary.as_ref())
+                    .map(|s| jis_badge_summary(s.charset_mask, s.jis_level))
+                    .unwrap_or_default();
+                let _ = write!(
+                    out,
+                    "{}",
+                    tray_add_button(&id.value, text, &cp932_str, &jis_str, "+ 作業かご", false)
+                );
                 out.push_str("<div class=\"font-switcher\" role=\"group\" aria-label=\"表示書体\">\
-                    <button type=\"button\" class=\"font-switch-btn is-active\" data-glyph-font-btn=\"mincho\" aria-pressed=\"true\" title=\"検索用の旧版・固定ウェイト\">文選KAGE明朝</button>\
-                    <button type=\"button\" class=\"font-switch-btn\" data-glyph-font-btn=\"gothic\" aria-pressed=\"false\" title=\"検索用の旧版・固定ウェイト\">文選KAGEゴシック</button>\
+                    <button type=\"button\" class=\"font-switch-btn is-active\" data-glyph-font-btn=\"mincho\" aria-pressed=\"true\">文選明朝</button>\
+                    <button type=\"button\" class=\"font-switch-btn\" data-glyph-font-btn=\"gothic\" aria-pressed=\"false\">文選ゴシック</button>\
                     <button type=\"button\" class=\"font-switch-btn\" data-glyph-font-btn=\"system\" aria-pressed=\"false\">端末標準</button>\
                     </div>");
             }
             out.push_str("</div>");
+            if !view.editorial {
+                let escaped = escape(text);
+                let _ = write!(
+                    out,
+                    "<div class=\"specimen-compare-strip\" aria-label=\"3書体見比べ\">\
+                     <div class=\"specimen-compare-item\"><span class=\"specimen-compare-label\">文選明朝</span><span class=\"specimen-compare-glyph font-sample-mincho\" data-bunsen-glyph=\"{escaped}\">{escaped}</span></div>\
+                     <div class=\"specimen-compare-item\"><span class=\"specimen-compare-label\">文選ゴシック</span><span class=\"specimen-compare-glyph font-sample-gothic\" data-bunsen-glyph=\"{escaped}\">{escaped}</span></div>\
+                     <div class=\"specimen-compare-item\"><span class=\"specimen-compare-label\">端末標準</span><span class=\"specimen-compare-glyph font-sample-system\">{escaped}</span></div>\
+                     </div>"
+                );
+            }
         }
         if !view.editorial {
-            render_tool_links(&mut out, id.namespace, &id.value, specimen_glyph.as_deref());
+            render_tool_links(&mut out, specimen_glyph.as_deref(), &detail.cluster, linked_version);
         }
         if selected.active == 0 {
             let _ = write!(
@@ -1058,12 +1429,16 @@ pub(super) fn render(
             );
         }
         out.push_str("</div></section>");
+        if let Some((bcp, info)) = jp90_base {
+            render_jp90_compare(&mut out, bcp, info);
+        }
         if let Some(rich_data) = rich {
             render_rich_detail_panels(
                 &mut out,
                 rich_data,
                 specimen_glyph.as_deref(),
                 linked_version,
+                view.editorial,
                 gj_pua_map,
             );
         }
@@ -1101,7 +1476,7 @@ pub(super) fn render(
                 escape(&id.value),
             );
         }
-        cluster(&mut out, detail, linked_version, gj_pua_map);
+        cluster(&mut out, detail, linked_version, view.editorial, gj_pua_map);
         out.push_str("<section class=\"panel\"><h2>関係と出典</h2>");
         if detail.relations.is_empty() {
             out.push_str("<p class=\"secondary\">この版に対応関係・出典の記録はありません。</p>");
@@ -1132,6 +1507,7 @@ pub(super) fn render(
     if show_variant_graph {
         out.push_str("<script type=\"module\" src=\"/search/variant-graph.mjs\"></script>");
     }
+    out.push_str(tray_script(view.editorial));
     out.push_str(webmcp_script(view.editorial));
     out.push_str("</body></html>");
     out
@@ -1225,9 +1601,19 @@ pub(super) fn render_list(
                 .as_deref()
                 .map(|r| format!(" · {r}"))
                 .unwrap_or_default();
+            let tray_btn = if view.editorial {
+                String::new()
+            } else {
+                let g_str = item.char_text.as_deref().unwrap_or("");
+                let jis_str = jis_badge_summary(item.charset_mask, item.jis_level);
+                format!(
+                    " {}",
+                    tray_add_button(&item.identifier_value, g_str, "", &jis_str, "+", true)
+                )
+            };
             let _ = write!(
                 out,
-                "<li><a class=\"identifier\" href=\"{}\" title=\"{}\">{}</a> <small>{} {}{}</small></li>",
+                "<li><a class=\"identifier\" href=\"{}\" title=\"{}\">{}</a> <small>{} {}{}</small>{tray_btn}</li>",
                 escape(&href),
                 escape(&item.identifier_value),
                 if item.char_text.is_some() {
@@ -1291,6 +1677,7 @@ pub(super) fn render_list(
     out.push_str(bunsen_font_script(view.editorial));
     out.push_str(char_actions_script(view.editorial));
     out.push_str(search_suggest_script(view.editorial));
+    out.push_str(tray_script(view.editorial));
     out.push_str(webmcp_script(view.editorial));
     out.push_str("</body></html>");
     out
@@ -1322,9 +1709,9 @@ pub(super) fn render_compare(
         escape(&selected.label)
     );
     if !view.editorial {
-        out.push_str("<div class=\"glyph-toolbar\"><div class=\"font-switcher\" role=\"group\" aria-label=\"表示書体\">\
-            <button type=\"button\" class=\"font-switch-btn is-active\" data-glyph-font-btn=\"mincho\" aria-pressed=\"true\" title=\"検索用の旧版・固定ウェイト\">文選KAGE明朝</button>\
-            <button type=\"button\" class=\"font-switch-btn\" data-glyph-font-btn=\"gothic\" aria-pressed=\"false\" title=\"検索用の旧版・固定ウェイト\">文選KAGEゴシック</button>\
+        out.push_str("<div class=\"glyph-toolbar\"><button type=\"button\" class=\"secondary-btn\" data-tray-add-all>比較中の字をすべてかごへ</button><div class=\"font-switcher\" role=\"group\" aria-label=\"表示書体\">\
+            <button type=\"button\" class=\"font-switch-btn is-active\" data-glyph-font-btn=\"mincho\" aria-pressed=\"true\">文選明朝</button>\
+            <button type=\"button\" class=\"font-switch-btn\" data-glyph-font-btn=\"gothic\" aria-pressed=\"false\">文選ゴシック</button>\
             <button type=\"button\" class=\"font-switch-btn\" data-glyph-font-btn=\"system\" aria-pressed=\"false\">端末標準</button>\
             </div></div>");
     }
@@ -1338,9 +1725,36 @@ pub(super) fn render_compare(
                 .append_pair("version", ver)
                 .finish();
         }
+        let tray_btn = if view.editorial {
+            String::new()
+        } else {
+            let g_str = g.as_deref().unwrap_or("");
+            let cp932_str = g
+                .as_deref()
+                .and_then(|t| {
+                    let mut cs = t.chars();
+                    let bc = cs.next()?;
+                    if cs.any(|c| moji_search_core::detect::is_variation_selector(c as u32)) {
+                        Some("不可 (IVS)".to_owned())
+                    } else {
+                        let (hex, note) = render_cp932_cell_text(bc as u32);
+                        Some(format!("{hex} ({note})"))
+                    }
+                })
+                .unwrap_or_default();
+            let jis_str = item
+                .summary
+                .as_ref()
+                .map(|s| jis_badge_summary(s.charset_mask, s.jis_level))
+                .unwrap_or_default();
+            format!(
+                "<div>{}</div>",
+                tray_add_button(&item.value, g_str, &cp932_str, &jis_str, "+ かご", true)
+            )
+        };
         let _ = write!(
             out,
-            "<th scope=\"col\" class=\"compare-col-head\"><a href=\"{}\" class=\"compare-glyph-link\">{display}</a><div><code>{}</code></div></th>",
+            "<th scope=\"col\" class=\"compare-col-head\"><a href=\"{}\" class=\"compare-glyph-link\">{display}</a><div><code>{}</code></div>{tray_btn}</th>",
             escape(&href),
             escape(&item.value)
         );
@@ -1353,6 +1767,75 @@ pub(super) fn render_compare(
         let g = resolve_glyph_text(&item.namespace, &item.value, gj_pua_map);
         let hex = g.as_deref().map(format_utf8_hex).unwrap_or_else(|| "—".to_owned());
         let _ = write!(out, "<td><code>{}</code></td>", escape(&hex));
+    }
+    out.push_str("</tr>");
+
+    // CP932
+    out.push_str("<tr><th scope=\"row\">CP932 (Shift_JIS)</th>");
+    for item in items {
+        let g = resolve_glyph_text(&item.namespace, &item.value, gj_pua_map);
+        match g.as_deref() {
+            Some(text) => {
+                let mut cs = text.chars();
+                if let Some(base_c) = cs.next() {
+                    let has_vs = cs.any(|c| {
+                        moji_search_core::detect::is_variation_selector(c as u32)
+                    });
+                    if has_vs {
+                        out.push_str("<td><code>不可</code><small>IVS</small></td>");
+                    } else {
+                        let (hex, note) = render_cp932_cell_text(base_c as u32);
+                        let _ = write!(
+                            out,
+                            "<td><code>{}</code><small>{}</small></td>",
+                            escape(&hex),
+                            escape(&note)
+                        );
+                    }
+                } else {
+                    out.push_str("<td>—</td>");
+                }
+            }
+            None => out.push_str("<td>—</td>"),
+        }
+    }
+    out.push_str("</tr>");
+
+    // 開発・DTP 注意点
+    out.push_str("<tr><th scope=\"row\">開発・DTP 注意点</th>");
+    for item in items {
+        let g = resolve_glyph_text(&item.namespace, &item.value, gj_pua_map);
+        match g.as_deref() {
+            Some(text) => {
+                let mut ivs_cols: Vec<&str> = Vec::new();
+                for ivs in &item.ivs_sequences {
+                    if !ivs_cols.contains(&ivs.collection.as_str()) {
+                        ivs_cols.push(ivs.collection.as_str());
+                    }
+                }
+                let active_col = if item.namespace == "unicode" && item.value.contains(' ') {
+                    item.ivs_sequences.iter().find_map(|ivs| {
+                        let seq = format!("U+{:04X} U+{:04X}", ivs.base_cp, ivs.vs_cp);
+                        (seq == item.value).then_some(ivs.collection.as_str())
+                    })
+                } else {
+                    None
+                };
+                let badges = moji_search_core::diagnostics::analyze_char_pitfalls(
+                    text,
+                    &ivs_cols,
+                    active_col,
+                );
+                out.push_str("<td>");
+                if badges.is_empty() {
+                    out.push('—');
+                } else {
+                    render_pitfall_badges(&mut out, &badges, linked_version);
+                }
+                out.push_str("</td>");
+            }
+            None => out.push_str("<td>—</td>"),
+        }
     }
     out.push_str("</tr>");
 
@@ -1455,6 +1938,7 @@ pub(super) fn render_compare(
     out.push_str(bunsen_font_script(view.editorial));
     out.push_str(char_actions_script(view.editorial));
     out.push_str(search_suggest_script(view.editorial));
+    out.push_str(tray_script(view.editorial));
     out.push_str(webmcp_script(view.editorial));
     out.push_str("</body></html>");
     out
@@ -1534,9 +2018,18 @@ pub(super) fn render_components(
                         .append_pair("version", ver)
                         .finish();
                 }
+                let tray_btn = if view.editorial {
+                    String::new()
+                } else {
+                    let g_str = item.char_text.as_deref().unwrap_or("");
+                    format!(
+                        " {}",
+                        tray_add_button(&item.identifier_value, g_str, "", "", "+", true)
+                    )
+                };
                 let _ = write!(
                     out,
-                    "<li><a class=\"identifier\" href=\"{}\">{}</a> <small>{}</small></li>",
+                    "<li><a class=\"identifier\" href=\"{}\">{}</a> <small>{}</small>{tray_btn}</li>",
                     escape(&href),
                     if item.char_text.is_some() {
                         glyph_span(label)
@@ -1564,8 +2057,8 @@ pub(super) fn render_components(
         } else {
             if !view.editorial {
                 out.push_str("<div class=\"glyph-toolbar\"><div class=\"font-switcher\" role=\"group\" aria-label=\"表示書体\">\
-                    <button type=\"button\" class=\"font-switch-btn is-active\" data-glyph-font-btn=\"mincho\" aria-pressed=\"true\" title=\"検索用の旧版・固定ウェイト\">文選KAGE明朝</button>\
-                    <button type=\"button\" class=\"font-switch-btn\" data-glyph-font-btn=\"gothic\" aria-pressed=\"false\" title=\"検索用の旧版・固定ウェイト\">文選KAGEゴシック</button>\
+                    <button type=\"button\" class=\"font-switch-btn is-active\" data-glyph-font-btn=\"mincho\" aria-pressed=\"true\">文選明朝</button>\
+                    <button type=\"button\" class=\"font-switch-btn\" data-glyph-font-btn=\"gothic\" aria-pressed=\"false\">文選ゴシック</button>\
                     <button type=\"button\" class=\"font-switch-btn\" data-glyph-font-btn=\"system\" aria-pressed=\"false\">端末標準</button>\
                     </div></div>");
             }
@@ -1586,9 +2079,15 @@ pub(super) fn render_components(
                     Some(u) if u != item.parent_value => format!("{u} · {}", item.license_layer),
                     _ => item.license_layer.clone(),
                 };
+                let tray_btn = if view.editorial {
+                    String::new()
+                } else {
+                    let g_str = item.char_text.as_deref().unwrap_or("");
+                    format!(" {}", tray_add_button(target_id, g_str, "", "", "+", true))
+                };
                 let _ = write!(
                     out,
-                    "<li><a class=\"identifier\" href=\"{}\" title=\"{}\">{display}</a> <small>{}</small></li>",
+                    "<li><a class=\"identifier\" href=\"{}\" title=\"{}\">{display}</a> <small>{}</small>{tray_btn}</li>",
                     escape(&href),
                     escape(target_id),
                     escape(&meta)
@@ -1602,6 +2101,7 @@ pub(super) fn render_components(
     out.push_str("</main>");
     out.push_str(bunsen_font_script(view.editorial));
     out.push_str(char_actions_script(view.editorial));
+    out.push_str(tray_script(view.editorial));
     out.push_str(webmcp_script(view.editorial));
     out.push_str("</body></html>");
     out
@@ -1646,6 +2146,7 @@ pub(super) fn render_handwriting(view: &VersionView<'_>) -> String {
             .replace("hidden>", "open>"),
     );
     out.push_str("</main>");
+    out.push_str(tray_script(view.editorial));
     out.push_str(webmcp_script(view.editorial));
     out.push_str("</body></html>");
     out
@@ -1715,9 +2216,19 @@ pub(super) fn render_hentaigana(
             } else {
                 ""
             };
+            let tray_btn = if view.editorial {
+                String::new()
+            } else {
+                let g_str = r
+                    .glyph_value
+                    .as_deref()
+                    .and_then(glyph)
+                    .unwrap_or_default();
+                format!(" {}", tray_add_button(&r.mj_code, &g_str, "", "変体仮名", "+", true))
+            };
             let _ = write!(
                 out,
-                "<tr><td class=\"hentaigana-glyph\">{glyph_cell}</td><td>{}</td><td>{}</td><td>{sk}</td><td>{}{ninjal}<small>{}{unified_note}</small></td></tr>",
+                "<tr><td class=\"hentaigana-glyph\">{glyph_cell}</td><td>{}{tray_btn}</td><td>{}</td><td>{sk}</td><td>{}{ninjal}<small>{}{unified_note}</small></td></tr>",
                 identifier_link(code_ns, &r.mj_code, None),
                 escape(&r.sound_value),
                 escape(name),
@@ -1728,6 +2239,7 @@ pub(super) fn render_hentaigana(
     }
     out.push_str("<p class=\"secondary\">出典: IPA / 文字情報技術促進協議会 MJ文字情報一覧表 変体仮名編（CC BY-SA 2.1 JP）・デジタル庁 代替マップ 1.0版</p></section></main>");
     out.push_str(bunsen_font_script(view.editorial));
+    out.push_str(tray_script(view.editorial));
     out.push_str(webmcp_script(view.editorial));
     out.push_str("</body></html>");
     out
@@ -1929,6 +2441,7 @@ pub(super) fn render_codemap(
     if block_view.is_some() {
         out.push_str(bunsen_font_script(view.editorial));
     }
+    out.push_str(tray_script(view.editorial));
     out.push_str(webmcp_script(view.editorial));
     out.push_str("</body></html>");
     out
@@ -2075,6 +2588,7 @@ pub(super) fn render_radicals(
     }
     out.push_str("</section></main>");
     out.push_str(bunsen_font_script(view.editorial));
+    out.push_str(tray_script(view.editorial));
     out.push_str(webmcp_script(view.editorial));
     out.push_str("</body></html>");
     out
@@ -2156,14 +2670,34 @@ pub(super) fn render_internals(
     if !view.editorial {
         out.push_str("<script type=\"module\" src=\"/search/internals-relate.mjs\"></script>");
     }
+    out.push_str(tray_script(view.editorial));
     out.push_str(webmcp_script(view.editorial));
     out.push_str("</body></html>");
     out
 }
 
+fn check_warning_label(code: &str) -> (&'static str, &'static str) {
+    match code {
+        "outside_jisx0213" => ("JIS外", "check-warn-chip"),
+        "cp932_unsupported" => ("CP932不可", "check-warn-chip"),
+        "cp932_non_roundtrip" => ("CP932往復不可", "check-warn-chip"),
+        "cp932_vendor_ext" => ("機種依存", "check-warn-chip"),
+        "nfc_change" => ("NFC変化", "check-warn-chip"),
+        "nfkc_radical" => ("部首文字", "check-warn-chip"),
+        "surrogate_pair" => ("サロゲート", "check-warn-chip"),
+        "pua" => ("PUA", "check-warn-chip"),
+        "jp90_diff" => ("JIS90/2004差", "check-info-chip"),
+        "ivs_moji_joho_only" => ("Moji_Johoのみ", "check-info-chip"),
+        "invisible_or_nfd" => ("不可視/NFD", "check-warn-chip"),
+        "variant_mix" => ("表記ゆれ", "check-info-chip"),
+        _ => ("注意", "check-info-chip"),
+    }
+}
+
 pub(super) fn render_check(
     input: &str,
     view: &VersionView<'_>,
+    profile: &str,
     result: Option<&moji_search_core::api::TextCheckResponse>,
 ) -> String {
     let selected = view.selected;
@@ -2178,16 +2712,33 @@ pub(super) fn render_check(
         render_nav(&mut out, "/check");
     }
     if view.editorial {
-        out.push_str("<form class=\"editorial-form\" method=\"get\" action=\"/check\">");
+        out.push_str("<form class=\"editorial-form\" method=\"post\" action=\"/check\">");
     } else {
-        out.push_str("<form class=\"editorial-form\" method=\"get\" action=\"/check\" toolname=\"open_text_check\" tooldescription=\"Open the moji batch text character checker and JIS X 0213 shrink preview page.\" toolautosubmit>");
+        out.push_str("<form class=\"editorial-form\" method=\"post\" action=\"/check\" toolname=\"open_text_check\" tooldescription=\"Open the moji batch text character preflight checker (CP932, NFC/NFKC, surrogate pairs, invisible/NFD marks, JIS90/2004, IVS, variant mixing, and JIS X 0213 shrink preview).\" toolautosubmit>");
     }
     let _ = write!(
         out,
-        "<div><label for=\"check-text\">診断する文字列（最大 200 文字・IVS 異体字セレクタ対応）</label>\
-         <textarea id=\"check-text\" name=\"text\" rows=\"3\" maxlength=\"200\" required placeholder=\"例　葛\u{E0100}飾区髙橋齋藤・壹岐邊見\" toolparamdescription=\"Japanese text (up to 200 tokens including IVS) to check against Joyo, Jinmei, and JIS X 0213 character sets.\">{}</textarea></div>",
+        "<div><label for=\"check-text\">診断する文字列（最大 2,000 トークン・IVS / 結合文字対応）</label>\
+         <textarea id=\"check-text\" name=\"text\" rows=\"4\" maxlength=\"4000\" required placeholder=\"例　葛\u{E0100}飾区髙橋齋藤・斎藤・﨑山・𠮷野家・福神・〜\" toolparamdescription=\"Japanese text to check against CP932, Unicode normalization, JIS90/2004, IVS collections, Joyo, Jinmei, and JIS X 0213.\">{}</textarea></div>",
         escape(input),
     );
+    out.push_str("<fieldset class=\"check-profile-row\"><legend class=\"sr-only\">チェック目的プリセット</legend><span class=\"filter-label\">目的プリセット</span>");
+    for (val, label) in [
+        ("all", "総合"),
+        ("dev", "開発・システム"),
+        ("dtp", "DTP・校正"),
+        ("admin", "行政・移行"),
+    ] {
+        let checked = if profile == val { " checked" } else { "" };
+        let _ = write!(
+            out,
+            "<label class=\"filter-chip\"><input type=\"radio\" name=\"profile\" value=\"{val}\"{checked}><span>{label}</span></label>"
+        );
+    }
+    out.push_str("</fieldset>");
+    if !view.editorial {
+        out.push_str("<div class=\"check-file-row\"><label class=\"file-upload-btn\" for=\"check-file-input\">テキスト / CSV / TSV ファイルを読込</label><input id=\"check-file-input\" type=\"file\" accept=\".txt,.csv,.tsv,.md,text/plain\" class=\"sr-only\"><small>ファイルはブラウザ内でのみ読み込まれます</small></div>");
+    }
     out.push_str("<div><label for=\"version\">検索版</label><select id=\"version\" name=\"version\"><option value=\"\">現在の版</option>");
     for version in view.choices {
         let _ = write!(
@@ -2205,83 +2756,221 @@ pub(super) fn render_check(
     out.push_str("</select></div><button type=\"submit\">チェックする</button></form>");
 
     out.push_str("<nav aria-label=\"チェック例\"><span>入力例</span>");
-    for (label, sample) in [
-        ("葛󠄀飾区髙橋齋藤", "葛\u{E0100}飾区髙橋齋藤"),
-        ("壹岐・邊見・渡邊", "壹岐・邊見・渡邊"),
-        ("斎藤・齋藤・斉藤・齊藤", "斎藤・齋藤・斉藤・齊藤"),
-        ("髙島屋・﨑山・𠮷野家", "髙島屋・﨑山・𠮷野家"),
+    for (label, sample, ex_profile) in [
+        ("葛󠄀飾区髙橋齋藤・斎藤", "葛\u{E0100}飾区髙橋齋藤・斎藤", "dtp"),
+        ("髙島屋・﨑山・𠮷野家・福神・〜", "髙島屋・﨑山・𠮷野家・福神・〜", "dev"),
+        ("壹岐・邊見・渡邊", "壹岐・邊見・渡邊", "admin"),
+        ("斎藤・齋藤・斉藤・齊藤", "斎藤・齋藤・斉藤・齊藤", "all"),
     ] {
         let mut ser = url::form_urlencoded::Serializer::new(String::from("/check?"));
         ser.append_pair("text", sample);
+        ser.append_pair("profile", ex_profile);
         if let Some(ver) = linked_version {
             ser.append_pair("version", ver);
         }
         let _ = write!(out, "<a href=\"{}\">{label}</a>", escape(&ser.finish()));
     }
-    out.push_str("</nav><p class=\"secondary\">入力文字列を 1 文字単位（IVS を含む）で分解し、常用漢字・人名用漢字・JIS X 0213 の収録判定と公式縮退マップに基づく代替候補を一括確認します。</p></section>");
+    out.push_str("</nav><p class=\"secondary\">入力文字列を 1 トークン単位（IVS・結合濁点を含む）で分解し、CP932 文字化け/機種依存/往復不可、NFC/部首変化、サロゲートペア、不可視・NFD 結合、JIS90/2004 字形差、IVS コレクション、異体字の表記ゆれ、JIS X 0213 縮退候補を一括診断します。</p></section>");
 
     if let Some(res) = result {
         let s = &res.summary;
+        let cp932_risk = s.cp932_vendor_count + s.cp932_non_roundtrip_count;
         let _ = write!(
             out,
-            "<section class=\"panel\"><h2>判定サマリー（{}）</h2><div class=\"check-summary-grid\">\
+            "<section class=\"panel\"><h2>判定サマリー（{}）</h2>",
+            escape(&selected.label),
+        );
+        if s.truncated {
+            out.push_str("<p class=\"check-status-warn\" role=\"status\">入力が上限（2,000 トークン）を超えたため、先頭 2,000 トークンを診断しています。</p>");
+        }
+        let _ = write!(
+            out,
+            "<div class=\"check-summary-grid\">\
              <div class=\"check-metric\"><span class=\"check-metric-label\">総トークン</span><span class=\"check-metric-val\">{}</span></div>\
-             <div class=\"check-metric\"><span class=\"check-metric-label\">常用漢字</span><span class=\"check-metric-val\">{}</span></div>\
-             <div class=\"check-metric\"><span class=\"check-metric-label\">人名用漢字</span><span class=\"check-metric-val\">{}</span></div>\
+             <div class=\"check-metric\"><span class=\"check-metric-label\">常用 / 人名用</span><span class=\"check-metric-val\">{} / {}</span></div>\
              <div class=\"check-metric\"><span class=\"check-metric-label\">JIS X 0213 内</span><span class=\"check-metric-val\">{}</span></div>\
              <div class=\"check-metric{}\"><span class=\"check-metric-label\">JIS X 0213 外</span><span class=\"check-metric-val\">{}</span></div>\
+             <div class=\"check-metric{}\"><span class=\"check-metric-label\">CP932 不可</span><span class=\"check-metric-val\">{}</span></div>\
+             <div class=\"check-metric{}\"><span class=\"check-metric-label\">CP932 機種依存・往復</span><span class=\"check-metric-val\">{}</span></div>\
+             <div class=\"check-metric{}\"><span class=\"check-metric-label\">NFC・部首変化</span><span class=\"check-metric-val\">{}</span></div>\
+             <div class=\"check-metric{}\"><span class=\"check-metric-label\">サロゲートペア</span><span class=\"check-metric-val\">{}</span></div>\
+             <div class=\"check-metric{}\"><span class=\"check-metric-label\">不可視・NFD</span><span class=\"check-metric-val\">{}</span></div>\
              <div class=\"check-metric\"><span class=\"check-metric-label\">IVS 異体字</span><span class=\"check-metric-val\">{}</span></div>\
+             <div class=\"check-metric\"><span class=\"check-metric-label\">JIS90/2004 差</span><span class=\"check-metric-val\">{}</span></div>\
+             <div class=\"check-metric{}\"><span class=\"check-metric-label\">表記ゆれ群</span><span class=\"check-metric-val\">{}</span></div>\
              <div class=\"check-metric\"><span class=\"check-metric-label\">代替候補あり</span><span class=\"check-metric-val\">{}</span></div>\
              </div></section>",
-            escape(&selected.label),
             s.total_tokens,
             s.joyo_count,
             s.jinmei_count,
             s.jisx0213_count,
-            if s.outside_jisx0213_count > 0 {
-                " check-metric-warn"
-            } else {
-                ""
-            },
+            if s.outside_jisx0213_count > 0 { " check-metric-warn" } else { "" },
             s.outside_jisx0213_count,
+            if s.cp932_unsupported_count > 0 { " check-metric-warn" } else { "" },
+            s.cp932_unsupported_count,
+            if cp932_risk > 0 { " check-metric-warn" } else { "" },
+            cp932_risk,
+            if s.norm_change_count > 0 { " check-metric-warn" } else { "" },
+            s.norm_change_count,
+            if s.surrogate_count > 0 { " check-metric-warn" } else { "" },
+            s.surrogate_count,
+            if s.invisible_count > 0 { " check-metric-warn" } else { "" },
+            s.invisible_count,
             s.ivs_count,
+            s.jp90_diff_count,
+            if s.variant_mix_group_count > 0 { " check-metric-warn" } else { "" },
+            s.variant_mix_group_count,
             s.with_substitute_count,
         );
+
+        if !res.variant_mixes.is_empty() {
+            let _ = write!(
+                out,
+                "<section class=\"panel\"><h2>表記ゆれ・異体字混在の検出（{} グループ）</h2>\
+                 <p class=\"secondary\">同じ異体字クラスタに属する異なる字形が入力テキスト内に混在しています。</p>\
+                 <ul class=\"variant-mix-list\">",
+                res.variant_mixes.len()
+            );
+            for grp in &res.variant_mixes {
+                let cmp_q: String = grp.variants.join("");
+                let mut cmp_ser = url::form_urlencoded::Serializer::new(String::from("/search?"));
+                cmp_ser.append_pair("q", &cmp_q);
+                if let Some(v) = linked_version {
+                    cmp_ser.append_pair("version", v);
+                }
+                let pos_str = grp
+                    .positions
+                    .iter()
+                    .take(12)
+                    .map(|p| format!("#{p}"))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                out.push_str("<li class=\"variant-mix-item\"><div class=\"variant-mix-glyphs\">");
+                for var in &grp.variants {
+                    let _ = write!(out, "<span class=\"variant-mix-char\">{}</span>", glyph_span(var));
+                }
+                let _ = write!(
+                    out,
+                    "</div><div class=\"variant-mix-meta\"><small>位置: {}</small> <a class=\"tool-link\" href=\"{}\">この組を比較</a></div></li>",
+                    escape(&pos_str),
+                    escape(&cmp_ser.finish())
+                );
+            }
+            out.push_str("</ul></section>");
+        }
 
         out.push_str("<section class=\"panel\"><h2>JIS X 0213 縮退シミュレーション結果</h2><div class=\"glyph-toolbar\">");
         let _ = write!(
             out,
-            "{}{}",
-            copy_button(&res.converted_text, "変換後テキストをコピー"),
+            "<button type=\"button\" class=\"copy-btn\" data-copy-text=\"{}\" data-check-converted-copy>変換後テキストをコピー</button>{}",
+            escape(&res.converted_text),
             copy_button(&res.input, "元テキストをコピー"),
         );
         if !view.editorial {
             out.push_str("<div class=\"font-switcher\" role=\"group\" aria-label=\"表示書体\">\
-                <button type=\"button\" class=\"font-switch-btn is-active\" data-glyph-font-btn=\"mincho\" aria-pressed=\"true\" title=\"検索用の旧版・固定ウェイト\">文選KAGE明朝</button>\
-                <button type=\"button\" class=\"font-switch-btn\" data-glyph-font-btn=\"gothic\" aria-pressed=\"false\" title=\"検索用の旧版・固定ウェイト\">文選KAGEゴシック</button>\
+                <button type=\"button\" class=\"font-switch-btn is-active\" data-glyph-font-btn=\"mincho\" aria-pressed=\"true\">文選明朝</button>\
+                <button type=\"button\" class=\"font-switch-btn\" data-glyph-font-btn=\"gothic\" aria-pressed=\"false\">文選ゴシック</button>\
                 <button type=\"button\" class=\"font-switch-btn\" data-glyph-font-btn=\"system\" aria-pressed=\"false\">端末標準</button>\
                 </div>");
         }
         let escaped_conv = escape(&res.converted_text);
         let _ = write!(
             out,
-            "</div><div class=\"check-converted-box bunsen-glyph\" data-bunsen-glyph=\"{escaped_conv}\">{escaped_conv}</div>\
-             <p class=\"secondary\">JIS X 0213 外の文字・IVS に対して、公式の GJ/MJ/登記縮退マップ、異体字クラスタ内の JIS 収録字、または IVS 基底文字の優先順で代替候補を適用した参考プレビューです。</p></section>"
+            "</div><div id=\"check-converted-box\" class=\"check-converted-box bunsen-glyph\" data-bunsen-glyph=\"{escaped_conv}\">{escaped_conv}</div>\
+             <p class=\"secondary\">JIS X 0213 外の文字・IVS に対して、公式の GJ/MJ/登記縮退マップ、異体字クラスタ内の JIS 収録字、または IVS 基底文字の優先順で適用したプレビューです。下の表の「適用」ボタンで個別に差し替えできます。</p></section>"
         );
 
+        let initial_filter = match res.profile.as_str() {
+            "dev" => "dev",
+            "dtp" => "dtp",
+            "admin" => "outside_jisx0213",
+            _ => "all",
+        };
         let _ = write!(
             out,
-            "<section class=\"panel\"><h2>文字別診断（{} 件）</h2>\
-             <div class=\"table-scroll\"><table><thead><tr>\
-             <th scope=\"col\">#</th><th scope=\"col\">文字</th><th scope=\"col\">識別子</th>\
-             <th scope=\"col\">JIS X 0213</th><th scope=\"col\">収録規格</th>\
-             <th scope=\"col\">縮退マップ / クラスタ候補</th><th scope=\"col\">提案置換</th>\
-             </tr></thead><tbody>",
-            res.items.len()
+            "<section class=\"panel\" data-check-table-section data-initial-filter=\"{}\">\
+             <div class=\"panel-head-row\"><h2>文字別診断（<span data-check-visible-count>{}</span> / {} 件）</h2>",
+            escape(initial_filter),
+            res.items.len(),
+            res.items.len(),
         );
+        if !view.editorial {
+            out.push_str("<div class=\"check-toolbar\">\
+                <button type=\"button\" class=\"secondary-btn\" data-tray-add-flagged>警告のある字をかごへ</button>\
+                <button type=\"button\" class=\"secondary-btn\" data-check-export=\"csv\">CSV 書き出し</button>\
+                <button type=\"button\" class=\"secondary-btn\" data-check-export=\"tsv\">TSV 書き出し</button>\
+                </div>");
+        }
+        out.push_str("</div>");
+        if !view.editorial {
+            out.push_str("<div class=\"check-filter-bar\" role=\"group\" aria-label=\"診断行フィルタ\">");
+            for (fk, flbl) in [
+                ("all", "すべて"),
+                ("warn", "問題・警告あり"),
+                ("cp932", "CP932 問題"),
+                ("outside_jisx0213", "JIS 外"),
+                ("dtp", "DTP・IVS・JIS90"),
+                ("dev", "開発（正規化・サロゲート・不可視）"),
+            ] {
+                let active_cls = if fk == initial_filter {
+                    "font-switch-btn is-active"
+                } else {
+                    "font-switch-btn"
+                };
+                let pressed = if fk == initial_filter { "true" } else { "false" };
+                let _ = write!(
+                    out,
+                    "<button type=\"button\" class=\"{active_cls}\" data-check-filter=\"{fk}\" aria-pressed=\"{pressed}\">{flbl}</button>"
+                );
+            }
+            out.push_str("</div>");
+        }
+        out.push_str("<div class=\"table-scroll\"><table id=\"check-results-table\"><thead><tr>\
+             <th scope=\"col\">#</th><th scope=\"col\">文字</th><th scope=\"col\">識別子</th>\
+             <th scope=\"col\">CP932</th><th scope=\"col\">JIS X 0213</th>\
+             <th scope=\"col\">開発・DTP 診断</th><th scope=\"col\">縮退マップ / クラスタ候補</th>\
+             <th scope=\"col\">提案置換</th>\
+             </tr></thead><tbody>");
         for item in &res.items {
             let outside = !item.in_jisx0213 && item.is_cjk_or_non_ascii;
-            let row_attr = if outside { " class=\"check-row-outside\"" } else { "" };
+            let has_warn = !item.warnings.is_empty();
+            let row_cls = if outside || item.warnings.iter().any(|w| w == "cp932_unsupported" || w == "invisible_or_nfd") {
+                " class=\"check-row-outside\""
+            } else if has_warn {
+                " class=\"check-row-warn\""
+            } else {
+                ""
+            };
+            let jis_label = if !item.is_cjk_or_non_ascii {
+                "ASCII"
+            } else if item.in_jisx0213 {
+                "JIS X 0213 内"
+            } else if item.is_ivs {
+                "IVS（JIS外）"
+            } else {
+                "JIS X 0213 外"
+            };
+            let cp932_attr = item
+                .cp932_hex
+                .as_deref()
+                .map(|h| format!("{h} ({})", item.cp932_label))
+                .unwrap_or_else(|| item.cp932_label.clone());
+            let mut notes_vec: Vec<String> = Vec::new();
+            if let Some(ref n) = item.norm_change {
+                notes_vec.push(n.clone());
+            }
+            if let Some(ref inv) = item.invisible_label {
+                notes_vec.push(inv.clone());
+            }
+            if let Some(ref cell) = item.jp90_jis_cell {
+                notes_vec.push(format!("JIS90/2004差 (区点 {cell})"));
+            }
+            if !item.ivs_collections.is_empty() {
+                notes_vec.push(format!("IVS: {}", item.ivs_collections.join(", ")));
+            }
+            let notes_joined = notes_vec.join(" / ");
+            let warnings_joined = item.warnings.join(",");
+            let suggested_attr = item.suggested_replacement.as_deref().unwrap_or("");
             let status_html = if !item.is_cjk_or_non_ascii {
                 "<span class=\"muted-badge\">ASCII</span>"
             } else if item.in_jisx0213 {
@@ -2291,18 +2980,58 @@ pub(super) fn render_check(
             } else {
                 "<span class=\"check-status-warn\">JIS X 0213 外</span>"
             };
+            let glyph_disp = if item.invisible_label.is_some() && !item.is_ivs && item.token.chars().all(|c| c.is_control() || matches!(c as u32, 0x00A0 | 0x00AD | 0x200B..=0x200F | 0x202A..=0x202E | 0x2060 | 0x2066..=0x2069 | 0xFEFF)) {
+                format!("<span class=\"muted-badge\">{}</span>", escape(&item.identifier_value))
+            } else {
+                glyph_span(&item.token)
+            };
             let _ = write!(
                 out,
-                "<tr{row_attr}><td>{}</td><td class=\"check-glyph-cell\">{}</td><td>{} <small>{}</small></td><td>{status_html}</td><td>",
+                "<tr{row_cls} data-check-index=\"{}\" data-check-token=\"{}\" data-check-id=\"{}\" data-check-jis=\"{}\" data-check-cp932=\"{}\" data-check-warnings=\"{}\" data-check-notes=\"{}\" data-check-suggested=\"{}\">\
+                 <td>{}</td><td class=\"check-glyph-cell\">{glyph_disp}</td><td>{} <small>{}</small></td><td>",
+                item.index,
+                escape(&item.token),
+                escape(&item.identifier_value),
+                escape(jis_label),
+                escape(&cp932_attr),
+                escape(&warnings_joined),
+                escape(&notes_joined),
+                escape(suggested_attr),
                 item.index + 1,
-                glyph_span(&item.token),
                 identifier_link(&item.namespace, &item.identifier_value, linked_version),
                 escape(&item.identifier_value),
             );
+            if let Some(ref hex) = item.cp932_hex {
+                let _ = write!(
+                    out,
+                    "<code>{}</code><small>{}</small>",
+                    escape(hex),
+                    escape(&item.cp932_label)
+                );
+            } else {
+                let _ = write!(
+                    out,
+                    "<span class=\"check-status-warn\">不可</span><small>{}</small>",
+                    escape(&item.cp932_label)
+                );
+            }
+            let _ = write!(out, "</td><td>{status_html}");
             if item.charset_mask != 0 || (1..=4).contains(&item.jis_level) {
                 render_charset_badges(&mut out, item.charset_mask, item.jis_level);
-            } else {
+            }
+            out.push_str("</td><td>");
+            if item.warnings.is_empty() && notes_vec.is_empty() {
                 out.push('—');
+            } else {
+                out.push_str("<div class=\"check-diag-chips\">");
+                for w in &item.warnings {
+                    let (wlbl, wcls) = check_warning_label(w);
+                    let _ = write!(out, "<span class=\"{wcls}\">{wlbl}</span>");
+                }
+                out.push_str("</div>");
+                if !notes_vec.is_empty() {
+                    let _ = write!(out, "<small>{}</small>", escape(&notes_joined));
+                }
             }
             out.push_str("</td><td>");
             if item.substitutes.is_empty() && item.jis_cluster_candidates.is_empty() {
@@ -2320,9 +3049,21 @@ pub(super) fn render_check(
                         .as_deref()
                         .map(glyph_span)
                         .unwrap_or_else(|| escape(&sub.target_hex));
+                    let apply_btn = sub
+                        .target_char
+                        .as_deref()
+                        .filter(|_| !view.editorial)
+                        .map(|tc| {
+                            format!(
+                                " <button type=\"button\" class=\"replace-chip-btn\" data-replace-index=\"{}\" data-replace-text=\"{}\">適用</button>",
+                                item.index,
+                                escape(tc)
+                            )
+                        })
+                        .unwrap_or_default();
                     let _ = write!(
                         out,
-                        "<div><small>{} {} →</small> {} <small>({})</small></div>",
+                        "<div><small>{} {} →</small> {} <small>({})</small>{apply_btn}</div>",
                         escape(scheme_label),
                         escape(&sub.figure_code),
                         target,
@@ -2332,7 +3073,17 @@ pub(super) fn render_check(
                 if !item.jis_cluster_candidates.is_empty() {
                     out.push_str("<div><small>クラスタ JIS 候補:</small> ");
                     for cand in &item.jis_cluster_candidates {
-                        let _ = write!(out, "{} ", glyph_span(cand));
+                        if !view.editorial {
+                            let _ = write!(
+                                out,
+                                "<button type=\"button\" class=\"replace-chip-btn\" data-replace-index=\"{}\" data-replace-text=\"{}\" title=\"変換後テキストに適用\">{}</button> ",
+                                item.index,
+                                escape(cand),
+                                glyph_span(cand),
+                            );
+                        } else {
+                            let _ = write!(out, "{} ", glyph_span(cand));
+                        }
                     }
                     out.push_str("</div>");
                 }
@@ -2351,6 +3102,10 @@ pub(super) fn render_check(
     out.push_str("</main>");
     out.push_str(bunsen_font_script(view.editorial));
     out.push_str(char_actions_script(view.editorial));
+    if !view.editorial {
+        out.push_str("<script type=\"module\" src=\"/search/check-tools.mjs\"></script>");
+    }
+    out.push_str(tray_script(view.editorial));
     out.push_str(webmcp_script(view.editorial));
     out.push_str("</body></html>");
     out

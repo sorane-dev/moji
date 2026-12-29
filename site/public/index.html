@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="外字の受付・同定・作字から、利用と共同整備までをつなぐオープンな文字管理基盤です。">
+  <meta name="description" content="文字・異体字・IVS・MJ/GJ の検索・比較・文字化け診断から、文選フォント・外字管理までをつなぐオープンな文字管理基盤です。">
   <title>moji — 文字管理基盤</title>
   <link rel="icon" type="image/svg+xml" href="/bunsen/mark.svg">
   <link rel="stylesheet" href="/style.css">
@@ -11,22 +11,56 @@
 <body>
   <main>
     <h1>moji</h1>
-    <p class="intro">外字の受付・同定・作字から、利用と共同整備までをつなぐオープンな文字管理基盤です。</p>
-    <nav aria-label="moji プロジェクト">
-      <ul class="links">
-        <li><a href="/search">文字検索</a></li>
-        <li><a href="/radicals">康熙部首一覧（214 部首）</a></li>
-        <li><a href="/check">文字列チェック・JIS X 0213 縮退プレビュー</a></li>
-        <li><a href="/components">部品・IDS 逆引き</a></li>
-        <li><a href="/handwriting">手書き文字検索</a></li>
+    <p class="intro">文字・異体字・IVS・行政コードの検索・比較・文字化け診断から、文選フォントや外字管理までをつなぐオープンな文字管理基盤です。</p>
+
+    <section class="home-search" aria-labelledby="home-search-heading">
+      <h2 id="home-search-heading">文字を探す</h2>
+      <form class="home-search-form" method="get" action="/search">
+        <label class="home-search-label" for="home-q">文字・符号・読み・画数・部首.画数・複数字比較・MJ/GJ</label>
+        <div class="home-search-row">
+          <input id="home-q" name="q" type="search" maxlength="80" required autocomplete="off" placeholder="例: 葛、髙橋𠮷野、かん 12、85.11、GJ000001">
+          <button type="submit">検索</button>
+        </div>
+      </form>
+      <nav class="home-examples" aria-label="検索例">
+        <span>検索例</span>
+        <a href="/search?q=%E8%91%9B">葛</a>
+        <a href="/search?q=%E9%AB%99%E6%A9%8B%F0%A0%AE%B7%E9%87%8E">髙橋𠮷野</a>
+        <a href="/search?q=%E3%81%8B%E3%82%93%2012">かん 12</a>
+        <a href="/search?q=85.11">85.11</a>
+        <a href="/search?q=GJ000001">GJ000001</a>
+      </nav>
+    </section>
+
+    <section aria-labelledby="practical-tools">
+      <h2 id="practical-tools">実務ツール</h2>
+      <div class="tool-grid">
+        <a class="tool-card" href="/check">
+          <strong>文字列チェック</strong>
+          <span>JIS X 0213・常用/人名用・縮退候補・IVS を一括診断</span>
+        </a>
+        <a class="tool-card" href="/handwriting">
+          <strong>手書き文字検索</strong>
+          <span>読めない字・異体字・図形を手書きから直接探索</span>
+        </a>
+        <a class="tool-card" href="/components">
+          <strong>部品・IDS 逆引き</strong>
+          <span>偏・旁や IDS 構造記述列から漢字を検索</span>
+        </a>
+        <a class="tool-card" href="/radicals">
+          <strong>康熙 214 部首一覧</strong>
+          <span>画数・和名・英名から部首別の漢字を一覧</span>
+        </a>
+      </div>
+      <ul class="links links-secondary">
         <li><a href="/hentaigana">変体仮名検索</a></li>
         <li><a href="/codemap">コードマップ</a></li>
-        <li><a href="/internals">内部データ・SQL 照会</a></li>
         <li><a href="/glossary/">文字の用語集</a></li>
         <li><a href="https://github.com/sorane-dev/moji">ソースコード</a></li>
         <li><a href="https://github.com/sorane-dev/moji/blob/main/docs/vision.md">構想とロードマップ</a></li>
       </ul>
-    </nav>
+    </section>
+
     <section aria-labelledby="families">
       <h2 id="families">文選の書体と技術記事</h2>
       <ul class="links">
@@ -36,18 +70,16 @@
         <li><a href="/bunsen/hints/">12ピクセルで「博」の違いは残るか</a>　異体字とヒント</li>
       </ul>
     </section>
-    <section aria-labelledby="tools">
-      <h2 id="tools">KAGE 編集と導出・監査ツール</h2>
+
+    <section class="section-dev" aria-labelledby="tools">
+      <h2 id="tools">開発・品質検証・実験ツール</h2>
       <ul class="links">
-        <li><a href="/fit-gap/">文選KAGE明朝 フィットギャップ監査ビューア（IPAmj・acgjm 全件 + AI補完GJ）</a>（<a href="/fit-gap/?cohort=acgjm_ai">AI補完 GJ</a>）</li>
-        <li><a href="/fit-gap/?style=gothic">文選KAGEゴシック フィットギャップ監査ビューア（Noto Sans CJK JP 全件）</a></li>
-        <li><a href="/kage-editor/">文選箱（Web 版 KAGE エディター · Pure Rust WASM）</a></li>
-        <li><a href="/ink-lab/">筆端の実験室</a>（最大64字の手本から鱗・払い・はねを学ぶ。<a href="/ink-lab/#craft">「心」の上はねを活字と比較</a> · <a href="/ink-lab/#words-test">二字の読み比べ</a>）</li>
-        <li><a href="/ink-lab/read/">印字から作字する</a>（画像から二つの部品を推定。<a href="/ink-lab/read/#u606b">「恫」を分けて KAGE 原稿にする</a>）</li>
-        <li><a href="/ink-lab/workshop/">一画の校正</a>（部品を手がかりに原稿を直す。<a href="/ink-lab/workshop/#box">囲みの足を固定形と学習した形で比べる</a>）</li>
-        <li><a href="/ink-lab/proof/">外字の校正台</a>（原稿の修正案を TTF と CFF で比較し、<a href="/ink-lab/proof/#GJ006562-57345">下書きを Studio に渡す</a>）</li>
-        <li><a href="/reviews/">KAGE 共同検査・履歴・MCP</a></li>
+        <li><a href="/internals">内部データ・SQL 照会</a></li>
+        <li><a href="/fit-gap/">文選KAGE明朝 フィットギャップ監査ビューア</a>（<a href="/fit-gap/?cohort=acgjm_ai">AI補完 GJ</a> · <a href="/fit-gap/?style=gothic">ゴシック</a>）</li>
+        <li><a href="/kage-editor/">文選箱（Web 版 KAGE エディター）</a></li>
         <li><a href="/kage-editor/report.html">KAGE AI 導出精度レポート</a></li>
+        <li><a href="/reviews/">KAGE 共同検査・履歴・MCP</a></li>
+        <li><a href="/ink-lab/">筆端の実験室</a>（<a href="/ink-lab/read/">印字から作字する</a> · <a href="/ink-lab/workshop/">一画の校正</a> · <a href="/ink-lab/proof/">外字の校正台</a>）</li>
       </ul>
     </section>
   </main>

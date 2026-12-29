@@ -9,7 +9,7 @@ import {
   loadBunsenGlyphs,
   splitGlyphTokens,
 } from "./public/search/bunsen-font.mjs";
-import { applyGlyphFont } from "./public/search/char-actions.mjs";
+import { applyGlyphFont, initCharActions } from "./public/search/char-actions.mjs";
 import {
   edgeKindClass,
   edgeKindLabel,
@@ -106,6 +106,122 @@ test("applyGlyphFont normalizes style and sets data-glyph-font attribute", () =>
   assert.equal(attrs.get("data-glyph-font"), "gothic");
   assert.equal(applyGlyphFont("unknown", root), "mincho");
   assert.equal(attrs.get("data-glyph-font"), "mincho");
+});
+
+test("initCharActions preloads Gothic subset when 3-font compare strip is present", () => {
+  const calls = [];
+  const doc = {
+    documentElement: { setAttribute() {} },
+    querySelectorAll(selector) {
+      if (selector === ".font-sample-gothic") return [{}];
+      return [];
+    },
+  };
+  initCharActions(doc, {
+    loadBunsenGlyphs: (_d, opts) => calls.push(opts),
+  });
+  assert.deepEqual(calls, [{ style: "gothic" }]);
+});
+
+test("home page exposes direct search form and practical tool entry points", () => {
+  const home = pageText("../index.html");
+  assert.ok(home.includes("<title>moji — 文字管理基盤</title>"));
+  assert.ok(home.includes('action="/search"'));
+  assert.ok(home.includes('href="/check"'));
+  assert.ok(home.includes('href="/handwriting"'));
+  assert.ok(home.includes('href="/components"'));
+  assert.ok(home.includes('href="/radicals"'));
+});
+
+test("check-tools filters rows, formats CSV/TSV with BOM, and builds replaced text", async () => {
+  const { matchesCheckFilter, formatCheckDelimited, buildReplacedText } = await import(
+    "./public/search/check-tools.mjs"
+  );
+  assert.equal(matchesCheckFilter([], "all"), true);
+  assert.equal(matchesCheckFilter([], "warn"), false);
+  assert.equal(matchesCheckFilter(["cp932_vendor_ext"], "cp932"), true);
+  assert.equal(matchesCheckFilter(["jp90_diff"], "cp932"), false);
+  assert.equal(matchesCheckFilter(["jp90_diff"], "dtp"), true);
+  assert.equal(matchesCheckFilter(["variant_mix"], "dtp"), true);
+  assert.equal(matchesCheckFilter(["nfc_change"], "dev"), true);
+  assert.equal(matchesCheckFilter(["invisible_or_nfd"], "dev"), true);
+  assert.equal(matchesCheckFilter(["outside_jisx0213"], "outside_jisx0213"), true);
+
+  const csv = formatCheckDelimited(
+    [["1", "髙", "U+9AD9", "EE E0 (NEC選定IBM)", "JIS X 0213 内", "cp932_vendor_ext", 'note "quoted", here', ""]],
+    ",",
+  );
+  assert.ok(csv.startsWith("\uFEFF番号,文字,識別子,CP932,JIS X 0213,警告,診断メモ,提案置換\r\n"));
+  assert.ok(csv.includes('"note ""quoted"", here"'));
+
+  const tsv = formatCheckDelimited([["1", "福", "U+FA1B", "EE 65", "JIS X 0213 内", "nfc_change", "a\tb", "福"]], "\t");
+  assert.ok(tsv.startsWith("\uFEFF番号\t文字\t"));
+  assert.ok(tsv.includes("a b\t福"));
+
+  const replaced = buildReplacedText(["髙", "橋", "𠮷"], new Map([[2, "吉"]]));
+  assert.equal(replaced, "髙橋吉");
+});
+
+test("tray module deduplicates items, preserves notes, persists, and exports CSV/TSV/Markdown", async () => {
+  const {
+    TRAY_STORAGE_KEY,
+    loadTray,
+    saveTray,
+    upsertTrayItem,
+    removeTrayItem,
+    updateTrayNote,
+    buildTrayCompareUrl,
+    buildTrayCheckUrl,
+    buildTrayTestString,
+    formatTrayDelimited,
+    formatTrayMarkdown,
+  } = await import("./public/search/tray.mjs");
+
+  let list = [];
+  list = upsertTrayItem(list, { id: "U+9AD9", glyph: "髙", cp932: "EE E0", jis: "JIS第1水準", note: "顧客名" });
+  list = upsertTrayItem(list, { id: "U+20BB7", glyph: "𠮷", cp932: "不可", jis: "JIS外" });
+  // Duplicate keeps existing note and merges non-empty metadata
+  list = upsertTrayItem(list, { id: "U+9AD9", glyph: "髙", cp932: "", jis: "JIS X 0213", note: "別メモ" });
+  assert.equal(list.length, 2);
+  assert.equal(list[0].note, "顧客名");
+  assert.equal(list[0].cp932, "EE E0");
+  assert.equal(list[0].jis, "JIS X 0213");
+
+  // Cap drops oldest
+  let capped = upsertTrayItem(list, { id: "U+845B", glyph: "葛" }, 2);
+  assert.deepEqual(capped.map((x) => x.id), ["U+20BB7", "U+845B"]);
+
+  list = updateTrayNote(list, "U+20BB7", "外字|01\n要確認");
+  assert.equal(buildTrayCompareUrl(list), `/search?q=${encodeURIComponent("髙𠮷")}`);
+  assert.equal(buildTrayCompareUrl([list[0]]), null);
+  assert.equal(buildTrayCheckUrl(list), `/check?text=${encodeURIComponent("髙𠮷")}`);
+  assert.equal(buildTrayCheckUrl([]), null);
+  assert.equal(buildTrayTestString(list), "髙𠮷");
+
+  const csv = formatTrayDelimited(list, ",");
+  assert.ok(csv.startsWith("\uFEFF番号,文字,識別子,CP932,JIS/規格,メモ\r\n"));
+  assert.ok(csv.includes('"外字|01\n要確認"'));
+
+  const tsv = formatTrayDelimited(list, "\t");
+  assert.ok(tsv.startsWith("\uFEFF番号\t文字\t"));
+  assert.ok(tsv.includes("外字|01 要確認"));
+
+  const md = formatTrayMarkdown(list);
+  assert.ok(md.includes("| # | 文字 | 識別子 | CP932 | JIS/規格 | メモ |"));
+  assert.ok(md.includes("外字\\|01 要確認"));
+
+  // Round-trip via mock storage & recovery from corrupt JSON
+  const mem = new Map();
+  const storage = {
+    getItem: (k) => mem.get(k) ?? null,
+    setItem: (k, v) => { mem.set(k, v); },
+  };
+  assert.equal(saveTray(list, storage), true);
+  assert.deepEqual(loadTray(storage).map((x) => x.id), ["U+9AD9", "U+20BB7"]);
+  mem.set(TRAY_STORAGE_KEY, "{broken");
+  assert.deepEqual(loadTray(storage), []);
+
+  assert.deepEqual(removeTrayItem(list, "U+9AD9").map((x) => x.id), ["U+20BB7"]);
 });
 
 test("variant-graph metadata, source filters, path formatter, and force layout", () => {
