@@ -72,19 +72,83 @@ cargo run --release -p moji-kage-cli -- build-glyph-shards \
 
 if [[ "$UPLOAD" -eq 1 ]]; then
   echo "==> Uploading shards to R2 bucket ${BUCKET} under ${PREFIX}/"
-  for file in "$OUT"/*.bin "$OUT"/manifest.json; do
-    [[ -f "$file" ]] || continue
-    name=$(basename "$file")
-    ct="application/octet-stream"
-    if [[ "$name" == "manifest.json" ]]; then
-      ct="application/json"
-    fi
-    npx --yes wrangler r2 object put "${BUCKET}/${PREFIX}/${name}" \
-      --file "$file" \
-      --content-type "$ct" \
-      --cache-control "public, max-age=31536000, immutable" \
-      --remote
-  done
+  if [[ -n "${CLOUDFLARE_ACCOUNT_ID:-}" && -n "${CLOUDFLARE_API_TOKEN:-}" ]]; then
+    python3 - "$BUCKET" "$PREFIX" "$OUT" <<'PY'
+import concurrent.futures
+import os
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+bucket, prefix, out_dir = sys.argv[1], sys.argv[2], Path(sys.argv[3])
+account_id = os.environ["CLOUDFLARE_ACCOUNT_ID"]
+token = os.environ["CLOUDFLARE_API_TOKEN"]
+
+files = sorted(out_dir.glob("*.bin"))
+manifest = out_dir / "manifest.json"
+if manifest.is_file():
+    files.append(manifest)
+
+if not files:
+    raise SystemExit(f"No shard files found in {out_dir}")
+
+
+def upload_one(path: Path) -> tuple[str, int]:
+    key = f"{prefix}/{path.name}"
+    encoded_key = urllib.parse.quote(key, safe="/")
+    url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/r2/buckets/{bucket}/objects/{encoded_key}"
+    data = path.read_bytes()
+    ct = "application/json" if path.name == "manifest.json" else "application/octet-stream"
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Content-Type": ct,
+        "Cache-Control": "public, max-age=31536000, immutable",
+    }
+    last_err: Exception | None = None
+    for attempt in range(1, 4):
+        try:
+            req = urllib.request.Request(url, data=data, headers=headers, method="PUT")
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                if 200 <= resp.status < 300:
+                    return key, len(data)
+                raise RuntimeError(f"HTTP {resp.status}")
+        except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, RuntimeError) as exc:
+            last_err = exc
+            if isinstance(exc, urllib.error.HTTPError) and exc.code in (401, 403):
+                raise
+            time.sleep(0.5 * attempt)
+    raise RuntimeError(f"Failed to upload {key}: {last_err}")
+
+
+done = 0
+total_bytes = 0
+with concurrent.futures.ThreadPoolExecutor(max_workers=12) as pool:
+    futs = [pool.submit(upload_one, p) for p in files]
+    for fut in concurrent.futures.as_completed(futs):
+        _, size = fut.result()
+        done += 1
+        total_bytes += size
+        if done % 100 == 0 or done == len(files):
+            print(f"    uploaded {done}/{len(files)} ({total_bytes} bytes)")
+PY
+  else
+    for file in "$OUT"/*.bin "$OUT"/manifest.json; do
+      [[ -f "$file" ]] || continue
+      name=$(basename "$file")
+      ct="application/octet-stream"
+      if [[ "$name" == "manifest.json" ]]; then
+        ct="application/json"
+      fi
+      npx --yes wrangler r2 object put "${BUCKET}/${PREFIX}/${name}" \
+        --file "$file" \
+        --content-type "$ct" \
+        --cache-control "public, max-age=31536000, immutable" \
+        --remote
+    done
+  fi
   echo "==> Upload complete: ${BUCKET}/${PREFIX}/"
 else
   echo "==> Shards generated locally in ${OUT} (pass --upload to push to R2 ${BUCKET}/${PREFIX}/)."
