@@ -28,6 +28,7 @@ else:
 SIZES = (16, 32, 64)
 WEIGHTS = (300, 400, 700)
 PAD = 64
+MIN_OVERLAP = 0.18
 
 
 class Enclosures:
@@ -55,7 +56,7 @@ class Enclosures:
         bins = np.bincount(self.ids[use] * n + targets, minlength=self.count * n)
         overlaps = bins.reshape(self.count, n)[:, 1:]
         matches = overlaps.argmax(axis=1)
-        ok = overlaps[np.arange(self.count), matches] >= 0.18 * self.areas
+        ok = overlaps[np.arange(self.count), matches] >= MIN_OVERLAP * self.areas
         return np.where(ok, matches + 1, 0)
 
     def measure(self, labels, baseline, ratio):
@@ -65,15 +66,18 @@ class Enclosures:
         y = (self.y - self.baseline) // ratio + baseline
         return changes(self.projected(labels, self.x // ratio, y))
 
-    def match(self, labels, baseline, size, dx=0, dy=0):
-        """Compare a 256px reference with 64px padding at an arbitrary text size.
+    def positions(self, baseline, size, dx=0, dy=0):
+        """Map a nonempty 256px reference with 64px padding to a text size.
         dx and dy are the FreeType 26.6 offsets at the small size, y pointing up.
         """
-        if not self.count:
-            return np.empty(0, dtype=np.int32)
         x = ((self.x * 2 + 1 - 2 * PAD) * size + dx * 8) // 512 + size // 4
         y = ((self.y * 2 + 1 - 2 * self.baseline) * size - dy * 8) // 512 + baseline
-        return self.projected(labels, x, y)
+        return x, y
+
+    def match(self, labels, baseline, size, dx=0, dy=0):
+        if not self.count:
+            return np.empty(0, dtype=np.int32)
+        return self.projected(labels, *self.positions(baseline, size, dx, dy))
 
     def region(self, affected):
         field = np.zeros((256 + PAD * 2,) * 2, np.uint8)

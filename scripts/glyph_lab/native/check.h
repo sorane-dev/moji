@@ -29,6 +29,7 @@ inline std::vector<Sample> cases() {
     std::vector<Sample> result;
     std::set<std::string> families, files;
     size_t fields = 0, fixed = 0;
+    std::string generation;
     std::string line;
     while (std::getline(in, line)) {
         std::vector<std::string> row;
@@ -41,7 +42,13 @@ inline std::vector<Sample> cases() {
         }
         if (!fields) fields = row.size();
         require(row.size() == fields && (fields == 8 ||
-                (fields == 9 && (row[8] == "static" || row[8] == "vf"))), "invalid case");
+                ((fields == 9 || fields == 10) && (row[8] == "static" || row[8] == "vf"))),
+                "invalid case");
+        if (fields == 10) {
+            if (generation.empty()) generation = row[9];
+            require((row[9] == "stable" || row[9] == "candidate") && row[9] == generation,
+                    "mixed versions in a same-name test");
+        }
         const bool variable = fields == 8 || row[8] == "vf";
         fixed += !variable;
         files.insert(row[0]);
@@ -49,7 +56,11 @@ inline std::vector<Sample> cases() {
         result.push_back({row[0], row[2], row[3], row[4], row[5],
                           std::stoi(row[1]), std::stoi(row[6]), std::stoi(row[7]), variable});
     }
-    if (fields == 9) {
+    if (fields == 10) {
+        const bool stable = generation == "stable";
+        require(result.size() == (stable ? 48 : 68) && files.size() == 2 &&
+                families.size() == 4 && fixed == (stable ? 0 : 34), "missing migration samples");
+    } else if (fields == 9) {
         require(result.size() == 48 && files.size() == 4 && families.size() == 8 &&
                 fixed == 17, "missing preview samples");
     } else {

@@ -32,7 +32,7 @@ GEOMETRY = ("original_hits", "new_hits", "winding", "reverse")
 PROBLEMS = ("empty", "lost", "merged", "unmoved", "weight")
 
 
-def compile_checker(path):
+def compile_checker(path, source="compact_audit.cc"):
     flags = shlex.split(
         subprocess.check_output(
             ["pkg-config", "--cflags", "--libs", "freetype2"], text=True
@@ -44,7 +44,7 @@ def compile_checker(path):
             "-std=c++20",
             "-O3",
             "-fopenmp",
-            str(LAB / "compact_audit.cc"),
+            str(LAB / source),
             "-o",
             str(path),
             *flags,

@@ -7,6 +7,10 @@ on:
         description: Test Gothic Regular and Mincho preview alongside v0.24.0
         type: boolean
         default: false
+      candidates:
+        description: Test v0.24.0 then the Mincho RC and the Gothic proof in separate processes
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -39,15 +43,16 @@ jobs:
           clang++ -std=c++17 -fobjc-arc -framework Foundation -framework CoreText \
             -framework CoreGraphics scripts/glyph_lab/native/core_text.mm -o probe
       - name: Rebuild and verify release candidates
-        if: ${{ !inputs.preview_025 }}
+        if: ${{ !inputs.preview_025 && !inputs.candidates }}
         run: |
           python -m pip install fonttools==4.69.1 uharfbuzz==0.57.0
           python scripts/glyph_lab/native_families.py work/native-input work/native --download
-      - name: Rebuild and verify the separately named v0.25 preview
-        if: inputs.preview_025
+      - name: Rebuild and verify the selected Mincho and Gothic packages
+        if: inputs.preview_025 || inputs.candidates
         shell: bash
         env:
           PYTHONUTF8: '1'
+          CANDIDATES: ${{ inputs.candidates }}
         run: |
           python -m pip install -r scripts/glyph_lab/requirements-replay.txt
           mkdir -p work/native-input
@@ -56,13 +61,30 @@ jobs:
             curl -fsSL --retry 3 -o "work/native-input/$file" \
               "https://github.com/sorane-dev/moji/releases/download/bunsen-v0.24.0/$file"
           done
-          python scripts/glyph_lab/native_families.py work/native-input work/native --preview-025
+          mode=--preview-025
+          if [[ "$CANDIDATES" == true ]]; then
+            mode=--candidates
+            for kind in Gothic Mincho; do
+              file="Bunsen${kind}Preview-v0.25.0-preview.1.zip"
+              curl -fsSL --retry 3 -o "work/native-input/$file" \
+                "https://github.com/sorane-dev/moji/releases/download/bunsen-v0.25.0-preview.1/$file"
+            done
+          fi
+          python scripts/glyph_lab/native_families.py work/native-input work/native "$mode"
       - name: Check Japanese and English selection, weights, IVS and vertical forms
-        working-directory: work/native
         shell: bash
+        env:
+          CANDIDATES: ${{ inputs.candidates }}
         run: |
+          probe="$PWD/probe"
+          options=()
           if [[ "$RUNNER_OS" == macOS ]]; then
-            ../../probe -AppleLanguages '(ja,en)'
+            options=(-AppleLanguages '(ja,en)')
+          fi
+          if [[ "$CANDIDATES" == true ]]; then
+            for version in stable candidate; do
+              (cd "work/native/$version" && "$probe" "${options[@]}")
+            done
           else
-            ../../probe
+            (cd work/native && "$probe" "${options[@]}")
           fi
