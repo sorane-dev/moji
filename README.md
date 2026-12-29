@@ -32,6 +32,12 @@ Rust 版 KAGE Engine と手書き検索エンジンはローカルで試せま�
 
 ## 文選の書体
 
+### 明朝 RC 1 とゴシック校正版 2
+
+[文選明朝 1.0.0-rc.1](https://github.com/sorane-dev/moji/releases/tag/bunsen-mincho-v1.0.0-rc.1) ・ [文選ゴシック 0.25.0-preview.2](https://github.com/sorane-dev/moji/releases/tag/bunsen-gothic-v0.25.0-preview.2) ・ [検証結果と再現手順](docs/bunsen-1.0/candidates.md)
+
+明朝通常版は可変 300〜700、ゴシックは固定 400 です。ゴシックは 5,697 字形を修正し、OTC 本体は 33.24 MB です。両方とも安定版と同じ名前です。旧版を無効にしてから入れ替えてください。可変ゴシックを使う文書には v0.24.0 をお使いください。
+
 ### 校正版 v0.25.0-preview.1
 
 [校正版の配布と注意点](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.25.0-preview.1) ・ [インストール不要の字形確認表（ZIP）](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.25.0-preview.1/BunsenReview-v0.25.0-preview.1.zip) ・ [検証と再現手順](docs/bunsen-1.0/preview.md)

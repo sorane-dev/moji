@@ -138,7 +138,7 @@ def vertical(font, index):
     ccmp.ligatures[name(1905)] = [lig]
 
 
-def check_layout(before, after, index, allowed, added):
+def check_layout(before, after, index, allowed, added, *, redrawn=()):
     with (
         TTFont(before, fontNumber=index, lazy=True) as a,
         TTFont(after, fontNumber=index, lazy=True) as b,
@@ -157,7 +157,11 @@ def check_layout(before, after, index, allowed, added):
         "get_glyph_extents",
     ):
         x, y = getattr(base, key), getattr(test, key)
-        require(all(x(g) == y(g) for g in range(count)), f"{key} changed at 400")
+        exempt = set(redrawn) if key == "get_glyph_extents" else set()
+        require(
+            all(g in exempt or x(g) == y(g) for g in range(count)),
+            f"{key} changed at 400",
+        )
     extra = {}
     if index == 0:
         require(

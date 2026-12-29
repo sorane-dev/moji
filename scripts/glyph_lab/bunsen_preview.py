@@ -6,6 +6,7 @@ import argparse
 import csv
 import hashlib
 import json
+from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -38,25 +39,50 @@ FAMILIES = {"Gothic": "文選ゴシック", "Mincho": "文選明朝"}
 REVIEW_SHA = "c574a73c70323c78ab8281a3652ded387d07f9e4f5fc81c045e9607ddafc9fe0"
 
 
-def names(kind, index):
-    english = f"Bunsen {kind} Preview" + (" GJ Face" if index else "")
-    japanese = FAMILIES[kind] + " 校正版" + (" GJ面" if index else "")
-    ps = f"Bunsen{kind}Preview" + ("GJ" if index else "")
-    return english, japanese, ps
+@dataclass(frozen=True)
+class Edition:
+    version: str
+    revision: float
+    english: str = ""
+    japanese: str = ""
+
+    def names(self, kind, index):
+        english = f"Bunsen {kind} {self.english}".rstrip()
+        japanese = f"{FAMILIES[kind]} {self.japanese}".rstrip()
+        ps = english.replace(" ", "")
+        if index:
+            english += " GJ Face"
+            japanese += " GJ面"
+            # The two original GJ faces have different PostScript suffixes.
+            ps += "GJFace" if kind == "Mincho" and not self.english else "GJ"
+        return english, japanese, ps
 
 
-def stamp(font, index, *, kind):
-    english, japanese, ps = names(kind, index)
+PREVIEW = Edition(VERSION, 0.25, "Preview", "校正版")
+names = PREVIEW.names
+
+
+def stamp(font, index, *, kind, edition=PREVIEW):
+    english, japanese, ps = edition.names(kind, index)
     for record in font["name"].names:
         family = (
             japanese if (record.platformID, record.langID) == (3, 0x411) else english
         )
+        # v0.24.0's Macintosh family and full name include the face suffix.
+        if (
+            not edition.english
+            and kind == "Gothic"
+            and index == 0
+            and record.platformID == 1
+            and record.nameID in (1, 4)
+        ):
+            family += " MJ"
         text = {
             1: family,
             16: family,
             4: family + " Regular",
-            3: f"{VERSION};MOJI;{ps}-Regular",
-            5: f"Version {VERSION}",
+            3: f"{edition.version};MOJI;{ps}-Regular",
+            5: f"Version {edition.version}",
             6: ps + "-Regular",
             25: ps,
         }.get(record.nameID)
@@ -64,18 +90,18 @@ def stamp(font, index, *, kind):
             text = ps + "-" + record.toUnicode().split("-", 1)[1]
         if text is not None:
             record.string = text.encode(record.getEncoding())
-    font["head"].fontRevision = 0.25
+    font["head"].fontRevision = edition.revision
     font["head"].modified = 3_881_314_800  # 2026-12-29 00:00 JST, Mac epoch
 
 
-def check_face(font, kind, index):
-    english, japanese, ps = names(kind, index)
+def check_face(font, kind, index, edition=PREVIEW):
+    english, japanese, ps = edition.names(kind, index)
     table = font["name"]
-    require(font["head"].fontRevision == 0.25, "Incorrect font revision")
+    require(font["head"].fontRevision == edition.revision, "Incorrect font revision")
     require(font["OS/2"].usWeightClass == 400, "Expected Regular")
     for lang, family in [(0x409, english), (0x411, japanese)]:
         require(table.getName(1, 3, 1, lang).toUnicode() == family, "Wrong family")
-    require(table.getDebugName(5) == f"Version {VERSION}", "Incorrect version")
+    require(table.getDebugName(5) == f"Version {edition.version}", "Incorrect version")
     require(table.getDebugName(6) == ps + "-Regular", "Wrong PostScript name")
     if kind == "Gothic":
         require(not VAR_TABLES.intersection(font.keys()), "Gothic must be static")
@@ -109,18 +135,22 @@ def preview(source, folder, kind):
     return target
 
 
-def web_fonts(source, out, kind):
+def web_fonts(source, out, kind, edition=PREVIEW):
     set_compression_quality(5)
+    stem, style = source.stem.rsplit("-", 1)
     for index, face in enumerate(("MJ", "GJ")):
-        target = out / (source.stem.replace("Preview-", f"Preview-{face}-") + ".woff2")
+        target = out / f"{stem}-{face}-{style}.woff2"
         with TTFont(
             source, fontNumber=index, recalcTimestamp=False, recalcBBoxes=False
         ) as font:
-            count = check_face(font, kind, index)
+            count = check_face(font, kind, index, edition)
             font.flavor = "woff2"
             font.save(target)
             with TTFont(target, lazy=True) as decoded:
-                require(check_face(decoded, kind, index) == count, "WOFF2 lost glyphs")
+                require(
+                    check_face(decoded, kind, index, edition) == count,
+                    "WOFF2 lost glyphs",
+                )
                 for tag in ("cmap", "GSUB", "hmtx", "vmtx", "gvar"):
                     if tag in font:
                         require(
@@ -167,12 +197,12 @@ def checksums(files):
     ).encode()
 
 
-def pack(out, name, files):
+def pack(out, name, files, *, version=VERSION):
     files = dict(files)
     for filename in ("LICENSE", "LICENSE-APACHE", "LICENSE-MIT"):
         files[f"CODE/{filename}"] = (ROOT / filename).read_bytes()
     files["SHA256SUMS.txt"] = checksums(files)
-    stem = f"Bunsen{name}-v{VERSION}"
+    stem = f"Bunsen{name}-v{version}"
     target = out / (stem + ".zip")
     with ZipFile(target, "x") as archive:
         for path, data in sorted(files.items()):

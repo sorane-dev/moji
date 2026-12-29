@@ -33,7 +33,8 @@ jobs:
       - name: Test the Mincho movement ledger, version promotion and preview packages
         run: |
           python -m unittest scripts/glyph_lab/test_bunsen_mincho.py \
-            scripts/glyph_lab/test_promote_bunsen_version.py scripts/glyph_lab/test_bunsen_preview.py -v
+            scripts/glyph_lab/test_promote_bunsen_version.py scripts/glyph_lab/test_bunsen_preview.py \
+            scripts/glyph_lab/test_bunsen_candidates.py -v
 
   test-and-build:
     name: Workspace Tests & WASM Editor Build

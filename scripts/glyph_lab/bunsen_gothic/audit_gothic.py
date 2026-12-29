@@ -58,14 +58,19 @@ def ipamj_face(path):
     return ft.Face(str(path))
 
 
-def audit(path, ipamj, cases):
+def audit(path, ipamj, cases, *, static=False):
     src = ipamj_face(ipamj)
     actual = ft.Face(str(path), index=0)
-    actual.set_var_design_coords([400])
     font = hb.Font(hb.Face(hb.Blob.from_file_path(str(path)), 0))
-    font.set_variations({"wght": 400})
     records = []
     with TTFont(path, fontNumber=0, lazy=True) as tt:
+        if static:
+            axes = {"fvar", "gvar", "avar", "HVAR", "VVAR", "MVAR", "cvar", "STAT"}
+            if axes.intersection(tt.keys()) or tt["OS/2"].usWeightClass != 400:
+                raise ValueError("Expected a static Regular Gothic")
+        else:
+            actual.set_var_design_coords([400])
+            font.set_variations({"wght": 400})
         order = tt.getGlyphOrder()
         if len(order) != src.num_glyphs:
             raise ValueError(
@@ -114,6 +119,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("font", type=Path)
     parser.add_argument(
+        "--static", action="store_true", help="Require fixed Regular 400"
+    )
+    parser.add_argument(
         "--ipamj",
         type=Path,
         help="Original ipamjm.ttf or the zip supplied with the font",
@@ -136,7 +144,7 @@ def main():
         )
     ):
         parser.error("The report must not overwrite any input")
-    result = audit(args.font, ipamj, args.cases)
+    result = audit(args.font, ipamj, args.cases, static=args.static)
     print(f"Checked {result['checked']} glyphs, {result['flagged']} require review")
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)
