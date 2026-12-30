@@ -25,7 +25,7 @@ button:active { transform: translateY(1px); }
 .text-button, #hint button { color: var(--jade); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #98b4aa; }
 #hint button { font: 12px/1.7 ui-monospace, monospace; }
 #hint button:hover, .text-button:enabled:hover, .groups button:enabled:hover { background: transparent; color: var(--accent); }
-.groups { align-items: stretch; gap: 0 clamp(14px, 2.6vw, 34px); border-bottom: 1px solid var(--ink); }
+.groups { align-items: stretch; gap: 0 clamp(14px, 2vw, 28px); border-bottom: 1px solid var(--ink); }
 .groups button { border-bottom: 3px solid transparent; padding: 7px 0 10px; font-size: 15px; font-weight: 600; }
 .groups button[aria-pressed=true] { color: var(--accent); border-color: var(--accent); }
 .groups select { max-width: 238px; margin: 0 0 8px auto; font-size: 13px; padding: 5px 9px; background: var(--sheet); }
@@ -143,6 +143,7 @@ dialog .caption { text-align: center; margin: 10px 15px 0; }
   .groups button { padding-block: 6px; font-size: 13px; }
   .groups select { max-width: min(220px, 100%); margin: 0 0 6px; }
   .tools { gap: 10px 14px; padding: 12px 0 9px; font-size: 13px; }
+  #comparison { max-width: 100%; }
   .adjust { order: 3; flex: 1 0 100%; gap: 8px 14px; }
   .tools button, .tools select { font-size: 13px; padding: 6px 9px; }
   .tools .text-button { font-size: 12px; padding: 0; }

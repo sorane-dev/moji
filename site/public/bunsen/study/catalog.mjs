@@ -3,8 +3,9 @@
 export const picks = ["MJ090002", "GJ000632", "MJ090014", "GJ000683", "MJ090003", "GJ000541"];
 export const categories = {
   picks: "選んだ6字",
+  joins: "横画と接点",
   harai: "払いの修正案",
-  changes: "引き直した9字",
+  changes: "崩し字の引き直し",
   kana: "変体仮名など",
   cursive: "GJの崩し字候補",
   marks: "濁点・半濁点",
@@ -67,7 +68,10 @@ export function createCatalog(data) {
   const byCode = new Map(), byName = new Map(), byBase = new Map();
   const combinations = new Map(), combined = new Map();
   const groups = Object.fromEntries(Object.keys(categories).map(k => [k, []]));
-  const representatives = new Map(), edits = new Map();
+  const representatives = new Map(), edits = new Map(), joins = new Map();
+  for (const [index, [id, tips, note, flags]] of (data.joins || []).entries()) {
+    joins.set(id, { index, tips, note, flags });
+  }
   for (const [a, b, pup] of pairs) {
     combinations.set(pairKey(a, b), pup);
     combined.set(pup, [a, b]);
@@ -101,7 +105,7 @@ export function createCatalog(data) {
     }
     representatives.set(id, row);
     if (flags & 3) groups.cursive.push(row);
-    if (flags & 28) groups.check.push(row);
+    if ((joins.get(id)?.flags ?? flags) & 28) groups.check.push(row);
     if (methods[sans] === "gj-cursive") groups.changes.push(row);
     if (methods[sans] === "hentaigana") groups.kana.push(row);
     if (methods[sans] === "kana-mark") groups.marks.push(row);
@@ -111,6 +115,7 @@ export function createCatalog(data) {
   for (const group of [groups.gj, groups.check, groups.cursive, groups.changes]) {
     group.sort((a, b) => proofs[a[2]][0].localeCompare(proofs[b[2]][0]));
   }
+  groups.joins = Array.from(joins.keys(), id => representatives.get(id));
   groups.picks = picks.map(name => byName.get(name)?.row).filter(Boolean);
   // Different originals can share the exact same Sans outline. List each
   // correction once but show it for every corresponding search result.
@@ -146,7 +151,7 @@ export function createCatalog(data) {
     const [cp] = row;
     return [byCode.get(pairKey(cp, 0)), ...(byBase.get(cp) || [])].filter(Boolean);
   }
-  return { data, groups, edits, combined, search, siblings };
+  return { data, groups, edits, joins, combined, search, siblings };
 }
 
 // BBoxes include the transforms into the common 4096-unit em square.
@@ -159,21 +164,41 @@ export function inkMargins(bounds) {
   };
 }
 
+export const revisions = {
+  harai: ["0.004", "0.005"],
+  joins: ["0.005", "0.006"],
+};
+
+export function defaultTrial(group) {
+  return Object.hasOwn(revisions, group) ? group : "";
+}
+
+// Unchanged cells inherit the preceding revision. Use the chosen reference
+// for both kinds of comparison, including differing IPAmj defaults.
+export function specimens(base, ref, trial, sweep, joint) {
+  const sans = base[2];
+  const v5 = sweep ?? sans, v6 = joint ?? v5;
+  if (trial === "harai") return [base[ref], sans, v5];
+  if (trial === "joins") return [base[ref], v5, v6];
+  return [base[ref], base[1], v6];
+}
+
 export function readState(hash) {
   let h = hash.replace(/^#/, "");
   if (h === "pair") h = "view=pair";
-  if (Object.hasOwn(categories, h)) h = "group=" + h;
+  if (Object.hasOwn(categories, h.split("&")[0])) h = "group=" + h;
   if (h && !h.includes("=")) h = "q=" + h.replaceAll("+", "%2B");
   const params = new URLSearchParams(h);
   const group = params.get("group");
-  const harai = params.has("harai") ? params.get("harai") !== "0" : group === "harai";
+  const explicit = Object.keys(revisions).find(key => params.has(key));
+  const trial = explicit ? (params.get(explicit) === "0" ? "" : explicit) : defaultTrial(group);
   return {
     query: (params.get("q") || "").slice(0, 1500).trim(),
     group: Object.hasOwn(categories, group) ? group : "picks",
     page: Math.max(1, Math.floor(Number(params.get("page"))) || 1),
     pair: params.get("view") === "pair",
-    harai,
-    mark: harai && params.has("mark"),
+    trial,
+    mark: !!trial && params.has("mark"),
     overlay: params.has("overlay"),
     grid: params.has("grid"),
     size: ["small", "large"].includes(params.get("size")) ? params.get("size") : "normal",
@@ -187,8 +212,9 @@ export function writeState(state) {
   else if (state.group !== "picks") params.set("group", state.group);
   if (state.page > 1) params.set("page", state.page);
   if (state.pair) params.set("view", "pair");
-  if (state.harai !== (!state.query && state.group === "harai")) params.set("harai", state.harai ? "1" : "0");
-  if (state.harai && state.mark) params.set("mark", "1");
+  const implicit = defaultTrial(state.query ? "" : state.group);
+  if (state.trial !== implicit) params.set(state.trial || implicit, state.trial ? "1" : "0");
+  if (state.trial && state.mark) params.set("mark", "1");
   if (state.overlay) params.set("overlay", "1");
   if (state.grid) params.set("grid", "1");
   if (state.size !== "normal") params.set("size", state.size);

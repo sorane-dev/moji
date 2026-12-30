@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
-  code, createCatalog, inkMargins, origins, picks, readState, writeState,
+  code, createCatalog, inkMargins, origins, picks, readState, specimens, writeState,
 } from "./public/bunsen/study/catalog.mjs";
 
 const base = new URL("public/bunsen/study/", import.meta.url);
@@ -74,10 +74,35 @@ test("sweep comparisons preserve aliases, controls and explicit toggles", () => 
   assert.equal(edits.edits.get(2), edits.edits.get(3));
   assert.equal(edits.edits.has(4), false);
   assert.deepEqual(catalog.groups.harai, []);
-  assert.equal(readState("#harai").harai, true);
-  assert.equal(readState("#group=harai&harai=0").harai, false);
+  assert.equal(readState("#harai").trial, "harai");
+  assert.equal(readState("#group=harai&harai=0").trial, "");
   assert.equal(readState("#group=changes&mark=1").mark, false);
   for (const hash of ["#harai", "#group=harai&harai=0", "#q=GJ89&harai=1&mark=1&overlay=1&view=pair"]) {
+    const state = readState(hash);
+    assert.deepEqual(readState(writeState(state)), state);
+  }
+});
+test("each view inherits missing outlines from the right revision", () => {
+  const base = ["original", "serif", "v4", "other"];
+  assert.deepEqual(specimens(base, 0, "", "v5", "v6"), ["original", "serif", "v6"]);
+  assert.deepEqual(specimens(base, 0, "", "v5"), ["original", "serif", "v5"]);
+  assert.deepEqual(specimens(base, 3, "harai", "v5", "v6"), ["other", "v4", "v5"]);
+  assert.deepEqual(specimens(base, 0, "joins", "v5", "v6"), ["original", "v5", "v6"]);
+  assert.deepEqual(specimens(base, 0, "joins", null, "v6"), ["original", "v4", "v6"]);
+  assert.deepEqual(specimens(base, 3, "joins", "v5"), ["other", "v5", "v5"]);
+  assert.deepEqual(specimens(base, 0, "joins"), ["original", "v4", "v4"]);
+  assert.deepEqual(specimens(base, 0, ""), base.slice(0, 3));
+});
+test("the GJ comparison can be shared, switched or turned off independently", () => {
+  const link = "#q=GJ000255+GJ000407&joins=1&mark=1&size=large";
+  assert.equal(readState(link).query, "GJ000255 GJ000407");
+  assert.equal(readState(link).trial, "joins");
+  assert.equal(readState("#joins").group, "joins");
+  assert.equal(readState("#joins&mark=1").mark, true);
+  assert.equal(readState("#group=joins&joins=0&mark=1").mark, false);
+  assert.equal(readState("#group=joins&harai=1").trial, "harai");
+  for (const hash of [link, "#joins", "#group=joins&joins=0", "#group=joins&harai=1&mark=1",
+    "#group=harai&joins=1&overlay=1", "#group=joins&mark=1&view=pair&size=small&page=4"]) {
     const state = readState(hash);
     assert.deepEqual(readState(writeState(state)), state);
   }
@@ -99,8 +124,8 @@ if (process.env.TEST_STUDY_DATA === "1") {
   const first = createCatalog(JSON.parse(read("data/first.json")));
   test("complete search index and first page agree", () => {
     assert.deepEqual(Object.fromEntries(Object.entries(full.groups).map(([k,v]) => [k, v.length])), {
-      picks: 6, harai: 20528, changes: 9, kana: 286, cursive: 161, marks: 177, sans: 489, serif: 549,
-      check: 93, gj: 9420, mj: 64992, variants: 11482, defaults: 122,
+      picks: 6, joins: 170, harai: 20528, changes: 9, kana: 286, cursive: 161, marks: 177, sans: 489, serif: 549,
+      check: 92, gj: 9420, mj: 64992, variants: 11482, defaults: 122,
     });
     assert.equal(data.rows.length, 85894);
     assert.deepEqual(first.groups.picks, full.groups.picks);
@@ -146,6 +171,40 @@ if (process.env.TEST_STUDY_DATA === "1") {
         assert.ok(ids.every(id => full.edits.get(id).index === index));
         assert.ok(tips.length && tips.every(t => t.length === 2 && t.every(Number.isInteger)));
         assert.ok(group.startsWith(offset + '" '));
+        assert.equal(group.split("<path ").length, 2);
+        assert.match(group, /<path transform="translate\(0 3605\) scale\(1 -1\)" d="M/);
+        assert.doesNotMatch(group, /NaN|Infinity/);
+      }
+    }
+  });
+  test("GJ join sheets match each reviewed code and refresh only its own warnings", () => {
+    assert.equal(data.joinsVersion, "0.006");
+    assert.ok(read("data/NOTICE-0.006.txt").includes("Study Sans 0.006"));
+    const labels = full.groups.joins.map(r => data.proofs[r[2]][0]);
+    assert.equal(new Set(labels).size, 170);
+    assert.deepEqual(labels.slice(0, 4), ["GJ000255", "GJ000407", "GJ002668", "GJ007161"]);
+    assert.equal(data.joins.filter(([id]) => full.edits.has(id)).length, 92);
+    assert.equal(data.joins.slice(9).flatMap(r => r[1]).length, 284);
+    assert.equal(data.joins[0][3], 0);
+    assert.equal(data.joins[1][3], 8);
+    const flagged = new Set(full.groups.check.map(r => r[2]));
+    for (let start = 0; start < data.joins.length; start += data.size) {
+      const sheet = read("data/j" + start / data.size + ".svg");
+      const rows = sheet.split('<g id="r').slice(1);
+      assert.equal(rows.length, Math.min(data.size, data.joins.length - start));
+      for (const [offset, group] of rows.entries()) {
+        const index = start + offset;
+        const [id, tips, note, flags] = data.joins[index];
+        assert.equal(full.groups.joins[index][2], id);
+        assert.equal(full.search(labels[index]).results[0][2], id);
+        assert.equal(data.methods[data.proofs[id][2]], "gj-proof");
+        assert.equal(data.proofs[id][3] & 3, 0);
+        assert.equal(flags & ~data.proofs[id][3], 0);
+        assert.equal(flagged.has(id), !!flags);
+        assert.deepEqual(full.joins.get(id), { index, tips, note, flags });
+        assert.ok(tips.length && tips.every(t => t.length === 2 &&
+          t.every(x => Number.isInteger(x) && x >= 0 && x <= 1000)));
+        assert.ok(note && group.startsWith(offset + '" '));
         assert.equal(group.split("<path ").length, 2);
         assert.match(group, /<path transform="translate\(0 3605\) scale\(1 -1\)" d="M/);
         assert.doesNotMatch(group, /NaN|Infinity/);
