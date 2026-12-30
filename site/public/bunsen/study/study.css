@@ -34,7 +34,7 @@ button:active { transform: translateY(1px); }
 .switch button { border-radius: 0 3px 3px 0; }
 .switch button:first-child { border-radius: 3px 0 0 3px; }
 .switch [aria-pressed=true], .switch [aria-pressed=true]:enabled:hover { background: var(--ink); color: white; border-color: var(--ink); }
-.adjust { margin-right: auto; gap: 22px; }
+.adjust { margin-right: auto; gap: 8px 18px; }
 .adjust label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .adjust input { margin: 0; height: 16px; width: 16px; }
 .adjust select { padding: 6px 9px; }
@@ -79,6 +79,8 @@ button.glyph:enabled:hover { background: #f7f5ec; color: #141a19; outline: 1px s
 .ink { fill: #141a19; }
 .before { fill: #c34a2e; }
 .after { fill: #197971; mix-blend-mode: multiply; }
+.tip { fill: none; stroke: #315ba9; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.trial .cell:nth-child(2) figcaption { font-family: var(--sans); font-weight: 600; }
 .blank, .glyph[aria-busy]::after { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); font-size: 12px; color: var(--soft); }
 .glyph[aria-busy]::after { content: "…"; }
 .grid .glyph::before {
@@ -141,7 +143,7 @@ dialog .caption { text-align: center; margin: 10px 15px 0; }
   .groups button { padding-block: 6px; font-size: 13px; }
   .groups select { max-width: min(220px, 100%); margin: 0 0 6px; }
   .tools { gap: 10px 14px; padding: 12px 0 9px; font-size: 13px; }
-  .adjust { order: 3; flex: 1 0 100%; gap: 18px; }
+  .adjust { order: 3; flex: 1 0 100%; gap: 8px 14px; }
   .tools button, .tools select { font-size: 13px; padding: 6px 9px; }
   .tools .text-button { font-size: 12px; padding: 0; }
   .meta { padding: 8px; gap: 3px 9px; }

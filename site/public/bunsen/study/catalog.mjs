@@ -3,6 +3,7 @@
 export const picks = ["MJ090002", "GJ000632", "MJ090014", "GJ000683", "MJ090003", "GJ000541"];
 export const categories = {
   picks: "選んだ6字",
+  harai: "払いの修正案",
   changes: "引き直した9字",
   kana: "変体仮名など",
   cursive: "GJの崩し字候補",
@@ -66,7 +67,7 @@ export function createCatalog(data) {
   const byCode = new Map(), byName = new Map(), byBase = new Map();
   const combinations = new Map(), combined = new Map();
   const groups = Object.fromEntries(Object.keys(categories).map(k => [k, []]));
-  const seen = new Set();
+  const representatives = new Map(), edits = new Map();
   for (const [a, b, pup] of pairs) {
     combinations.set(pairKey(a, b), pup);
     combined.set(pup, [a, b]);
@@ -94,8 +95,11 @@ export function createCatalog(data) {
     } else {
       groups[gj ? "gj" : "mj"].push(row);
     }
-    if (seen.has(id)) continue;
-    seen.add(id);
+    if (representatives.has(id)) {
+      if (representatives.get(id)[3] && !reference) representatives.set(id, row);
+      continue;
+    }
+    representatives.set(id, row);
     if (flags & 3) groups.cursive.push(row);
     if (flags & 28) groups.check.push(row);
     if (methods[sans] === "gj-cursive") groups.changes.push(row);
@@ -108,6 +112,13 @@ export function createCatalog(data) {
     group.sort((a, b) => proofs[a[2]][0].localeCompare(proofs[b[2]][0]));
   }
   groups.picks = picks.map(name => byName.get(name)?.row).filter(Boolean);
+  // Different originals can share the exact same Sans outline. List each
+  // correction once but show it for every corresponding search result.
+  for (const [index, [ids, tips, ...parts]] of (data.harai || []).entries()) {
+    const edit = { index, tips, parts };
+    for (const id of ids) edits.set(id, edit);
+    groups.harai.push(representatives.get(ids[0]));
+  }
 
   function search(text) {
     const results = [], missing = [];
@@ -135,7 +146,7 @@ export function createCatalog(data) {
     const [cp] = row;
     return [byCode.get(pairKey(cp, 0)), ...(byBase.get(cp) || [])].filter(Boolean);
   }
-  return { data, groups, combined, search, siblings };
+  return { data, groups, edits, combined, search, siblings };
 }
 
 // BBoxes include the transforms into the common 4096-unit em square.
@@ -155,11 +166,14 @@ export function readState(hash) {
   if (h && !h.includes("=")) h = "q=" + h.replaceAll("+", "%2B");
   const params = new URLSearchParams(h);
   const group = params.get("group");
+  const harai = params.has("harai") ? params.get("harai") !== "0" : group === "harai";
   return {
     query: (params.get("q") || "").slice(0, 1500).trim(),
     group: Object.hasOwn(categories, group) ? group : "picks",
     page: Math.max(1, Math.floor(Number(params.get("page"))) || 1),
     pair: params.get("view") === "pair",
+    harai,
+    mark: harai && params.has("mark"),
     overlay: params.has("overlay"),
     grid: params.has("grid"),
     size: ["small", "large"].includes(params.get("size")) ? params.get("size") : "normal",
@@ -173,6 +187,8 @@ export function writeState(state) {
   else if (state.group !== "picks") params.set("group", state.group);
   if (state.page > 1) params.set("page", state.page);
   if (state.pair) params.set("view", "pair");
+  if (state.harai !== (!state.query && state.group === "harai")) params.set("harai", state.harai ? "1" : "0");
+  if (state.harai && state.mark) params.set("mark", "1");
   if (state.overlay) params.set("overlay", "1");
   if (state.grid) params.set("grid", "1");
   if (state.size !== "normal") params.set("size", state.size);

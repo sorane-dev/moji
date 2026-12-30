@@ -68,6 +68,20 @@ test("share links preserve the literal U+ syntax, selectors and viewer controls"
   assert.deepEqual(readState(writeState(state)), state);
   assert.equal(writeState(initial), "");
 });
+test("sweep comparisons preserve aliases, controls and explicit toggles", () => {
+  const edits = createCatalog({ ...tiny, harai: [[[2, 3], [[53, 901]]]] });
+  assert.deepEqual(edits.groups.harai.map(code), ["U+4E42 U+E0102"]);
+  assert.equal(edits.edits.get(2), edits.edits.get(3));
+  assert.equal(edits.edits.has(4), false);
+  assert.deepEqual(catalog.groups.harai, []);
+  assert.equal(readState("#harai").harai, true);
+  assert.equal(readState("#group=harai&harai=0").harai, false);
+  assert.equal(readState("#group=changes&mark=1").mark, false);
+  for (const hash of ["#harai", "#group=harai&harai=0", "#q=GJ89&harai=1&mark=1&overlay=1&view=pair"]) {
+    const state = readState(hash);
+    assert.deepEqual(readState(writeState(state)), state);
+  }
+});
 test("page runs without local fonts, inline scripting or local HTML injection", () => {
   const html = read("index.html");
   assert.match(read("../index.html"), /href="study\/index.html"/);
@@ -85,7 +99,7 @@ if (process.env.TEST_STUDY_DATA === "1") {
   const first = createCatalog(JSON.parse(read("data/first.json")));
   test("complete search index and first page agree", () => {
     assert.deepEqual(Object.fromEntries(Object.entries(full.groups).map(([k,v]) => [k, v.length])), {
-      picks: 6, changes: 9, kana: 286, cursive: 161, marks: 177, sans: 489, serif: 549,
+      picks: 6, harai: 20528, changes: 9, kana: 286, cursive: 161, marks: 177, sans: 489, serif: 549,
       check: 93, gj: 9420, mj: 64992, variants: 11482, defaults: 122,
     });
     assert.equal(data.rows.length, 85894);
@@ -108,6 +122,35 @@ if (process.env.TEST_STUDY_DATA === "1") {
       assert.equal(data.proofs[row[2]][0], label);
     }
     for (const [a,b,pup] of data.pairs) assert.equal(full.search(String.fromCodePoint(a,b)).results[0][0], pup);
+  });
+  test("every changed Sans glyph has one complete cell for all its aliases", () => {
+    assert.equal(data.haraiVersion, "0.005");
+    assert.equal(full.edits.size, 20571);
+    const labels = full.groups.harai.map(r => data.proofs[r[2]][0]);
+    assert.deepEqual(labels.slice(0, 3), ["GJ000089", "MJ021790", "GJ000012"]);
+    assert.equal(labels.filter(label => label.startsWith("GJ")).length, 598);
+    assert.equal(data.harai.flatMap(row => row[1]).length, 34872 + 173);
+    assert.equal(data.harai.filter(row => row.length > 2 && row[2] !== "横画").length, 173);
+    for (const group of ["changes", "cursive", "kana", "marks", "sans"]) {
+      assert.ok(full.groups[group].every(row => !full.edits.has(row[2])));
+    }
+    assert.ok(read("data/NOTICE-0.005.txt").includes("Study Sans 0.005"));
+    for (let start = 0; start < data.harai.length; start += data.size) {
+      const sheet = read("data/h" + start / data.size + ".svg");
+      const rows = sheet.split('<g id="r').slice(1);
+      assert.equal(rows.length, Math.min(data.size, data.harai.length - start));
+      for (const [offset, group] of rows.entries()) {
+        const index = start + offset;
+        const [ids, tips] = data.harai[index];
+        assert.equal(full.groups.harai[index][2], ids[0]);
+        assert.ok(ids.every(id => full.edits.get(id).index === index));
+        assert.ok(tips.length && tips.every(t => t.length === 2 && t.every(Number.isInteger)));
+        assert.ok(group.startsWith(offset + '" '));
+        assert.equal(group.split("<path ").length, 2);
+        assert.match(group, /<path transform="translate\(0 3605\) scale\(1 -1\)" d="M/);
+        assert.doesNotMatch(group, /NaN|Infinity/);
+      }
+    }
   });
   test("every SVG row contains three valid cells plus a fourth only for changed defaults", () => {
     const exceptions = new Set(full.groups.defaults.map(r => r[2]));
