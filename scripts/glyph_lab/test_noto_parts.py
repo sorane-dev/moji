@@ -103,6 +103,17 @@ class StrokeJoins(unittest.TestCase):
         mask[450:470, 300:400] = 0
         self.assertEqual(checks.count(mask, 380, 430, 600), 1)
 
+    def test_missing_bar_control_includes_the_previous_bend(self):
+        old = np.zeros((1000, 1000), dtype=np.uint8)
+        for y in [135, 270, 350, 440]:
+            old[y : y + 30, 321] = 255
+        old[365:415, 784] = 255
+        old[525:575, 784] = 255
+        checks.check_original_defect("GJ000255", old)
+        old[428:463, 784] = 255
+        with self.assertRaisesRegex(ValueError, "x=784"):
+            checks.check_original_defect("GJ000255", old)
+
 
 class Sweeps(unittest.TestCase):
     @staticmethod

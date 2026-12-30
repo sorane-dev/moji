@@ -15,7 +15,9 @@ from ..harai.build import components
 # Vertical transects in a 1000-unit em (x, from top, to bottom, ink runs).
 # Each count must hold independently in the source and the final saved proof.
 PROBES = {
-    "GJ000255": [(321, 97, 495, 5), (784, 402, 585, 2)],
+    # Include the whole upper bend at x=784. At y=402 its displaced
+    # lower edge in 0.005 could masquerade as the missing horizontal.
+    "GJ000255": [(321, 97, 495, 5), (784, 320, 585, 3)],
     "GJ000407": [(404, 430, 916, 7), (644, 430, 916, 7)],
     "GJ002668": [(479, 411, 673, 3)],
     "GJ007161": [(172, 530, 675, 1), (282, 536, 741, 1)],
@@ -56,6 +58,18 @@ def flush(mask):
     return len(set(levels)) == 1
 
 
+def check_original_defect(label, mask):
+    """The same probes must also expose the defects in the pinned 0.005."""
+    if label == "GJ000255":
+        for x, start, end, expected in PROBES[label]:
+            check(
+                count(mask, x, start, end) == expected - 1,
+                f"Probe failed to detect missing 0.005 bar at x={x}",
+            )
+    elif label == "GJ000407":
+        check(not flush(mask), "Probe missed the protruding stem in 0.005")
+
+
 def verify_masks(before, after, admin, edits):
     cv2.setNumThreads(1)
     old, new = (ft.Face(str(p), index=1) for p in (before, after))
@@ -78,6 +92,8 @@ def verify_masks(before, after, admin, edits):
             cp = edit["cp"]
             if edit["drawing"]:
                 for size in DISPLAY_SIZES + PROOF_SIZES:
+                    if size in PROOF_SIZES and label in ("GJ000255", "GJ000407"):
+                        check_original_defect(label, paint(old, cp, size))
                     for face in (raw, new) if size in PROOF_SIZES else (new,):
                         mask = paint(face, cp, size)
                         for x, start, end, expected in PROBES[label]:
