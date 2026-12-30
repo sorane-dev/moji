@@ -11,13 +11,13 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import numpy as np
-from fontTools.fontBuilder import FontBuilder
-from fontTools.pens.ttGlyphPen import TTGlyphPen
-
 import noto_ivs as ivs
 import noto_parts as parts
+import numpy as np
 from bunsen_gothic.proof_metrics import verify_geometry
+from bunsen_gothic.static_proof import outline
+from fontTools.fontBuilder import FontBuilder
+from fontTools.pens.ttGlyphPen import TTGlyphPen
 from noto_bunsen import (
     audit,
     donors,
@@ -32,6 +32,7 @@ from noto_bunsen import (
 from noto_bunsen.harai import build as sweeps
 from noto_bunsen.harai import curves, measure
 from noto_bunsen.harai import parts as radicals
+from noto_bunsen.joins import checks, recipes, trim
 from noto_bunsen.routes import TABLE_SHA
 
 
@@ -42,6 +43,65 @@ def square(x):
         *(("lineTo", (p,)) for p in pts[1:]),
         ("closePath", ()),
     ]
+
+
+class StrokeJoins(unittest.TestCase):
+    ridge = "0,500 200,500 200,540 420,540 420,500 700,500 700,0 0,0"
+
+    def test_reviewed_edits_and_probes(self):
+        table = recipes()
+        drawings = {k: e["drawing"] for k, e in table.items() if e["drawing"]}
+        self.assertEqual(list(table)[:2], ["GJ000255", "GJ000407"])
+        self.assertEqual(len({e["cp"] for e in table.values()}), 170)
+        self.assertEqual(sum(len(e["ends"]) for e in table.values()), 284)
+        self.assertEqual(drawings.keys(), checks.PROBES.keys())
+        self.assertEqual(len(drawings), 9)
+        for label, contours in drawings.items():
+            if label == "GJ000407":
+                self.assertEqual(
+                    [i for i in contours if isinstance(i, int)], list(range(1, 7))
+                )
+            else:
+                verify_geometry(outline(SimpleNamespace(numberOfContours=1), contours))
+
+    def test_trim_only_the_reviewed_step_across_the_contour_start(self):
+        expected = {(0, 0), (0, 500), (700, 500), (700, 0)}
+        left = "-300,300 -200,300 -200,0 -300,0"
+        knots = self.ridge.split()
+        for offset in range(len(knots)):
+            path = " ".join(knots[offset:] + knots[:offset])
+            g = outline(SimpleNamespace(numberOfContours=1), [left, path])
+            new = trim(g, [4 + (3 - offset) % len(knots)])
+            verify_geometry(new)
+            self.assertEqual(g.endPtsOfContours, [3, 11])
+            self.assertEqual(new.endPtsOfContours, [3, 7])
+            self.assertEqual(list(new.coordinates[:4]), list(g.coordinates[:4]))
+            self.assertEqual(set(new.coordinates[4:]), expected)
+
+    def test_refuse_tall_stems_notches_curves_and_repeated_indices(self):
+        for path, ends in [
+            (self.ridge.replace("540", "740"), [3]),
+            (self.ridge.replace("540", "460"), [3]),
+            (self.ridge.replace("420,540", "~420,540"), [3]),
+            (self.ridge, [3, 3]),
+            (self.ridge, [8]),
+        ]:
+            g = outline(SimpleNamespace(numberOfContours=1), [path])
+            with self.assertRaises(ValueError):
+                trim(g, ends)
+
+    def test_vertical_probes_distinguish_stroke_loss_from_a_protruding_stem(self):
+        mask = np.zeros((1000, 1000), dtype=np.uint8)
+        self.assertFalse(checks.flush(mask))
+        mask[450:470, 300:720] = 255
+        mask[550:570, 300:720] = 255
+        self.assertTrue(checks.flush(mask))
+        self.assertEqual(checks.count(mask, 380, 430, 600), 2)
+        mask[440:560, 500:540] = 255
+        self.assertFalse(checks.flush(mask))
+        self.assertEqual(checks.count(mask, 524, 440, 600), 1)
+        mask[450:470, 300:400] = 0
+        self.assertEqual(checks.count(mask, 380, 430, 600), 1)
 
 
 class Sweeps(unittest.TestCase):

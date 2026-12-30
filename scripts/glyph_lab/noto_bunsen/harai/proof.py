@@ -7,7 +7,6 @@ from collections import defaultdict
 from contextlib import ExitStack
 
 from fontTools.ttLib import TTFont
-
 from noto_parts import check
 
 from ..plates import path, save
@@ -72,6 +71,19 @@ def marks(change, glyph):
     return tips
 
 
+def write_revision(file, paths):
+    """One changed Regular outline per row, sharing the original 4096-unit grid."""
+    lines = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="128" height="{128 * len(paths)}" viewBox="0 0 {EM} {EM * len(paths)}">'
+    ]
+    for j, d in enumerate(paths):
+        lines.append(
+            f'<g id="r{j}" transform="translate(0 {j * EM})">'
+            f'<path transform="translate(0 {ORIGIN}) scale(1 -1)" d="{d}"/></g>'
+        )
+    file.write_text("\n".join([*lines, "</svg>", ""]), encoding="utf8")
+
+
 def append_sheets(out, sheets, changes):
     index = json.loads((sheets / "index.json").read_text(encoding="utf8"))
     check(index["version"] == "0.004", "Missing 0.004 index")
@@ -91,10 +103,8 @@ def append_sheets(out, sheets, changes):
         items = join(index, fonts, changes)
         for start in range(0, len(items), size):
             rows = items[start : start + size]
-            lines = [
-                f'<svg xmlns="http://www.w3.org/2000/svg" width="128" height="{128 * len(rows)}" viewBox="0 0 {EM} {EM * len(rows)}">'
-            ]
-            for j, (key, aliases) in enumerate(rows):
+            paths = []
+            for key, aliases in rows:
                 face, gid = key
                 name = fonts[face].getGlyphName(gid)
                 d, width = path(*sources[face], name)
@@ -102,13 +112,8 @@ def append_sheets(out, sheets, changes):
                 entry = changes[key]
                 tips = marks(entry, sources[face][1][name])
                 edits.append([aliases, tips, *entry["parts"].split()])
-                lines.append(
-                    f'<g id="r{j}" transform="translate(0 {j * EM})">'
-                    f'<path transform="translate(0 {ORIGIN}) scale(1 -1)" d="{d}"/></g>'
-                )
-            (sheets / f"h{start // size}.svg").write_text(
-                "\n".join([*lines, "</svg>", ""]), encoding="utf8"
-            )
+                paths.append(d)
+            write_revision(sheets / f"h{start // size}.svg", paths)
     index.update(haraiVersion=VERSION, harai=edits)
     save(sheets, "index.json", index)
     print(len(edits), "sweep specimens", flush=True)
