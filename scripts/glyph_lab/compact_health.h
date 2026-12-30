@@ -56,14 +56,19 @@ struct Inspect {
                 }
                 if (curve.a == curve.d && (straight || curve.a == b)) continue;
                 if (test) edges.push_back({curve, curve.box(), int(edges.size()) + 1, i});
-                area += curve.area();
+                // Integrate the original quadratic, before converting its handles
+                // to thirds. Six times the signed area stays exact for integer
+                // and half-integer TT points, even for a collapsed contour.
+                P a = curve.a;
+                area += straight ? 3 * cross(a, c)
+                                 : cross(a, c) + 2 * (cross(a, b) + cross(b, c));
             }
             if (test && int(edges.size()) > begin) edges.back().next = begin;
             out.signs.push_back((area > 0) - (area < 0));
             out.area += area;
             first = last + 1;
         }
-        out.area = std::abs(out.area) * .05;
+        out.area = std::abs(out.area) / 6;
         if (!test) return;
         int n = int(edges.size());
         order.resize(n);

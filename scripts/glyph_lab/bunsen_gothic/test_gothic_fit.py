@@ -123,6 +123,19 @@ class FitterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             Outline(g)
 
+    def test_quadratic_collapsed_by_scaling_has_zero_area(self):
+        # U+1B085 in the scaled Sans master. With FMA, cubic conversion used
+        # to assign area to the straight return path and keep an extra ring.
+        for dx, dy in ((0, 0), (-1552, -2), (110, 99)):
+            ring = SimpleNamespace(
+                coordinates=[(x + dx, 405 + dy) for x in (1567, 1574, 1578)],
+                flags=bytearray([1, 0, 1]),
+                endPtsOfContours=[2],
+            )
+            self.assertEqual(Outline(ring).hits(), -1)
+            ring.coordinates[1] = (1574 + dx, 406 + dy)
+            self.assertEqual(Outline(ring).hits(), 0)
+
     def test_vertical_origin_survives_bounding_box_change(self):
         tt = {
             "glyf": {"A": SimpleNamespace(yMax=1760)},
