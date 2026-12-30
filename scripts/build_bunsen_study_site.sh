@@ -63,10 +63,12 @@ SOURCE_DATE_EPOCH=1749152520 "$tmp/fontmake/bin/fontmake" \
 cp "$tmp/masters/NotoSansHentaigana-Regular.ttf" "$extra/"
 (
   cd scripts/glyph_lab
-  "$bin/python" -m noto_bunsen "$tmp" "$tmp" "$tmp/IVD_Sequences.txt" "$tmp/build" --supplements "$extra" --jobs 2
-  "$bin/python" -m noto_bunsen.plates "$tmp/build/BunsenStudy-v0.004" \
-    "$tmp/ipamjm.ttf" "$extra/acgjm.ttf" "$tmp/sheets"
+  "$bin/python" - "$tmp" "$extra" <<'END_PYTHON'
+from pathlib import Path
+from sys import argv
+from noto_bunsen.__main__ import compile_style
+p,x=map(Path,argv[1:])
+(p/'build'/'DATA').mkdir(parents=True)
+compile_style(p,p,p/'IVD_Sequences.txt',x,p/'build','Sans')
+END_PYTHON
 )
-mkdir -p "$dest"
-cp "$tmp/sheets/"* "$dest/"
-cp -R "$tmp/build/BunsenStudy-v0.004/"{NOTICE.txt,OFL.txt,UPSTREAM} "$dest/"

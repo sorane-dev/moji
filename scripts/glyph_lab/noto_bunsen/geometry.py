@@ -271,6 +271,9 @@ def normalize(base, out):
                         f"{base.style} {FACES[index]} GID {gid} {n}"
                     ) from exc
                 stats[kind] += 1
+                if base.style == 'Sans' and index == 0:
+                    from hashlib import sha256
+                    print("repair",gid,kind,sha256(g.compile(table)).hexdigest()[:12],sha256(h.compile(table)).hexdigest()[:12], "%.8f"%score)
                 scores.append(score)
                 a, b = f["hmtx"][n]
                 f["hmtx"][n] = (a, b + h.xMin - g.xMin)
