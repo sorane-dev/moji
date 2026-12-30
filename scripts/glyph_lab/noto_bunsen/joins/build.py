@@ -20,7 +20,7 @@ from ..static import replace
 from ..supplements import ADMIN, DIGESTS, identities
 from . import VERSION, recipes, trim
 
-FONT_SHA = "f68c6258c76d1598f07a173752cbb440ac9bcea5cb413cc044e9b182dd396ccf"
+FONT_SHA = "11f6d6e3a7c006cc10fd7bc6357613da6c22364447dcfca773cb953804f53bd0"
 
 
 def build(folder, admin, out):

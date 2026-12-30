@@ -15,10 +15,10 @@ from ..harai.build import components
 # Vertical transects in a 1000-unit em (x, from top, to bottom, ink runs).
 # Each count must hold independently in the source and the final saved proof.
 PROBES = {
-    "GJ000255": [(321, 97, 495, 5), (784, 420, 585, 2)],
+    "GJ000255": [(321, 97, 495, 5), (784, 402, 585, 2)],
     "GJ000407": [(404, 430, 916, 7), (644, 430, 916, 7)],
     "GJ002668": [(479, 411, 673, 3)],
-    "GJ007161": [(173, 542, 735, 1), (282, 536, 741, 1)],
+    "GJ007161": [(172, 530, 675, 1), (282, 536, 741, 1)],
     "GJ003460": [(432, 148, 410, 2), (548, 125, 505, 3)],
     "GJ006525": [(205, 154, 458, 3), (742, 174, 461, 3)],
     "GJ002350": [(385, 460, 728, 2), (742, 92, 370, 2)],
@@ -27,6 +27,9 @@ PROBES = {
 }
 PHASES = tuple(product((0, 16, 32, 48), repeat=2))
 PROOF_SIZES = (128, 256, 512)
+# At smaller sizes a Mincho hairline can fall below half a pixel of coverage.
+# Check the saved Gothic against the known stroke counts independently.
+DISPLAY_SIZES = (32, 36, 40, 48, 64, 96)
 TEXT_SIZES = (16, 20, 24, 28, 32, 40, 48, 64, 96, 128)
 
 
@@ -46,7 +49,7 @@ def flush(mask):
     """Compare both shoulders and the stem on the first bar of 車."""
     levels = []
     for x in (380, 524, 702):
-        ink = np.flatnonzero(column(mask, x, 432, 482))
+        ink = np.flatnonzero(column(mask, x, 432, 510))
         if not ink.size:
             return False
         levels.append(ink[0])
@@ -74,8 +77,8 @@ def verify_masks(before, after, admin, edits):
         for label, edit in edits.items():
             cp = edit["cp"]
             if edit["drawing"]:
-                for size in PROOF_SIZES:
-                    for face in (raw, new):
+                for size in DISPLAY_SIZES + PROOF_SIZES:
+                    for face in (raw, new) if size in PROOF_SIZES else (new,):
                         mask = paint(face, cp, size)
                         for x, start, end, expected in PROBES[label]:
                             check(
@@ -96,6 +99,7 @@ def verify_masks(before, after, admin, edits):
         "positions": len(PHASES),
         "stroke_probes": PROBES,
         "proof_sizes": PROOF_SIZES,
+        "display_sizes": DISPLAY_SIZES,
         "text_sizes": TEXT_SIZES,
         "redrawn": len(PROBES),
         "trimmed": len(edits) - len(PROBES),

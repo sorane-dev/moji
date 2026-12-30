@@ -15,8 +15,8 @@ from ..static import SCALE
 
 VERSION = "0.006"
 ROOT = Path(__file__).parent
-LEDGER_SHA = "af60812930790decae13f5ff6751a10043de6dc522ee54ae932e6c1bedc16796"
-CURVES_SHA = "7f59c0f2c2560e785691c4cb176fa2f5f0d1c2e57734fcb009007d0bbc23c7d8"
+LEDGER_SHA = "4c80ce8b5e84fdd107a1d341b585786e79e78889e9f2010c8310dd09cf4ed992"
+CURVES_SHA = "83edcdebe3f74f781320b1bdec4e433e8a36bdee814c159418f0605ab9f108ba"
 
 
 def recipes():
