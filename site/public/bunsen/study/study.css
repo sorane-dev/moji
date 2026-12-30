@@ -170,6 +170,13 @@ dialog .caption { text-align: center; margin: 10px 15px 0; }
   dialog .caption { font-size: 11px; }
   dialog header, .modal-tools { padding: 9px; gap: 5px; }
 }
+/* Preserve the em grid when accent marks and descenders leave the square. */
+.record.above .glyph { margin-top: min(calc(.22 * var(--em) + 8px), 26%); }
+.record.below .glyph { margin-bottom: min(calc(.18 * var(--em) + 8px), 22%); }
+.record.wide .glyph { width: min(var(--em), 46%); }
+.record.wide .scale-row { gap: 0; }
+.record.wide .scale-row svg { margin-right: 13px; }
+.record.wide .scale-row svg:last-child { margin-right: 20px; }
 @media print {
   .mast, footer, #choose, .tools, .pager, .notes, #ref-choice, #notice, .meta button { display: none; }
   #board .record { break-inside: avoid; }

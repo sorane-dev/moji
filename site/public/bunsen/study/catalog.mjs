@@ -138,6 +138,16 @@ export function createCatalog(data) {
   return { data, groups, combined, search, siblings };
 }
 
+// BBoxes include the transforms into the common 4096-unit em square.
+// A single accent must add room for all three faces, keeping baselines aligned.
+export function inkMargins(bounds) {
+  return {
+    above: bounds.some(b => b.y < -64),
+    below: bounds.some(b => b.y + b.height > 4160),
+    wide: bounds.some(b => b.x < -256 || b.x + b.width > 4352),
+  };
+}
+
 export function readState(hash) {
   let h = hash.replace(/^#/, "");
   if (h === "pair") h = "view=pair";

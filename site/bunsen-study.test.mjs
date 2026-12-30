@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
-  code, createCatalog, origins, picks, readState, writeState,
+  code, createCatalog, inkMargins, origins, picks, readState, writeState,
 } from "./public/bunsen/study/catalog.mjs";
 
 const base = new URL("public/bunsen/study/", import.meta.url);
@@ -45,6 +45,15 @@ test("unavailable shapes are reported without fallback to a base, next ID or sys
     missing: ["U+4E42 U+E01EF", "GJ999999", "U+110000"],
   });
   assert.deepEqual(catalog.search("U+💡").results, []);
+});
+test("standalone accents are given clearance across the whole row", () => {
+  const square = { x: 0, y: 0, width: 4096, height: 4096 };
+  const under = { x: 1836, y: 3714, width: 610, height: 1032 }; // U+0319
+  assert.deepEqual(inkMargins([square, square, square]), { above: false, below: false, wide: false });
+  assert.deepEqual(inkMargins([under, square, square]), { above: false, below: true, wide: false });
+  const over = { ...square, y: -700 };
+  const across = { ...square, width: 5000 };
+  assert.deepEqual(inkMargins([over, across, square]), { above: true, below: false, wide: true });
 });
 test("share links preserve the literal U+ syntax, selectors and viewer controls", () => {
   const initial = readState("");

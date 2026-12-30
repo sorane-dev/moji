@@ -1,4 +1,4 @@
-import { categories, code, createCatalog, origins, readState, writeState } from "./catalog.mjs";
+import { categories, code, createCatalog, inkMargins, origins, readState, writeState } from "./catalog.mjs";
 
 const $ = id => document.getElementById(id);
 const all = selector => document.querySelectorAll(selector);
@@ -163,6 +163,13 @@ function plate(row, index, zoom = false) {
         box.parentElement.append(scale);
       }
     });
+    // Marks can extend well beyond the em. Keep all three origins aligned
+    // and leave enough space for the ink above and below the guide square.
+    if (!item.isConnected) return;
+    const bounds = places.map(box => box.querySelector("svg").getBBox());
+    for (const [name, needed] of Object.entries(inkMargins(bounds))) {
+      item.classList.toggle(name, needed);
+    }
   }).catch(() => {
     cells.replaceChildren(button("見本を読み込めませんでした。再試行", () =>
       item.replaceWith(plate(row, index, zoom)), "retry"));
