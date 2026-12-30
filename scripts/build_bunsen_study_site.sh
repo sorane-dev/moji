@@ -66,7 +66,10 @@ cp "$tmp/masters/NotoSansHentaigana-Regular.ttf" "$extra/"
   "$bin/python" -m noto_bunsen "$tmp" "$tmp" "$tmp/IVD_Sequences.txt" "$tmp/build" --supplements "$extra" --jobs 2
   "$bin/python" -m noto_bunsen.plates "$tmp/build/BunsenStudy-v0.004" \
     "$tmp/ipamjm.ttf" "$extra/acgjm.ttf" "$tmp/sheets"
+  "$bin/python" -m noto_bunsen.harai "$tmp/build/BunsenStudy-v0.004" \
+    "$tmp" "$tmp" "$tmp/build" --jobs 2 --sheets "$tmp/sheets"
 )
 mkdir -p "$dest"
 cp "$tmp/sheets/"* "$dest/"
 cp -R "$tmp/build/BunsenStudy-v0.004/"{NOTICE.txt,OFL.txt,UPSTREAM} "$dest/"
+cp "$tmp/build/BunsenStudySans-v0.005/NOTICE.txt" "$dest/NOTICE-0.005.txt"

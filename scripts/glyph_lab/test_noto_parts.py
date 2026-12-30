@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import numpy as np
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 
@@ -28,6 +29,9 @@ from noto_bunsen import (
     static,
     supplements,
 )
+from noto_bunsen.harai import build as sweeps
+from noto_bunsen.harai import curves, measure
+from noto_bunsen.harai import parts as radicals
 from noto_bunsen.routes import TABLE_SHA
 
 
@@ -38,6 +42,80 @@ def square(x):
         *(("lineTo", (p,)) for p in pts[1:]),
         ("closePath", ()),
     ]
+
+
+class Sweeps(unittest.TestCase):
+    @staticmethod
+    def wedge(length=1.55, inward=0.8 - 0.6j, neighbor=False):
+        pen = TTGlyphPen(None)
+
+        def ring(points):
+            for i, z in enumerate(points):
+                p = 250 + 700j + inward * z * 64
+                x = round(static.SCALE * p.real)
+                y = round(static.SCALE * (880 - p.imag))
+                (pen.lineTo if i else pen.moveTo)((x, y))
+            pen.closePath()
+
+        ring([0, length - 0.5j, 7 - 0.5j, 7 + 0.5j, length + 0.5j])
+        if neighbor:
+            ring([-0.4 - 0.65j, 1.4 - 0.65j, 1.4 - 0.48j, -0.4 - 0.48j])
+        return pen.glyph()
+
+    def test_long_taper_becomes_a_broad_cut(self):
+        g = self.wedge()
+        verify_geometry(g)
+        (end,) = measure.profiles(g, 64)
+        self.assertTrue(end.tapered())
+        self.assertLess(end.widths[5], 0.55)
+        fixed, tips = curves.recut(g, [end])
+        verify_geometry(fixed)
+        self.assertEqual(tips, [(250, 700)])
+        (new,) = measure.profiles(fixed, 64)
+        self.assertFalse(new.tapered())
+        self.assertGreater(new.widths[5], 0.9)
+        self.assertTrue(set(g.coordinates[2:4]).issubset(set(fixed.coordinates)))
+
+    def test_keep_an_oblique_cut_and_the_other_direction(self):
+        for g in [self.wedge(length=0.28), self.wedge(inward=-0.8 - 0.6j)]:
+            self.assertFalse(any(e.tapered() for e in measure.profiles(g, 64)))
+        with self.assertRaisesRegex(ValueError, "Invalid sweep"):
+            measure.profiles(self.wedge(), 0)
+
+    def test_no_room_for_a_wider_terminal(self):
+        g = self.wedge(neighbor=True)
+        verify_geometry(g)
+        (end,) = measure.profiles(g, 64)
+        self.assertTrue(end.tapered())
+        original, tips = curves.recut(g, [end])
+        self.assertEqual(tips, [])
+        self.assertIs(original, g)
+
+    def test_screen_small_counters_and_disconnected_strokes(self):
+        a = np.zeros((10, 10), dtype="uint8")
+        a[2:8, 2:8] = 255
+        b = a.copy()
+        a[3:7, 3:7] = 0
+        self.assertEqual(sweeps.components(a), (1, 1))
+        self.assertEqual(sweeps.components(b), (1, 0))
+        for old, new, rejected in [(a, b, 16), (b, a, 0)]:
+
+            def render(face, gid, size, new=new, old=old, **kwargs):
+                return new if face and size == 16 else old
+
+            with patch.object(sweeps, "render", render):
+                self.assertEqual(sweeps.screen(False, 1, True, 2)[0], rejected)
+        b[4:6, :] = 0
+        self.assertEqual(sweeps.components(b), (2, 0))
+        with patch.object(sweeps, "render", side_effect=[a, b]):
+            self.assertEqual(sweeps.screen(False, 1, True, 2)[0], 256)
+
+    def test_approved_radicals_and_kanji_only(self):
+        recipes = radicals.recipes()
+        self.assertEqual({r["donor"] for r in recipes.values()}, set(radicals.LEFT))
+        self.assertTrue(all(gj_check.sample(k) == "other" for k in recipes))
+        self.assertTrue(sweeps.ideograph("U+20000 U+E0100"))
+        self.assertFalse(sweeps.ideograph("U+1B002"))
 
 
 class Parts(unittest.TestCase):

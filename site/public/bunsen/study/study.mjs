@@ -35,6 +35,9 @@ async function fetchData(name) {
 async function loadIndex(file) {
   const data = await (await fetchData(file)).json();
   if (data.version !== "0.004" || !data.size) throw new Error("Index version");
+  if (file === "index.json" && (data.haraiVersion !== "0.005" || !data.harai?.length)) {
+    throw new Error("Missing sweep index");
+  }
   return createCatalog(data);
 }
 function fullCatalog() {
@@ -52,9 +55,9 @@ async function loadSheet(page) {
   return Array.from(doc.documentElement.children, row =>
     Array.from(row.querySelectorAll("path"), p => [p.getAttribute("d"), p.getAttribute("transform")]));
 }
-async function specimen(id) {
+async function specimen(id, trial = false) {
   const { size } = catalog.data;
-  const page = Math.floor(id / size);
+  const page = (trial ? "h" : "") + Math.floor(id / size);
   if (!sheets.has(page)) {
     const pending = loadSheet(page).catch(error => {
       sheets.delete(page);
@@ -64,8 +67,31 @@ async function specimen(id) {
     if (sheets.size > 32) sheets.delete(sheets.keys().next().value);
   }
   const paths = (await sheets.get(page))[id % size];
-  if (!paths || paths.length < 3) throw new Error("Missing specimen");
+  if (!paths || (trial ? paths.length !== 1 : paths.length < 3)) throw new Error("Missing specimen");
   return paths;
+}
+
+function markTips(svg, tips) {
+  for (const [x, y] of tips) {
+    const circle = document.createElementNS(svgNS, "circle");
+    circle.setAttribute("cx", x * 4.096);
+    circle.setAttribute("cy", y * 4.096);
+    circle.setAttribute("r", 326);
+    circle.setAttribute("class", "tip");
+    svg.append(circle);
+  }
+}
+
+function revisionNote(edit) {
+  if (!edit) return "変更なし";
+  const { tips, parts } = edit;
+  const bar = parts[0] === "横画";
+  const sweeps = tips.length - (parts.length && !bar ? 1 : 0);
+  const summary = [];
+  if (sweeps) summary.push("左払い" + sweeps + "か所");
+  if (bar) summary.push("横画");
+  else if (parts.length) summary.push("Noto「" + parts.join("・") + "」");
+  return summary.join("＋");
 }
 
 function draw(paths, col, overlay, ref) {
@@ -107,16 +133,21 @@ function info(row) {
   const original = ref ? exception : label;
   let source = gj ? "デジタル庁" : "006.01";
   if (exception) source = ref ? "同じ入力 " + original : "対応図形 " + original;
+  const edit = catalog.edits.get(id);
+  const face = gj ? "GJ追加明朝" : "IPAmj明朝";
+  const sansNote = origins[methods[sans]].replace("Noto ", "Noto Sans ");
   return {
-    label, flags, ref, original, pair, annotations,
-    names: [gj ? "GJ追加明朝" : "IPAmj明朝", "文選試作明朝", "文選試作ゴシック"],
-    sources: [source, origins[methods[serif]].replace("Noto ", "Noto Serif "), origins[methods[sans]].replace("Noto ", "Noto Sans ")],
+    label, flags, ref, original, pair, annotations, edit,
+    names: state.harai ? [face, "ゴシック 0.004", "ゴシック 0.005"] : [face, "文選試作明朝", "文選試作ゴシック"],
+    sources: state.harai ? [source, sansNote, revisionNote(edit)] :
+      [source, origins[methods[serif]].replace("Noto ", "Noto Serif "), sansNote],
   };
 }
 
 function plate(row, index, zoom = false) {
-  const { label, flags, ref, original, names, sources, pair, annotations } = info(row);
-  const item = node("article", "record");
+  const { label, flags, ref, original, names, sources, pair, annotations, edit } = info(row);
+  const { harai, mark } = state;
+  const item = node("article", harai ? "record trial" : "record");
   const meta = node("header", "meta");
   const target = node("a", "label", label);
   target.href = writeState({ ...state, group: "picks", page: 1, query: code(row), pair: false });
@@ -146,16 +177,22 @@ function plate(row, index, zoom = false) {
     item.append(node("p", "difference", "同じ入力のIPAmj明朝は " + row[3] + "、文選が参照した図形は " + label + "。"));
   }
   const overlay = zoom ? superpose : state.overlay;
-  specimen(row[2]).then(paths => {
+  const revision = harai && edit ? specimen(edit.index, true) : null;
+  Promise.all([specimen(row[2]), revision]).then(([base, extra]) => {
+    const paths = harai ? [base[ref], base[2], extra ? extra[0] : base[2]] : base;
+    const first = harai ? 0 : ref;
     places.forEach((box, col) => {
       box.removeAttribute("aria-busy");
-      const blank = !paths[col || ref][0];
-      box.append(draw(paths, col, overlay, ref));
+      const blank = !paths[col || first][0];
+      // Keep the original and 0.004 legible. Only superpose the two
+      // Sans drawings in the right cell when reviewing a correction.
+      const compare = harai && col === 2;
+      box.append(draw(paths, col, overlay && (!harai || compare), compare ? 1 : first));
       if (blank) box.append(node("span", "blank", "空白"));
       if (zoom && !blank) {
         const scale = node("div", "scale-row");
         for (const size of [16, 24, 40]) {
-          const glyph = draw(paths, col, false, ref);
+          const glyph = draw(paths, col, false, first);
           glyph.setAttribute("width", size);
           glyph.setAttribute("height", size);
           scale.append(glyph);
@@ -169,6 +206,9 @@ function plate(row, index, zoom = false) {
     const bounds = places.map(box => box.querySelector("svg").getBBox());
     for (const [name, needed] of Object.entries(inkMargins(bounds))) {
       item.classList.toggle(name, needed);
+    }
+    if (harai && mark && edit) {
+      for (const box of places.slice(1)) markTips(box.querySelector("svg"), edit.tips);
     }
   }).catch(() => {
     cells.replaceChildren(button("見本を読み込めませんでした。再試行", () =>
@@ -191,8 +231,9 @@ function detail() {
   $("toggle").textContent = superpose ? "重ねを解除" : "重ねる";
   $("toggle").setAttribute("aria-pressed", superpose);
   $("detail-title").textContent = label + "　拡大";
+  const colors = state.harai ? "朱は0.004、緑は0.005。 " : "朱は原字、緑は試作。 ";
   $("enlarged").replaceChildren(plate(row, detailIndex, true),
-    node("p", "caption", (superpose ? "朱は原字、緑は試作。 " : "") + "小さな見本は16・24・40ピクセルです。"));
+    node("p", "caption", (superpose ? colors : "") + "小さな見本は16・24・40ピクセルです。"));
 }
 function moveDetail(step) {
   if (results[detailIndex + step]) {
@@ -216,9 +257,15 @@ function syncControls() {
   $("group").value = state.query || document.querySelector('[data-group="' + state.group + '"]') ? "" : state.group;
   $("normal").setAttribute("aria-pressed", !state.pair);
   $("pair").setAttribute("aria-pressed", state.pair);
+  $("show-harai").checked = state.harai;
+  $("version-note").textContent = state.harai ? "試作ゴシックの修正前後を並べます。" : "試作の明朝とゴシックを並べます。";
+  $("mark-choice").hidden = !state.harai;
+  $("mark").checked = state.mark;
   $("grid").checked = state.grid;
   $("overlay").checked = state.overlay;
   $("legend").hidden = !state.overlay;
+  $("before").textContent = state.harai ? "0.004" : "原字";
+  $("revision").textContent = state.harai ? "0.005" : "試作";
   $("size").value = state.size;
   $("ref").value = state.target ? "figure" : "input";
   document.body.classList.toggle("grid", state.grid);
@@ -243,6 +290,15 @@ function render() {
   $("upper").hidden = $("lower").hidden = pages === 1;
   for (const el of all("[data-step]")) el.disabled = Number(el.dataset.step) < 0 ? state.page === 1 : state.page === pages;
   const help = [];
+  if (state.harai) {
+    help.push("原字とゴシックの修正前（0.004）・修正後（0.005）を並べています。" +
+      (state.overlay ? "右欄に新旧を重ねています。" : "「重ねる」で新旧の差を確認できます。"));
+    if (!results.slice(begin, end).some(r => catalog.edits.has(r[2])) && total) {
+      help.push("このページの字形は変更していません。");
+    }
+  } else if (!query && group === "harai") {
+    help.push("「ゴシックの新旧」を選ぶと、修正案0.005と見比べられます。");
+  }
   if (!query && explanations[group]) help.push(explanations[group]);
   if (pair) help.push(total === 1 ? "別の字も入力すると、2字の原字を横に並べられます。" : "入力順に2字ずつ並べています。別の番号同士の対応を示すものではありません。");
   status($("help"), help.join(" "));
@@ -266,7 +322,7 @@ async function update(next, { push = true, top = false } = {}) {
   const id = ++generation;
   if ($("zoom").open) $("zoom").close();
   state = next;
-  const initial = !catalog && state.group === "picks" && !state.query;
+  const initial = !catalog && state.group === "picks" && !state.query && !state.harai;
   try {
     const incoming = await (initial ? loadIndex("first.json") : fullCatalog());
     if (generation !== id) return;
@@ -302,17 +358,21 @@ $("search").addEventListener("submit", e => {
   select($("q").value);
 });
 for (const el of all("[data-example]")) el.onclick = () => select(el.dataset.example);
-for (const el of all("[data-group]")) el.onclick = () => change({ group: el.dataset.group, query: "", page: 1 });
+function chooseGroup(group) {
+  change({ group, query: "", page: 1, harai: group === "harai", mark: false });
+}
+for (const el of all("[data-group]")) el.onclick = () => chooseGroup(el.dataset.group);
 for (const el of all("[data-step]")) el.onclick = () => turn(state.page + Number(el.dataset.step));
 $("group").onchange = e => {
-  if (e.target.value) change({ group: e.target.value, query: "", page: 1 });
+  if (e.target.value) chooseGroup(e.target.value);
 };
 $("page").onchange = e => turn(Math.trunc(e.target.valueAsNumber));
 $("back").onclick = () => $("compare").scrollIntoView();
 $("normal").onclick = () => change({ pair: false });
 $("pair").onclick = () => change({ pair: true });
 $("ref").onchange = e => change({ target: e.target.value === "figure" });
-for (const key of ["overlay", "grid"]) $(key).onchange = e => change({ [key]: e.target.checked });
+$("show-harai").onchange = e => change({ harai: e.target.checked, mark: false });
+for (const key of ["overlay", "grid", "mark"]) $(key).onchange = e => change({ [key]: e.target.checked });
 $("size").onchange = e => {
   const count = pageLengths[e.target.value];
   change({ size: e.target.value, page: 1 + Math.floor((state.page - 1) * pageSize / count) });
