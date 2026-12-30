@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 
 import noto_ivs as ivs
@@ -22,6 +23,7 @@ from noto_bunsen import (
     geometry,
     gj_check,
     marks,
+    plates,
     repertoire,
     static,
     supplements,
@@ -271,6 +273,28 @@ class Geometry(unittest.TestCase):
         g = p.glyph()
         g.recalcBounds(None)
         return g
+
+    def test_sheet_positions_composites_at_their_own_side_bearing(self):
+        fb = FontBuilder(4096, isTTF=True)
+        fb.setupGlyphOrder([".notdef", "piece", "assembled"])
+        piece = self.glyph([(100, 0), (100, 500), (200, 500), (200, 0)])
+        composite = TTGlyphPen({"piece": piece})
+        composite.addComponent("piece", (1, 0, 0, 1, 420, 0))
+        fb.setupGlyf(
+            {
+                ".notdef": TTGlyphPen(None).glyph(),
+                "piece": piece,
+                "assembled": composite.glyph(),
+            }
+        )
+        fb.setupHorizontalMetrics(
+            {".notdef": (4096, 0), "piece": (4096, 170), "assembled": (4096, 708)}
+        )
+        glyphs = fb.font.getGlyphSet()
+        for name, left in [("piece", 170), ("assembled", 708)]:
+            d, width = plates.path(glyphs, fb.font["glyf"], name)
+            self.assertEqual(width, 4096)
+            self.assertTrue(d.startswith(f"M{left} 0"), d)
 
     def test_outer_and_inner_winding_without_displaced_vertices(self):
         shell = [(100, 0), (3000, 0), (3000, 3400), (100, 3400)]

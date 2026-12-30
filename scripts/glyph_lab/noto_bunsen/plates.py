@@ -14,6 +14,7 @@ from collections import Counter
 from pathlib import Path
 
 from fontTools.pens.svgPathPen import SVGPathPen
+from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
 
 from noto_parts import ROOT, check, sha
@@ -160,11 +161,16 @@ def catalog(folder, ip, ac):
     return index, list(ids), study
 
 
-def path(glyphs, name):
+def path(glyphs, glyf, name):
     """Keep a common em and baseline. Center the advance, not the ink bounds."""
     glyph = glyphs[name]
     pen = SVGPathPen(glyphs)
-    glyph.draw(pen)
+    # TTGlyphSet draws simple glyphs at their left side bearing. In fontTools
+    # 4.69.1 Glyph.draw sends composite components to the pen before applying
+    # that top-level offset. Apply it once to the assembled glyph (e.g. U+22397).
+    outline = glyf[name]
+    shift = glyph.lsb - outline.xMin if outline.isComposite() else 0
+    glyph.draw(TransformPen(pen, (1, 0, 0, 1, shift, 0)) if shift else pen)
     return pen.getCommands(), glyph.width
 
 
@@ -178,8 +184,8 @@ def page(proofs, fonts):
         for col, name in enumerate([ref, serif, sans, alt]):
             if name is None:
                 continue
-            glyphs, scale, origin = fonts[face, col % 3]
-            d, width = path(glyphs, name)
+            glyphs, glyf, scale, origin = fonts[face, col % 3]
+            d, width = path(glyphs, glyf, name)
             # Outside transform positions the specimen on the sheet. Inside
             # transform fixes the em and is also used by the individual viewer.
             x = (EM - scale * width) / 2
@@ -206,7 +212,12 @@ def build(folder, ipa, admin, out):
         for col, f in enumerate([src, study["Serif", face], study["Sans", face]]):
             scale = EM // f["head"].unitsPerEm
             check(scale * f["head"].unitsPerEm == EM, "Unexpected em")
-            fonts[face, col] = f.getGlyphSet(), scale, scale * f["hhea"].ascent
+            fonts[face, col] = (
+                f.getGlyphSet(),
+                f["glyf"],
+                scale,
+                scale * f["hhea"].ascent,
+            )
     out.mkdir(parents=True, exist_ok=True)
     save(out, "index.json", index)
     save(
