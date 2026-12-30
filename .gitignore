@@ -8,6 +8,7 @@ __pycache__/
 /site/public/kage-editor/
 /site/public/fit-gap/data/
 /site/public/fit-gap/data-gothic/
+/site/public/bunsen/study/data/
 /site/public/handwriting/engine.mjs
 /site/public/handwriting/engine_bg.wasm
 /site/public/handwriting/index.bin

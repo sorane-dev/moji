@@ -21,6 +21,11 @@ on:
       - 'scripts/build_review_engine.sh'
       - 'scripts/build_review_index.py'
       - 'scripts/score_gj_catalog.mjs'
+      - 'scripts/build_bunsen_study_site.sh'
+      - 'scripts/glyph_lab/noto_bunsen/**'
+      - 'scripts/glyph_lab/noto_parts.py'
+      - 'scripts/gj_cursive.py'
+      - 'data/backward-compat-pup.json'
       - 'scripts/build_fit_gap_site.sh'
       - 'scripts/build_handwriting_site.sh'
       - 'scripts/package_handwriting_fonts.py'
@@ -43,7 +48,7 @@ jobs:
   deploy:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     environment:
       name: production
       url: https://moji.sorane.dev/
@@ -101,6 +106,21 @@ jobs:
         run: |
           bash scripts/build_handwriting_site.sh "$RUNNER_TEMP/moji-originals" --allow-rolling-glyphwiki
           node --test site/handwriting.test.mjs
+      - name: Restore comparison sheets for the two Bunsen studies
+        id: study-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: site/public/bunsen/study/data
+          key: bunsen-study-v1-${{ hashFiles('scripts/build_bunsen_study_site.sh', 'scripts/gj_cursive.py', 'scripts/glyph_lab/noto_bunsen/*.*', 'scripts/glyph_lab/noto_parts.py', 'scripts/glyph_lab/bunsen_gothic/*.{py,cc}', 'scripts/glyph_lab/*.h', 'scripts/glyph_lab/compact_collection.py', 'scripts/glyph_lab/duo_otc.py', 'scripts/glyph_lab/pan_registry.py', 'scripts/glyph_lab/requirements-replay.txt', 'data/backward-compat-pup.json', 'data/sources.json', 'OFL.txt') }}
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        if: steps.study-cache.outputs.cache-hit != 'true'
+        with:
+          python-version: '3.12'
+      - name: Build comparison sheets from verified source files
+        if: steps.study-cache.outputs.cache-hit != 'true'
+        run: bash scripts/build_bunsen_study_site.sh "$RUNNER_TEMP/moji-originals"
+      - name: Check the index, names, IVSes and every SVG sheet
+        run: TEST_STUDY_DATA=1 node --test site/bunsen-study.test.mjs
       - name: Install worker-build
         run: cargo install --locked worker-build --version 0.9.0
       - name: Deploy the search Worker
@@ -181,6 +201,10 @@ jobs:
               verify_static_page /ink-lab/workshop/ &&
               verify_static_page /ink-lab/proof/ &&
               verify_static_page /bunsen/ &&
+              verify_static_page /bunsen/study/ &&
+              fetch_url 15 /bunsen/study/data/first.json |
+                jq --exit-status '.proofs[0][0] == "GJ000632" and (.rows | length) >= 6' &&
+              verify_page /bunsen/study/data/0.svg '<g id="r0"' &&
               verify_static_page /bunsen/audit/ &&
               verify_static_page /bunsen/weights/ &&
               verify_static_page /bunsen/compact/ &&

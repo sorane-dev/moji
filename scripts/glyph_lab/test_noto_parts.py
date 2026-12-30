@@ -1,0 +1,388 @@
+"""Small tests. The full TTC round trip is exercised by the build command."""
+
+from __future__ import annotations
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from fontTools.fontBuilder import FontBuilder
+from fontTools.pens.ttGlyphPen import TTGlyphPen
+
+import noto_ivs as ivs
+import noto_parts as parts
+from bunsen_gothic.proof_metrics import verify_geometry
+from noto_bunsen import (
+    audit,
+    donors,
+    geometry,
+    gj_check,
+    marks,
+    plates,
+    repertoire,
+    static,
+    supplements,
+)
+from noto_bunsen.routes import TABLE_SHA
+
+
+def square(x):
+    pts = [(x, 0), (x, 100), (x + 100, 100), (x + 100, 0)]
+    return [
+        ("moveTo", (pts[0],)),
+        *(("lineTo", (p,)) for p in pts[1:]),
+        ("closePath", ()),
+    ]
+
+
+class Parts(unittest.TestCase):
+    def test_do_not_reuse_slots_from_an_unverified_font(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "NotoSansCJK-Regular.ttc").write_bytes(b"wrong version")
+            with self.assertRaisesRegex(ValueError, "Unexpected"):
+                parts.original(root, "Sans")
+
+    def test_plan(self):
+        self.assertFalse(parts.CONTROLS.keys() & parts.ADDITIONS.keys())
+        for style, plan in parts.PARTS.items():
+            self.assertEqual(set(plan), set(parts.ADDITIONS | parts.CONTROLS))
+            for c, source in (parts.ADDITIONS | parts.CONTROLS).items():
+                self.assertEqual(len({c, *source}), 3)
+                left, right = plan[c]
+                for rings, _dx in (left, right):
+                    self.assertEqual(len(rings), len(set(rings)))
+            for x in (250, 455, 730):
+                self.assertEqual(
+                    parts.spacing(style, x + 40, 0) - parts.spacing(style, x, 0), 40
+                )
+
+    def test_recomposing_uses_only_whole_contours(self):
+        with patch.object(
+            parts,
+            "contours",
+            side_effect=[[square(41), square(55)], [square(650), square(850)]],
+        ):
+            a, b = parts.assemble(None, "Sans", "𠮧")
+        self.assertEqual(a, square(80) + square(94))
+        self.assertEqual(b, square(617) + square(817))
+
+    def test_collision_is_an_error(self):
+        with (
+            patch.object(
+                parts,
+                "contours",
+                side_effect=[[square(41), square(220)], [square(139), square(840)]],
+            ),
+            self.assertRaisesRegex(ValueError, "Joined components"),
+        ):
+            parts.assemble(None, "Sans", "𠮧")
+
+    def test_explicit_and_default_variations(self):
+        t = SimpleNamespace(format=14, uvsDict={917760: [(65, None), (66, "extra")]})
+        f = {"cmap": SimpleNamespace(tables=[t])}
+
+        class Font(dict):
+            def getBestCmap(self):
+                return {65: "default", 66: "other"}
+
+        self.assertEqual(
+            parts.unicode_map(Font(f)), {(65, 917760): "default", (66, 917760): "extra"}
+        )
+
+
+class Aliases(unittest.TestCase):
+    def setUp(self):
+        self.m = (0x8FBB, 0xE0102)
+        self.a = (0x8FBB, 0xE0100)
+        self.mj = {self.m: "jmj-025760"}
+        self.aj = {self.a: "aj1-03056"}
+        self.src = {self.a: "cid00001"}
+        self.refs = dict.fromkeys(
+            ["jmj-025760", "aj1-03056", ivs.key(self.m), ivs.key(self.a)],
+            "99:0:0:0:0:200:200:g",
+        )
+        self.refs["g"] = "1:0:0:0:0:20:20"
+
+    def match(self):
+        return ivs.match(self.mj, self.aj, self.refs, self.src)
+
+    def test_must_use_all_four_keys(self):
+        self.assertEqual(self.match(), {self.m: (self.a, "g", "cid00001")})
+        self.refs.pop(ivs.key(self.m))
+        self.assertFalse(self.match())
+
+    def test_body_similarity_is_not_an_alias(self):
+        self.refs["aj1-03056"] = self.refs["g"]
+        self.assertFalse(self.match())
+
+    def test_identity_links_only(self):
+        self.refs["aj1-03056"] = "99:0:0:0:0:198:200:g"
+        self.assertFalse(self.match())
+
+    def test_ambiguous_aliases_are_excluded(self):
+        second = (self.m[0], self.m[1] + 1)
+        self.mj[second] = "jmj-025761"
+        for key in [self.mj[second], ivs.key(second)]:
+            self.refs[key] = self.refs[ivs.key(self.m)]
+        self.assertFalse(self.match())
+
+    def test_skip_existing_or_unmapped(self):
+        self.src[self.m] = "existing"
+        self.assertFalse(self.match())
+        self.src.clear()
+        self.assertFalse(self.match())
+
+    def test_cycles_fail_closed(self):
+        self.refs["g"] = "99:0:0:0:0:200:200:g"
+        with self.assertRaisesRegex(ValueError, "cycle"):
+            self.match()
+
+
+class Repertoire(unittest.TestCase):
+    def test_group_identity_is_independent_of_gids_and_input_order(self):
+        a = {(33,): "base", (33, 0xE0101): "base", (33, 0xE0102): "alt"}
+        b = {(33, 0xE0102): 1, (33, 0xE0101): 2, (33,): 2}
+        repertoire.equivalent(a, b)
+        self.assertEqual(repertoire.fingerprint(a), repertoire.fingerprint(b))
+        for altered in (
+            b | {(33,): 3},
+            b | {(33, 0xE0102): 2},
+            b | {(34,): 1},
+            {(33,): 2},
+        ):
+            with self.assertRaises(ValueError):
+                repertoire.equivalent(a, altered)
+            self.assertNotEqual(
+                repertoire.fingerprint(a), repertoire.fingerprint(altered)
+            )
+
+    def test_duplicate_pair_not_silently_overwritten(self):
+        row = b'{"ucs1":"U+31F7","ucs2":"U+309A","pup":"U+100242"}'
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            repertoire.read_pairs(b'{"combining_pup":[' + row + b"," + row + b"]}")
+
+    def test_bad_pup_range_rejected(self):
+        with self.assertRaisesRegex(ValueError, "PUP range"):
+            repertoire.read_pairs(b'{"combining_pup":[]}')
+
+    def test_rotation_cycles(self):
+        ch = "←↑→↓⇦⇧⇨⇩─│━┃┌┐┘└┏┓┛┗├┬┤┴┝┰┥┸┠┯┨┷┣┳┫┻┿╂"
+        r = static.rotations({ord(c): c for c in ch})
+        self.assertEqual((r["←"], r["┘"], r["─"]), ("↑", "└", "│"))
+        for c in ch:
+            self.assertEqual(r[r[r[r[c]]]], c)
+
+    def test_simple_slot_requires_unique_plain_key_and_no_jp90(self):
+        t = SimpleNamespace(
+            FeatureList=SimpleNamespace(
+                FeatureRecord=[
+                    SimpleNamespace(
+                        FeatureTag="jp90", Feature=SimpleNamespace(LookupListIndex=[0])
+                    )
+                ]
+            ),
+            LookupList=SimpleNamespace(
+                Lookup=[SimpleNamespace(SubTable=[SimpleNamespace(mapping={"x": "y"})])]
+            ),
+        )
+        font = {"GSUB": SimpleNamespace(table=t)}
+        target = {
+            (1,): "a",
+            (2,): "x",
+            (3,): "y",
+            (4,): "default",
+            (4, 0xE0101): "b",
+            (5,): "c",
+            (6,): "c",
+        }
+        self.assertEqual(donors.simple_slots(font, target), {1: "a"})
+
+    def test_reject_fake_archives(self):
+        with tempfile.TemporaryDirectory() as path:
+            p = Path(path)
+            (p / "BunsenKAGEGothic-v0.14.0.zip").write_bytes(b"fake")
+            with self.assertRaisesRegex(ValueError, "Expected OFL"):
+                repertoire.Baseline(p, "Sans")
+
+    def test_approved_data_pinned_and_scoped(self):
+        loc = Path(donors.__file__).parent
+        self.assertEqual(parts.sha(loc / "aliases.tsv"), TABLE_SHA)
+        counts = {"Sans": 487, "Serif": 547}
+        for style, count in counts.items():
+            recipes = donors.recipes(style)
+            self.assertEqual(len(recipes), count)
+            self.assertFalse(set(recipes) & set(map(ord, parts.ADDITIONS)))
+            for cp, plan in recipes.items():
+                self.assertEqual(len({cp, plan[0][0], plan[1][0]}), 3)
+                self.assertEqual(plan[0][2:4], tuple(-v for v in plan[1][2:4]))
+                for _, ids, dx, dy in plan:
+                    self.assertEqual(tuple(sorted(set(ids))), ids)
+                    self.assertTrue(ids and min(ids) >= 0)
+                    self.assertFalse(dx and dy)
+
+    def test_translated_contours_are_not_scaled_or_reused(self):
+        a = donors.cut([square(3), square(21)], (1,), 14, -2)
+        self.assertEqual(a[0], ("moveTo", ((35, -2),)))
+        self.assertEqual(a[-1], ("closePath", ()))
+        for ids in ((), (-1,), (2,), (1, 1), (1, 0)):
+            with self.assertRaises(ValueError):
+                donors.cut([square(3), square(21)], ids, 1, 0)
+        donor = donors.join([a, square(400)])
+        self.assertEqual(donor.numberOfContours, 2)
+        with self.assertRaisesRegex(ValueError, "collision"):
+            donors.join([a, square(90)])
+
+    def test_horizontal_inner_stroke_of_20bad(self):
+        # Ensure only the horizontal stroke comes from the alternate.
+        glyph = SimpleNamespace(
+            draw=lambda pen: parts.replayRecording(square(521), pen)
+        )
+        font = SimpleNamespace(getGlyphSet=lambda: {"other": glyph})
+        with (
+            patch.object(
+                parts, "unicode_map", return_value={(ord("的"), 0xE0101): "other"}
+            ),
+            patch.object(
+                parts,
+                "contours",
+                side_effect=[
+                    [square(0), square(60), square(73)],
+                    [square(100), square(100), square(100), square(100), square(776)],
+                ],
+            ),
+        ):
+            _, right = parts.assemble(font, "Sans", "𠮭")
+        self.assertEqual(right, square(527) + square(782))
+
+
+class Geometry(unittest.TestCase):
+    @staticmethod
+    def glyph(*rings):
+        p = TTGlyphPen(None)
+        for points in rings:
+            p.moveTo(points[0])
+            for v in points[1:]:
+                p.lineTo(v)
+            p.closePath()
+        g = p.glyph()
+        g.recalcBounds(None)
+        return g
+
+    def test_sheet_positions_composites_at_their_own_side_bearing(self):
+        fb = FontBuilder(4096, isTTF=True)
+        fb.setupGlyphOrder([".notdef", "piece", "assembled"])
+        piece = self.glyph([(100, 0), (100, 500), (200, 500), (200, 0)])
+        composite = TTGlyphPen({"piece": piece})
+        composite.addComponent("piece", (1, 0, 0, 1, 420, 0))
+        fb.setupGlyf(
+            {
+                ".notdef": TTGlyphPen(None).glyph(),
+                "piece": piece,
+                "assembled": composite.glyph(),
+            }
+        )
+        fb.setupHorizontalMetrics(
+            {".notdef": (4096, 0), "piece": (4096, 170), "assembled": (4096, 708)}
+        )
+        glyphs = fb.font.getGlyphSet()
+        for name, left in [("piece", 170), ("assembled", 708)]:
+            d, width = plates.path(glyphs, fb.font["glyf"], name)
+            self.assertEqual(width, 4096)
+            self.assertTrue(d.startswith(f"M{left} 0"), d)
+
+    def test_outer_and_inner_winding_without_displaced_vertices(self):
+        shell = [(100, 0), (3000, 0), (3000, 3400), (100, 3400)]
+        counter = [(500, 500), (500, 2200), (2100, 2200), (2100, 500)]
+        g = self.glyph(shell, counter)
+        old = list(g.coordinates)
+        with self.assertRaisesRegex(ValueError, "winding"):
+            verify_geometry(g)
+        corrected, ratio = geometry.repair(g, True)
+        self.assertEqual(list(g.coordinates), old)
+        self.assertCountEqual(corrected.coordinates, old)
+        verify_geometry(corrected)
+        self.assertGreaterEqual(ratio, 0.998)
+
+    def test_tangent_can_be_resolved_without_losing_ink(self):
+        g = self.glyph(
+            [(250, 250), (250, 1000), (3600, 1000), (3600, 250)],
+            [(1700, 1000), (1200, 3300), (2200, 3300)],
+        )
+        old = list(g.coordinates)
+        with self.assertRaisesRegex(ValueError, "Intersection"):
+            verify_geometry(g)
+        corrected, score = geometry.repair(g, False)
+        verify_geometry(corrected)
+        self.assertEqual(list(g.coordinates), old)
+        self.assertGreaterEqual(score, 0.998)
+
+    def test_lost_stroke_fails_similarity(self):
+        stem = [(200, 0), (200, 3100), (800, 3100), (800, 0)]
+        g = self.glyph(stem, [(2350, 0), (2350, 880), (2420, 880), (2420, 0)])
+        self.assertEqual(geometry.similarity(g, self.glyph(stem)), 0)
+
+
+class SpecialInputs(unittest.TestCase):
+    def test_archaic_ye_is_assigned_only_by_name(self):
+        glyphs = {cp: f"uni{cp:x}" for cp in range(0x1B002, 0x1B11F)}
+        sans = SimpleNamespace(
+            getBestCmap=lambda: glyphs, getGlyphOrder=lambda: [supplements.YE_NAME]
+        )
+        out = supplements.kana_map(sans, "Sans")
+        self.assertNotIn(0x1B001, glyphs)
+        self.assertEqual(out[0x1B001], "archaicYehiragana")
+        self.assertEqual(len(out), 286)
+        glyphs[0x1B001] = "unrelated"
+        with self.assertRaisesRegex(ValueError, "Unexpected archaic"):
+            supplements.kana_map(sans, "Sans")
+        self.assertEqual(supplements.kana_map(sans, "Serif")[0x1B001], "unrelated")
+
+    def test_admin_identity_is_not_glyph_or_codepoint_order(self):
+        cmap = {0x20: "space", 0xA0: "space"}
+        cmap.update({0x108000 + i: f"gj{9420 - i:06d}" for i in range(9420)})
+        source = SimpleNamespace(getBestCmap=lambda: cmap)
+        self.assertEqual(supplements.identities(source)[0x108000], "GJ009420")
+        cmap[0x108001] = "gj009420"
+        with self.assertRaisesRegex(ValueError, "Incomplete"):
+            supplements.identities(source)
+
+    def test_approved_curves_are_simple_and_pinned(self):
+        from bunsen_gothic.static_proof import outline
+
+        edits = supplements.approved_cursive()
+        self.assertIn("GJ000632", edits)
+        self.assertEqual(len(edits), 9)
+        for name, rings in edits.items():
+            with self.subTest(label=name):
+                self.assertEqual(gj_check.sample(name), "visual")
+                verify_geometry(outline(SimpleNamespace(numberOfContours=1), rings))
+        self.assertEqual(gj_check.sample("GJ000541"), "recorded")
+        self.assertEqual(gj_check.sample("GJ000548"), "other")
+
+    def test_reject_dead_slots(self):
+        font = {
+            "glyf": {
+                "space": SimpleNamespace(numberOfContours=0),
+                "admin": SimpleNamespace(numberOfContours=1),
+            }
+        }
+        keys = {(32,): "space", (160,): "space", (0x100001,): "admin"}
+        self.assertEqual(audit.verify_blanks(font, keys, "GJ"), ["U+0020", "U+00A0"])
+        keys[0x100002,] = "space"
+        with self.assertRaisesRegex(ValueError, "Missing drawing"):
+            audit.verify_blanks(font, keys, "GJ")
+
+    def test_marked_hentaigana_stay_in_the_registry(self):
+        pairs = repertoire.read_pairs(
+            (parts.ROOT / "data/backward-compat-pup.json").read_bytes()
+        )
+        all_kana = {k: p for k, p in pairs.items() if k[0] in supplements.HENTAIGANA}
+        self.assertEqual(len(all_kana), 177)
+        self.assertLessEqual(marks.UNGROUPED.items(), all_kana.items())
+        self.assertEqual(len({p for p in all_kana.values()}), 177)
