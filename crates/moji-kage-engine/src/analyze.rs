@@ -522,6 +522,16 @@ pub fn analyze_strokes_with_topology<'a>(
     strokes: &'a [ExpandedStroke],
     cfg: &DensityConfig,
 ) -> (Vec<AnalyzedStroke<'a>>, GlyphTopology, f64) {
+    analyze_strokes_with_topology_and_thin_override(strokes, cfg, None)
+}
+
+/// Same as [`analyze_strokes_with_topology`], optionally overriding the computed `global_thin`
+/// stroke-count scaling factor (used when synthesizing reusable component `DENS` masters).
+pub fn analyze_strokes_with_topology_and_thin_override<'a>(
+    strokes: &'a [ExpandedStroke],
+    cfg: &DensityConfig,
+    global_thin_override: Option<f64>,
+) -> (Vec<AnalyzedStroke<'a>>, GlyphTopology, f64) {
     let n = strokes.len();
     let boxes: Vec<BBox> = strokes.iter().map(stroke_bbox).collect();
 
@@ -792,8 +802,11 @@ pub fn analyze_strokes_with_topology<'a>(
     // Sub-linear saturation prevents 23-30+ stroke kanji from over-thinning while keeping
     // mid-density (11-15 stroke) weight and local crowding compensation intact.
     let effective_excess = excess_strokes / (1.0 + excess_strokes / cfg.global_tau);
-    let global_thin = (1.0 - cfg.density_strength * cfg.global_slope * effective_excess)
-        .clamp(cfg.density_min_scale, 1.0);
+    let global_thin = match global_thin_override {
+        Some(v) => v.clamp(cfg.density_min_scale, 1.0),
+        None => (1.0 - cfg.density_strength * cfg.global_slope * effective_excess)
+            .clamp(cfg.density_min_scale, 1.0),
+    };
 
     let mut out = Vec::with_capacity(n);
     for (i, stroke) in strokes.iter().enumerate() {

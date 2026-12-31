@@ -26,7 +26,8 @@ pub mod variable;
 
 pub use analyze::{
     AnalyzedStroke, DensityConfig, GlyphTopology, analyze_strokes, analyze_strokes_with_density,
-    analyze_strokes_with_global_thin, analyze_strokes_with_topology, classify_glyph_topology,
+    analyze_strokes_with_global_thin, analyze_strokes_with_topology,
+    analyze_strokes_with_topology_and_thin_override, classify_glyph_topology,
 };
 pub use boolean::{OutlineStats, inspect_outline, remove_overlaps, remove_overlaps_checked};
 pub use gothic::{

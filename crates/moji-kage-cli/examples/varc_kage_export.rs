@@ -16,8 +16,9 @@ use std::path::PathBuf;
 
 use clap::Parser;
 use kurbo::{Affine, BezPath, CubicBez, ParamCurve, PathEl, Point, Shape, Vec2};
+use moji_kage_engine::analyze::{DensityConfig, analyze_strokes_with_global_thin};
 use moji_kage_engine::params::MinchoParams;
-use moji_kage_engine::variable::{MinchoMasterRenderer, paths_are_compatible};
+use moji_kage_engine::variable::{MinchoMasterRenderer, VariantMasterSpec, paths_are_compatible};
 use moji_kage_format::{ExpandedStroke, MemoryGlyphStore, Stroke, expand_kage, expand_strokes, parse_kage};
 use serde::{Deserialize, Serialize};
 
@@ -34,6 +35,10 @@ struct Args {
     params: PathBuf,
     #[arg(long, default_value = "/tmp/moji-off5-exp/varc/kage_export.json")]
     out: PathBuf,
+    #[arg(long)]
+    no_ds2: bool,
+    #[arg(long)]
+    include_cubic: bool,
 }
 
 #[derive(Deserialize)]
@@ -75,8 +80,10 @@ struct PartExport {
     h_min: f64,
     h_med: f64,
     h_max: f64,
-    /// `[default(w_med,h_med,400), w300, w700, cw_min, cw_max, ch_min, ch_max]`
+    /// `[def(w_med,h_med,400,d0), w300, w700, cw_min, cw_max, ch_min, ch_max, dens1, w700_d1, w300_d1, wmin_hmin, wmax_hmin, wmin_hmax, wmax_hmax]`
     masters: Vec<Vec<QuadContour>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cubic_masters: Option<Vec<Vec<QuadContour>>>,
 }
 
 #[derive(Clone, Serialize)]
@@ -86,6 +93,7 @@ struct VarcRef {
     ty: i32,
     cw: f64,
     ch: f64,
+    dens: f64,
     scale_x: f64,
     scale_y: f64,
 }
@@ -96,10 +104,14 @@ struct DatasetGlyph {
     codepoint: u32,
     /// Full flattened glyph (`[w400, w300, w700]`) for flat VF & quality baseline.
     flat: Vec<Vec<QuadContour>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cubic_flat: Option<Vec<Vec<QuadContour>>>,
     /// Reusable `VARC` component references.
     refs: Vec<VarcRef>,
     /// Non-`99:` residual strokes (`[w400, w300, w700]`), empty if pure `VARC`.
     residual: Option<Vec<Vec<QuadContour>>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cubic_residual: Option<Vec<Vec<QuadContour>>>,
 }
 
 #[derive(Serialize)]
@@ -120,6 +132,7 @@ struct ExportBundle {
     upem: i32,
     ascender: i32,
     descender: i32,
+    density_min_scale: f64,
     stats: ExportStats,
     parts: Vec<PartExport>,
     dataset1: Vec<DatasetGlyph>,
@@ -353,6 +366,207 @@ fn to_synced_quad_contours(
     Ok(out)
 }
 
+/// Convert topology-compatible KAGE `BezPath`s across `M` masters into synchronized mixed
+/// line/quadratic/cubic TrueType contours (`1` = on-curve, `0` = quad off-curve, `0x80` = cubic off-curve).
+fn to_synced_cubic_contours(
+    master_paths: &[BezPath],
+    default_idx: usize,
+) -> Result<Vec<Vec<QuadContour>>, String> {
+    let m_count = master_paths.len();
+    if m_count == 0 {
+        return Ok(Vec::new());
+    }
+    let ref_idx = default_idx.min(m_count - 1);
+    if master_paths.iter().all(|p| p.elements().is_empty()) {
+        return Ok(vec![Vec::new(); m_count]);
+    }
+    let ref_path = &master_paths[ref_idx];
+    for (m, p) in master_paths.iter().enumerate() {
+        if !paths_are_compatible(ref_path, p) {
+            return Err(format!(
+                "incompatible BezPath topology at master {m} ({} vs {})",
+                p.elements().len(),
+                ref_path.elements().len()
+            ));
+        }
+    }
+
+    let af = to_em_affine();
+    let em_paths: Vec<BezPath> = master_paths
+        .iter()
+        .map(|p| {
+            let mut ep = p.clone();
+            ep.apply_affine(af);
+            ep
+        })
+        .collect();
+
+    let ref_len = em_paths[ref_idx].elements().len();
+    let mut out = vec![Vec::<QuadContour>::new(); m_count];
+    let mut sub_els: Vec<Vec<PathEl>> = vec![Vec::new(); m_count];
+    let mut cursors = vec![Point::ZERO; m_count];
+    let mut sub_starts = vec![Point::ZERO; m_count];
+    let mut in_sub = false;
+
+    let flush = |els_by_m: &mut [Vec<PathEl>], starts: &[Point], dst: &mut [Vec<QuadContour>]| {
+        while els_by_m.iter().enumerate().all(|(m, els)| {
+            matches!(els.last(), Some(PathEl::LineTo(p)) if (*p - starts[m]).hypot() < 0.5)
+        }) {
+            for els in els_by_m.iter_mut() {
+                els.pop();
+            }
+        }
+        if els_by_m[ref_idx].len() < 3 {
+            for els in els_by_m.iter_mut() {
+                els.clear();
+            }
+            return;
+        }
+        let mut ref_sub = BezPath::new();
+        for el in &els_by_m[ref_idx] {
+            ref_sub.push(*el);
+        }
+        ref_sub.close_path();
+        let area = ref_sub.area();
+        let bb = ref_sub.bounding_box();
+        if !area.is_finite()
+            || area.abs() < 4.0
+            || !bb.width().is_finite()
+            || !bb.height().is_finite()
+            || (bb.width() < 0.5 && bb.height() < 0.5)
+        {
+            for els in els_by_m.iter_mut() {
+                els.clear();
+            }
+            return;
+        }
+
+        for m in 0..els_by_m.len() {
+            let mut points = Vec::new();
+            let mut flags = Vec::new();
+            for el in &els_by_m[m] {
+                match *el {
+                    PathEl::MoveTo(p) | PathEl::LineTo(p) => {
+                        points.push([p.x.round() as i32, p.y.round() as i32]);
+                        flags.push(1u8);
+                    }
+                    PathEl::QuadTo(p1, p2) => {
+                        points.push([p1.x.round() as i32, p1.y.round() as i32]);
+                        flags.push(0u8);
+                        points.push([p2.x.round() as i32, p2.y.round() as i32]);
+                        flags.push(1u8);
+                    }
+                    PathEl::CurveTo(p1, p2, p3) => {
+                        points.push([p1.x.round() as i32, p1.y.round() as i32]);
+                        flags.push(0x80u8);
+                        points.push([p2.x.round() as i32, p2.y.round() as i32]);
+                        flags.push(0x80u8);
+                        points.push([p3.x.round() as i32, p3.y.round() as i32]);
+                        flags.push(1u8);
+                    }
+                    PathEl::ClosePath => {}
+                }
+            }
+            if points.len() >= 3 {
+                dst[m].push(QuadContour { points, flags });
+            }
+            els_by_m[m].clear();
+        }
+    };
+
+    for idx in 0..ref_len {
+        let ref_el = em_paths[ref_idx].elements()[idx];
+        match ref_el {
+            PathEl::MoveTo(_) => {
+                if in_sub {
+                    flush(&mut sub_els, &sub_starts, &mut out);
+                }
+                for m in 0..m_count {
+                    let PathEl::MoveTo(p) = em_paths[m].elements()[idx] else {
+                        unreachable!()
+                    };
+                    if !p.x.is_finite() || !p.y.is_finite() {
+                        return Err("non-finite MoveTo".into());
+                    }
+                    sub_els[m].push(PathEl::MoveTo(p));
+                    cursors[m] = p;
+                    sub_starts[m] = p;
+                }
+                in_sub = true;
+            }
+            PathEl::LineTo(_) => {
+                if !in_sub {
+                    for m in 0..m_count {
+                        let PathEl::LineTo(p) = em_paths[m].elements()[idx] else {
+                            unreachable!()
+                        };
+                        sub_els[m].push(PathEl::MoveTo(p));
+                        cursors[m] = p;
+                        sub_starts[m] = p;
+                    }
+                    in_sub = true;
+                } else {
+                    let skip_all = (0..m_count).all(|m| {
+                        let PathEl::LineTo(p) = em_paths[m].elements()[idx] else {
+                            unreachable!()
+                        };
+                        (p - cursors[m]).hypot() < 0.5
+                    });
+                    if !skip_all {
+                        for m in 0..m_count {
+                            let PathEl::LineTo(p) = em_paths[m].elements()[idx] else {
+                                unreachable!()
+                            };
+                            sub_els[m].push(PathEl::LineTo(p));
+                            cursors[m] = p;
+                        }
+                    }
+                }
+            }
+            PathEl::QuadTo(..) => {
+                for m in 0..m_count {
+                    let PathEl::QuadTo(p1, p2) = em_paths[m].elements()[idx] else {
+                        unreachable!()
+                    };
+                    if !in_sub {
+                        sub_els[m].push(PathEl::MoveTo(p2));
+                        sub_starts[m] = p2;
+                    } else {
+                        sub_els[m].push(PathEl::QuadTo(p1, p2));
+                    }
+                    cursors[m] = p2;
+                }
+                in_sub = true;
+            }
+            PathEl::CurveTo(..) => {
+                for m in 0..m_count {
+                    let PathEl::CurveTo(p1, p2, p3) = em_paths[m].elements()[idx] else {
+                        unreachable!()
+                    };
+                    if !in_sub {
+                        sub_els[m].push(PathEl::MoveTo(p3));
+                        sub_starts[m] = p3;
+                    } else {
+                        sub_els[m].push(PathEl::CurveTo(p1, p2, p3));
+                    }
+                    cursors[m] = p3;
+                }
+                in_sub = true;
+            }
+            PathEl::ClosePath => {
+                if in_sub {
+                    flush(&mut sub_els, &sub_starts, &mut out);
+                    in_sub = false;
+                }
+            }
+        }
+    }
+    if in_sub {
+        flush(&mut sub_els, &sub_starts, &mut out);
+    }
+    Ok(out)
+}
+
 fn median(vals: &mut [f64]) -> f64 {
     vals.sort_by(|a, b| a.total_cmp(b));
     let n = vals.len();
@@ -385,25 +599,35 @@ fn norm_axis(val: f64, lo: f64, mid: f64, hi: f64) -> f64 {
     }
 }
 
-fn sanitize_glyph_name(name: &str) -> String {
+fn sanitize_glyph_name(prefix: &str, name: &str) -> String {
     let clean: String = name
         .chars()
         .map(|c| if c.is_ascii_alphanumeric() || c == '_' { c } else { '_' })
         .collect();
-    format!("part_{clean}")
+    format!("{prefix}_{clean}")
 }
+
+type MasterContours = Vec<Vec<QuadContour>>;
 
 fn render_w400_w300_w700(
     renderer: &MinchoMasterRenderer,
     strokes: &[ExpandedStroke],
-) -> Result<Vec<Vec<QuadContour>>, String> {
+    include_cubic: bool,
+) -> Result<(MasterContours, Option<MasterContours>), String> {
     if strokes.is_empty() {
-        return Ok(vec![Vec::new(); 3]);
+        let cubic = include_cubic.then(|| vec![Vec::new(); 3]);
+        return Ok((vec![Vec::new(); 3], cubic));
     }
     let mm = renderer.render_masters(strokes);
     // STANDARD_WEIGHTS = [300, 400, 500, 700] -> reorder to [400(def), 300, 700]
     let paths = [mm.paths[1].clone(), mm.paths[0].clone(), mm.paths[3].clone()];
-    to_synced_quad_contours(&paths, 0)
+    let quad = to_synced_quad_contours(&paths, 0)?;
+    let cubic = if include_cubic {
+        Some(to_synced_cubic_contours(&paths, 0)?)
+    } else {
+        None
+    };
+    Ok((quad, cubic))
 }
 
 fn is_std_comp(s: &Stroke) -> Option<(&str, f64, f64, f64, f64)> {
@@ -436,9 +660,12 @@ fn expand_part_at_size(store: &MemoryGlyphStore, name: &str, w: f64, h: f64) -> 
 }
 
 #[allow(clippy::too_many_arguments)]
-fn synthesize_part_7m(
+fn synthesize_part_14m(
     store: &MemoryGlyphStore,
     renderer: &MinchoMasterRenderer,
+    density_min_scale: f64,
+    include_cubic: bool,
+    glyph_prefix: &str,
     name: &str,
     use_count: usize,
     w_min: f64,
@@ -447,7 +674,7 @@ fn synthesize_part_7m(
     h_min: f64,
     h_med: f64,
     h_max: f64,
-) -> Result<PartExport, String> {
+) -> Result<(PartExport, usize), String> {
     let s_med = expand_part_at_size(store, name, w_med, h_med);
     if s_med.is_empty() {
         return Err("empty expanded strokes".into());
@@ -456,35 +683,50 @@ fn synthesize_part_7m(
     let s_wmax = expand_part_at_size(store, name, w_max, h_med);
     let s_hmin = expand_part_at_size(store, name, w_med, h_min);
     let s_hmax = expand_part_at_size(store, name, w_med, h_max);
+    let s_wmin_hmin = expand_part_at_size(store, name, w_min, h_min);
+    let s_wmax_hmin = expand_part_at_size(store, name, w_max, h_min);
+    let s_wmin_hmax = expand_part_at_size(store, name, w_min, h_max);
+    let s_wmax_hmax = expand_part_at_size(store, name, w_max, h_max);
 
-    let mm_med = renderer.render_masters(&s_med);
-    let mm_wmin = renderer.render_masters(&s_wmin);
-    let mm_wmax = renderer.render_masters(&s_wmax);
-    let mm_hmin = renderer.render_masters(&s_hmin);
-    let mm_hmax = renderer.render_masters(&s_hmax);
-
-    let paths = [
-        mm_med.paths[1].clone(),  // 0: default (w_med, h_med, 400)
-        mm_med.paths[0].clone(),  // 1: w300
-        mm_med.paths[3].clone(),  // 2: w700
-        mm_wmin.paths[1].clone(), // 3: cw_min
-        mm_wmax.paths[1].clone(), // 4: cw_max
-        mm_hmin.paths[1].clone(), // 5: ch_min
-        mm_hmax.paths[1].clone(), // 6: ch_max
+    let specs = [
+        VariantMasterSpec { strokes: &s_med, weight: 400, global_thin_override: Some(1.0) }, // 0: def
+        VariantMasterSpec { strokes: &s_med, weight: 300, global_thin_override: Some(1.0) }, // 1: w300
+        VariantMasterSpec { strokes: &s_med, weight: 700, global_thin_override: Some(1.0) }, // 2: w700
+        VariantMasterSpec { strokes: &s_wmin, weight: 400, global_thin_override: Some(1.0) }, // 3: cw_min
+        VariantMasterSpec { strokes: &s_wmax, weight: 400, global_thin_override: Some(1.0) }, // 4: cw_max
+        VariantMasterSpec { strokes: &s_hmin, weight: 400, global_thin_override: Some(1.0) }, // 5: ch_min
+        VariantMasterSpec { strokes: &s_hmax, weight: 400, global_thin_override: Some(1.0) }, // 6: ch_max
+        VariantMasterSpec { strokes: &s_med, weight: 400, global_thin_override: Some(density_min_scale) }, // 7: dens1
+        VariantMasterSpec { strokes: &s_med, weight: 700, global_thin_override: Some(density_min_scale) }, // 8: w700 x dens1
+        VariantMasterSpec { strokes: &s_med, weight: 300, global_thin_override: Some(density_min_scale) }, // 9: w300 x dens1
+        VariantMasterSpec { strokes: &s_wmin_hmin, weight: 400, global_thin_override: Some(1.0) }, // 10: cw-1 x ch-1
+        VariantMasterSpec { strokes: &s_wmax_hmin, weight: 400, global_thin_override: Some(1.0) }, // 11: cw+1 x ch-1
+        VariantMasterSpec { strokes: &s_wmin_hmax, weight: 400, global_thin_override: Some(1.0) }, // 12: cw-1 x ch+1
+        VariantMasterSpec { strokes: &s_wmax_hmax, weight: 400, global_thin_override: Some(1.0) }, // 13: cw+1 x ch+1
     ];
-    let masters = to_synced_quad_contours(&paths, 0)?;
-    Ok(PartExport {
-        name: name.to_string(),
-        glyph_name: sanitize_glyph_name(name),
-        use_count,
-        w_min,
-        w_med,
-        w_max,
-        h_min,
-        h_med,
-        h_max,
-        masters,
-    })
+    let mm = renderer.render_variant_masters(&specs, 0);
+    let masters = to_synced_quad_contours(&mm.paths, 0)?;
+    let cubic_masters = if include_cubic {
+        Some(to_synced_cubic_contours(&mm.paths, 0)?)
+    } else {
+        None
+    };
+    Ok((
+        PartExport {
+            name: name.to_string(),
+            glyph_name: sanitize_glyph_name(glyph_prefix, name),
+            use_count,
+            w_min,
+            w_med,
+            w_max,
+            h_min,
+            h_med,
+            h_max,
+            masters,
+            cubic_masters,
+        },
+        mm.fallback_parts,
+    ))
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -499,7 +741,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     params.scale_y = 1.0;
     params.offset_x = 0.0;
     params.offset_y = 0.0;
+    let density_min_scale = params.density_min_scale;
+    let flat_cfg = DensityConfig::from_mincho(&params);
     let renderer = MinchoMasterRenderer::new(params);
+    let mut part_params = params;
+    part_params.sparse_boost = 0.0;
+    let part_renderer = MinchoMasterRenderer::new(part_params);
 
     let mut store = MemoryGlyphStore::new();
     for (k, v) in &cat.dependencies {
@@ -538,6 +785,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut unsynced_names: Vec<String> = Vec::new();
     let mut unique_ge2 = 0usize;
 
+    let mut total_part_fallbacks = 0usize;
     for (name, boxes) in &part_boxes {
         if boxes.len() < 2 {
             continue;
@@ -552,33 +800,55 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let h_max = hs.iter().copied().fold(f64::NEG_INFINITY, f64::max);
         let h_med = median(&mut hs);
 
-        match synthesize_part_7m(
-            &store, &renderer, name, boxes.len(), w_min, w_med, w_max, h_min, h_med, h_max,
+        match synthesize_part_14m(
+            &store,
+            &part_renderer,
+            density_min_scale,
+            args.include_cubic,
+            "part",
+            name,
+            boxes.len(),
+            w_min,
+            w_med,
+            w_max,
+            h_min,
+            h_med,
+            h_max,
         ) {
-            Ok(pe) => {
+            Ok((pe, fb)) => {
+                total_part_fallbacks += fb;
                 parts_map.insert(name.clone(), pe);
             }
             Err(err) => {
-                eprintln!("[WARN] part {name} failed 7-master sync: {err}");
+                eprintln!("[WARN] part {name} failed 9-master sync: {err}");
                 unsynced_names.push(name.clone());
             }
         }
     }
 
     println!(
-        "Dataset 1 reusable parts: used>=2={unique_ge2}, synced={}, unsynced={}",
+        "Dataset 1 reusable parts: used>=2={unique_ge2}, synced={}, unsynced={}, part_fallbacks={total_part_fallbacks}",
         parts_map.len(),
         unsynced_names.len()
     );
 
-    // Export Dataset 1 glyphs
+    let thin_to_dens = |thin: f64| -> f64 {
+        let span = (1.0 - density_min_scale).max(1e-6);
+        ((1.0 - thin) / span).clamp(0.0, 1.0)
+    };
+
+    // Export Dataset 1 / catalog items
     let mut dataset1 = Vec::with_capacity(ds1_items.len());
     let mut std_refs_varc = 0usize;
     let mut next_cp = 0xE000u32;
 
     for (it, parsed) in &ds1_items {
         let full_exp = expand_strokes(&store, parsed, 12);
-        let Ok(flat) = render_w400_w300_w700(&renderer, &full_exp.strokes) else {
+        let (_, parent_global_thin) = analyze_strokes_with_global_thin(&full_exp.strokes, &flat_cfg);
+        let parent_dens = thin_to_dens(parent_global_thin);
+        let Ok((flat, cubic_flat)) =
+            render_w400_w300_w700(&renderer, &full_exp.strokes, args.include_cubic)
+        else {
             continue;
         };
 
@@ -600,6 +870,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ty: (-y1 * SCALE).round() as i32,
                     cw,
                     ch,
+                    dens: parent_dens,
                     scale_x,
                     scale_y,
                 });
@@ -609,16 +880,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
 
-        let residual = if residual_strokes.is_empty() {
-            None
+        let (residual, cubic_residual) = if residual_strokes.is_empty() {
+            (None, None)
         } else {
             let res_exp = expand_strokes(&store, &residual_strokes, 12);
-            match render_w400_w300_w700(&renderer, &res_exp.strokes) {
-                Ok(m) => Some(m),
+            match render_w400_w300_w700(&renderer, &res_exp.strokes, args.include_cubic) {
+                Ok((rq, rc)) => (Some(rq), rc),
                 Err(_) => {
-                    // Fallback: keep full glyph as residual with no refs
                     refs.clear();
-                    Some(flat.clone())
+                    (Some(flat.clone()), cubic_flat.clone())
                 }
             }
         };
@@ -640,13 +910,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             id: it.figure_name.clone(),
             codepoint: cp,
             flat,
+            cubic_flat,
             refs,
             residual,
+            cubic_residual,
         });
     }
 
     // Dataset 2: 400 pure-component composite Kanji proxy (200 left-right + 200 top-bottom)
     // Choose up to 24 well-formed synced parts covering both simple and complex radicals.
+    let mut ds2_names: Vec<String> = Vec::new();
+    let mut dataset2: Vec<DatasetGlyph> = Vec::new();
+    let mut ds2_extra_parts: Vec<PartExport> = Vec::new();
+
+    if !args.no_ds2 {
     let preferred_order = [
         "u4ebb-01", "u6c35-01", "u624c-01", "u706b-01", "u6728-01", "u571f-01", "u91d2-01",
         "u793b-01", "u5f73-01", "u961d-01", "u53e3-j", "u65e5-03", "u76ee-j", "u7530-j",
@@ -670,9 +947,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
-    // Ensure Dataset 2 parts have wide realistic width/height variation ranges
-    // (W: 60..145 for LR, 150..200 for TB; H: 160..200 for LR, 48..140 for TB).
     let mut ds2_parts: BTreeMap<String, PartExport> = BTreeMap::new();
+    let mut ds2_fallbacks = 0usize;
     for name in &ds2_part_names {
         let mut w_min: f64 = 60.0;
         let mut w_med: f64 = 130.0;
@@ -680,7 +956,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut h_min: f64 = 52.0;
         let mut h_med: f64 = 126.0;
         let mut h_max: f64 = 198.0;
-        // Include any existing DS1 box extremes so parts remain valid across both datasets
         if let Some(existing) = parts_map.get(name) {
             w_min = w_min.min(existing.w_min);
             w_max = w_max.max(existing.w_max);
@@ -689,30 +964,38 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             w_med = 0.5 * (w_min + w_max);
             h_med = 0.5 * (h_min + h_max);
         }
-        match synthesize_part_7m(
-            &store, &renderer, name, 10, w_min, w_med, w_max, h_min, h_med, h_max,
+        match synthesize_part_14m(
+            &store,
+            &part_renderer,
+            density_min_scale,
+            args.include_cubic,
+            "ds2_part",
+            name,
+            10,
+            w_min,
+            w_med,
+            w_max,
+            h_min,
+            h_med,
+            h_max,
         ) {
-            Ok(pe) => {
+            Ok((pe, fb)) => {
+                ds2_fallbacks += fb;
                 ds2_parts.insert(name.clone(), pe);
             }
             Err(err) => {
-                eprintln!("[WARN] ds2 wide-range part {name} failed 7-master sync: {err}");
+                eprintln!("[WARN] ds2 wide-range part {name} failed 14-master sync: {err}");
             }
         }
     }
+    println!("Dataset 2 parts: synced={}/{}, fallbacks={ds2_fallbacks}", ds2_parts.len(), ds2_part_names.len());
+    ds2_extra_parts.extend(ds2_parts.values().cloned());
 
-    // Overwrite shared parts in parts_map with wider-range masters so both datasets share the same glyph table
-    for (k, v) in ds2_parts.clone() {
-        parts_map.insert(k, v);
-    }
-
-    let ds2_names: Vec<String> = ds2_parts.keys().cloned().collect();
+    ds2_names = ds2_parts.keys().cloned().collect();
     let n_ds2_parts = ds2_names.len();
     let lr_widths = [58.0, 68.0, 78.0, 92.0, 106.0];
     let tb_heights = [54.0, 68.0, 82.0, 96.0, 112.0];
 
-    let mut dataset2 = Vec::with_capacity(400);
-    // 200 Left-Right compositions
     for idx in 0..200usize {
         let left_name = &ds2_names[idx % n_ds2_parts];
         let right_name = &ds2_names[(idx * 7 + 3) % n_ds2_parts];
@@ -733,12 +1016,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         );
         let parsed = parse_kage(&kage);
         let full_exp = expand_strokes(&store, &parsed, 12);
-        let Ok(flat) = render_w400_w300_w700(&renderer, &full_exp.strokes) else {
+        let (_, parent_global_thin) = analyze_strokes_with_global_thin(&full_exp.strokes, &flat_cfg);
+        let parent_dens = thin_to_dens(parent_global_thin);
+        let Ok((flat, cubic_flat)) =
+            render_w400_w300_w700(&renderer, &full_exp.strokes, args.include_cubic)
+        else {
             continue;
         };
 
-        let lp = &parts_map[left_name];
-        let rp = &parts_map[right_name];
+        let lp = &ds2_parts[left_name];
+        let rp = &ds2_parts[right_name];
         let refs = vec![
             VarcRef {
                 part_glyph: lp.glyph_name.clone(),
@@ -746,6 +1033,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 ty: (-y0 * SCALE).round() as i32,
                 cw: norm_axis(wl, lp.w_min, lp.w_med, lp.w_max),
                 ch: norm_axis(h, lp.h_min, lp.h_med, lp.h_max),
+                dens: parent_dens,
                 scale_x: wl / lp.w_med,
                 scale_y: h / lp.h_med,
             },
@@ -755,6 +1043,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 ty: (-y0 * SCALE).round() as i32,
                 cw: norm_axis(wr, rp.w_min, rp.w_med, rp.w_max),
                 ch: norm_axis(h, rp.h_min, rp.h_med, rp.h_max),
+                dens: parent_dens,
                 scale_x: wr / rp.w_med,
                 scale_y: h / rp.h_med,
             },
@@ -763,12 +1052,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             id: format!("lr_{idx:03}"),
             codepoint: 0x4E00 + idx as u32,
             flat,
+            cubic_flat,
             refs,
             residual: None,
+            cubic_residual: None,
         });
     }
 
-    // 200 Top-Bottom compositions
     for idx in 0..200usize {
         let top_name = &ds2_names[(idx + 5) % n_ds2_parts];
         let bot_name = &ds2_names[(idx * 11 + 2) % n_ds2_parts];
@@ -789,12 +1079,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         );
         let parsed = parse_kage(&kage);
         let full_exp = expand_strokes(&store, &parsed, 12);
-        let Ok(flat) = render_w400_w300_w700(&renderer, &full_exp.strokes) else {
+        let (_, parent_global_thin) = analyze_strokes_with_global_thin(&full_exp.strokes, &flat_cfg);
+        let parent_dens = thin_to_dens(parent_global_thin);
+        let Ok((flat, cubic_flat)) =
+            render_w400_w300_w700(&renderer, &full_exp.strokes, args.include_cubic)
+        else {
             continue;
         };
 
-        let tp = &parts_map[top_name];
-        let bp = &parts_map[bot_name];
+        let tp = &ds2_parts[top_name];
+        let bp = &ds2_parts[bot_name];
         let refs = vec![
             VarcRef {
                 part_glyph: tp.glyph_name.clone(),
@@ -802,6 +1096,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 ty: (-y_top * SCALE).round() as i32,
                 cw: norm_axis(w, tp.w_min, tp.w_med, tp.w_max),
                 ch: norm_axis(ht, tp.h_min, tp.h_med, tp.h_max),
+                dens: parent_dens,
                 scale_x: w / tp.w_med,
                 scale_y: ht / tp.h_med,
             },
@@ -811,6 +1106,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 ty: (-y_bot * SCALE).round() as i32,
                 cw: norm_axis(w, bp.w_min, bp.w_med, bp.w_max),
                 ch: norm_axis(hb, bp.h_min, bp.h_med, bp.h_max),
+                dens: parent_dens,
                 scale_x: w / bp.w_med,
                 scale_y: hb / bp.h_med,
             },
@@ -819,9 +1115,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             id: format!("tb_{idx:03}"),
             codepoint: 0x4E00 + 200 + idx as u32,
             flat,
+            cubic_flat,
             refs,
             residual: None,
+            cubic_residual: None,
         });
+    }
     }
 
     let stats = ExportStats {
@@ -836,12 +1135,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ds2_unique_parts: ds2_names.len(),
     };
 
+    let mut all_parts: Vec<PartExport> = parts_map.into_values().collect();
+    all_parts.extend(ds2_extra_parts);
+
     let bundle = ExportBundle {
         upem: UPEM,
         ascender: ASCENDER,
         descender: ASCENDER - UPEM,
+        density_min_scale,
         stats,
-        parts: parts_map.into_values().collect(),
+        parts: all_parts,
         dataset1,
         dataset2,
     };

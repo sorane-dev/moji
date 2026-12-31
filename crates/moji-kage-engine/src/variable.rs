@@ -7,12 +7,18 @@
 use kurbo::{BezPath, PathEl, Shape};
 use moji_kage_format::ExpandedStroke;
 
-use crate::analyze::{AnalyzedStroke, DensityConfig, analyze_strokes_with_topology};
+use crate::analyze::{
+    AnalyzedStroke, DensityConfig, analyze_strokes_with_topology,
+    analyze_strokes_with_topology_and_thin_override,
+};
 use crate::geometry::StrokeStylist;
 use crate::gothic::build_gothic_analyzed_stroke_parts;
 use crate::mincho::build_analyzed_stroke_parts;
 use crate::params::{GothicParams, MinchoParams};
-use crate::ribbon::{StrokePart, build_ribbon, build_ribbon_synced, normalize_positive_winding};
+use crate::ribbon::{
+    StrokePart, build_ribbon, build_ribbon_synced, build_ribbon_synced_resampled,
+    normalize_positive_winding,
+};
 
 /// Standard 4-master weight coordinates: Light (300), Regular (400, default), Medium (500), Bold (700).
 pub const STANDARD_WEIGHTS: [u16; 4] = [300, 400, 500, 700];
@@ -275,6 +281,21 @@ fn assemble_synced_stroke_parts(
     master_parts: Vec<Vec<StrokePart>>,
     default_idx: usize,
 ) -> (Vec<BezPath>, usize) {
+    assemble_synced_stroke_parts_inner(master_parts, default_idx, false)
+}
+
+fn assemble_synced_stroke_parts_resampled(
+    master_parts: Vec<Vec<StrokePart>>,
+    default_idx: usize,
+) -> (Vec<BezPath>, usize) {
+    assemble_synced_stroke_parts_inner(master_parts, default_idx, true)
+}
+
+fn assemble_synced_stroke_parts_inner(
+    master_parts: Vec<Vec<StrokePart>>,
+    default_idx: usize,
+    resample_ribbons: bool,
+) -> (Vec<BezPath>, usize) {
     let m_count = master_parts.len();
     if m_count == 0 {
         return (Vec::new(), 0);
@@ -285,6 +306,95 @@ fn assemble_synced_stroke_parts(
     let mut fallback_parts = 0usize;
 
     if master_parts.iter().any(|p| p.len() != part_count) {
+        if resample_ribbons {
+            let ref_ribbons: Vec<(usize, &Vec<_>, _, _)> = master_parts[ref_idx]
+                .iter()
+                .enumerate()
+                .filter_map(|(idx, p)| match p {
+                    StrokePart::Ribbon {
+                        samples,
+                        start_cap,
+                        end_cap,
+                    } => Some((idx, samples, *start_cap, *end_cap)),
+                    StrokePart::Path(_) => None,
+                })
+                .collect();
+            let all_same_ribbon_count = !ref_ribbons.is_empty()
+                && master_parts.iter().all(|parts| {
+                    parts
+                        .iter()
+                        .filter(|p| matches!(p, StrokePart::Ribbon { .. }))
+                        .count()
+                        == ref_ribbons.len()
+                });
+            if all_same_ribbon_count {
+                let master_ribbons: Vec<Vec<(&Vec<_>, _, _)>> = master_parts
+                    .iter()
+                    .map(|parts| {
+                        parts
+                            .iter()
+                            .filter_map(|p| match p {
+                                StrokePart::Ribbon {
+                                    samples,
+                                    start_cap,
+                                    end_cap,
+                                } => Some((samples, *start_cap, *end_cap)),
+                                StrokePart::Path(_) => None,
+                            })
+                            .collect()
+                    })
+                    .collect();
+                let mut ref_anchor = kurbo::Point::ZERO;
+                let mut master_anchors = vec![kurbo::Point::ZERO; m_count];
+                for k in 0..ref_ribbons.len() {
+                    let samples: Vec<Vec<_>> =
+                        master_ribbons.iter().map(|v| v[k].0.clone()).collect();
+                    let start_caps: Vec<_> = master_ribbons.iter().map(|v| v[k].1).collect();
+                    let end_caps: Vec<_> = master_ribbons.iter().map(|v| v[k].2).collect();
+                    if k == 0 {
+                        if let Some(s0) = samples[ref_idx].first() {
+                            ref_anchor = s0.pos;
+                        }
+                        for (m, s) in samples.iter().enumerate() {
+                            if let Some(s0) = s.first() {
+                                master_anchors[m] = s0.pos;
+                            }
+                        }
+                    }
+                    let mut built =
+                        build_ribbon_synced_resampled(&samples, &start_caps, &end_caps, ref_idx);
+                    let ref_path = &built[ref_idx];
+                    if !built.iter().all(|p| paths_are_compatible(ref_path, p)) {
+                        fallback_parts += 1;
+                        let clone_ref = ref_path.clone();
+                        for p in &mut built {
+                            *p = clone_ref.clone();
+                        }
+                    }
+                    for (dst, src) in out.iter_mut().zip(built) {
+                        if !src.is_empty() {
+                            dst.extend(src.iter());
+                        }
+                    }
+                }
+                for p in &master_parts[ref_idx] {
+                    if let StrokePart::Path(raw) = p
+                        && !raw.is_empty()
+                    {
+                        let mut base = raw.clone();
+                        normalize_positive_winding(&mut base);
+                        for (m, dst) in out.iter_mut().enumerate() {
+                            let mut shifted = base.clone();
+                            shifted.apply_affine(kurbo::Affine::translate(
+                                master_anchors[m] - ref_anchor,
+                            ));
+                            dst.extend(shifted.iter());
+                        }
+                    }
+                }
+                return (out, fallback_parts);
+            }
+        }
         fallback_parts += 1;
         let mut ref_combined = BezPath::new();
         for part in &master_parts[ref_idx] {
@@ -329,7 +439,11 @@ fn assemble_synced_stroke_parts(
             let samples: Vec<Vec<_>> = rib_refs.iter().map(|(s, _, _)| (*s).clone()).collect();
             let start_caps: Vec<_> = rib_refs.iter().map(|(_, sc, _)| *sc).collect();
             let end_caps: Vec<_> = rib_refs.iter().map(|(_, _, ec)| *ec).collect();
-            let mut built = build_ribbon_synced(&samples, &start_caps, &end_caps, ref_idx);
+            let mut built = if resample_ribbons {
+                build_ribbon_synced_resampled(&samples, &start_caps, &end_caps, ref_idx)
+            } else {
+                build_ribbon_synced(&samples, &start_caps, &end_caps, ref_idx)
+            };
             let ref_path = &built[ref_idx];
             if !built
                 .iter()
@@ -423,6 +537,14 @@ impl VariableFinishConfig {
     pub fn is_active(self) -> bool {
         self.mode != VariableFinishMode::None || self.feet || self.crossbar
     }
+}
+
+/// Specification for a single master in [`MinchoMasterRenderer::render_variant_masters`].
+#[derive(Debug, Clone, Copy)]
+pub struct VariantMasterSpec<'a> {
+    pub strokes: &'a [ExpandedStroke],
+    pub weight: u16,
+    pub global_thin_override: Option<f64>,
 }
 
 /// Reusable 4-master Mincho synthesizer across `[300, 400, 500, 700]`.
@@ -671,6 +793,174 @@ impl MinchoMasterRenderer {
             finish_terminals_changed,
             finish_feet_changed,
             finish_crossbar_changed,
+        }
+    }
+
+    /// Synthesize jointly topology-synchronized outlines across arbitrary box, weight, and
+    /// `global_thin` variations (used for OFF 5th Edition `VARC` reusable components).
+    ///
+    /// Unlike [`Self::render_masters`], all specs share stroke-part synchronization across every
+    /// variant simultaneously using arc-length ribbon resampling so `CWDT`/`CHGT`/`DENS` masters
+    /// stay point-compatible.
+    pub fn render_variant_masters(
+        &self,
+        specs: &[VariantMasterSpec<'_>],
+        default_idx: usize,
+    ) -> MultiMasterGlyph {
+        let m_count = specs.len();
+        let weights: Vec<u16> = specs.iter().map(|s| s.weight).collect();
+        if m_count == 0 {
+            return MultiMasterGlyph {
+                weights,
+                default_index: 0,
+                paths: Vec::new(),
+                fallback_parts: 0,
+                finish_terminals_changed: 0,
+                finish_feet_changed: 0,
+                finish_crossbar_changed: 0,
+            };
+        }
+        let ref_idx = default_idx.min(m_count - 1);
+        let ref_len = specs[ref_idx].strokes.len();
+        if ref_len == 0 || specs.iter().any(|s| s.strokes.len() != ref_len) {
+            let paths: Vec<BezPath> = specs
+                .iter()
+                .map(|s| {
+                    let p = mincho_params_for_weight(&self.params, s.weight);
+                    crate::geometry::render_stylist_strokes(&p, s.strokes, false).unwrap_or_default()
+                })
+                .collect();
+            return MultiMasterGlyph {
+                weights,
+                default_index: ref_idx,
+                paths,
+                fallback_parts: usize::from(ref_len > 0),
+                finish_terminals_changed: 0,
+                finish_feet_changed: 0,
+                finish_crossbar_changed: 0,
+            };
+        }
+
+        let cfg = DensityConfig::from_mincho(&self.params);
+        let analyzed_by_m: Vec<(Vec<AnalyzedStroke<'_>>, _)> = specs
+            .iter()
+            .map(|spec| {
+                let (a, topo, _) = analyze_strokes_with_topology_and_thin_override(
+                    spec.strokes,
+                    &cfg,
+                    spec.global_thin_override,
+                );
+                (a, topo)
+            })
+            .collect();
+
+        #[cfg(feature = "optical-weights")]
+        let predicted_by_m: Vec<Option<Vec<[[f64; 5]; 2]>>> = analyzed_by_m
+            .iter()
+            .map(|(a, _)| {
+                self.pen
+                    .as_deref()
+                    .map(|pen| pen.predict(a, crate::optical::Response::Stroke))
+            })
+            .collect();
+
+        let mut per_master_strokes: Vec<Vec<BezPath>> =
+            vec![Vec::with_capacity(ref_len); m_count];
+        let mut fallback_parts = 0usize;
+
+        #[allow(clippy::needless_range_loop)]
+        for stroke_idx in 0..ref_len {
+            let mut master_parts: Vec<Vec<StrokePart>> = Vec::with_capacity(m_count);
+            for (m, spec) in specs.iter().enumerate() {
+                let item = &analyzed_by_m[m].0[stroke_idx];
+                let sp = {
+                    #[cfg(feature = "optical-weights")]
+                    if let Some(ref shifts) = predicted_by_m[m] {
+                        let row = shifts[stroke_idx];
+                        let light =
+                            calibrate_mincho_light_controls(row[0], item, &self.params, true);
+                        let mut med = row[1];
+                        if self.params.bold_crowd_damp > 0.0 {
+                            med[0] = med[0].max(0.09);
+                            med[1] = med[1].max(0.06);
+                        } else {
+                            med[0] = med[0].max(0.08);
+                            med[1] = med[1].max(0.10);
+                        }
+                        let bold = calibrate_mincho_bold_controls(med, light, item, &self.params);
+                        let anchors = [
+                            (300.0, light),
+                            (400.0, [0.0; 5]),
+                            (500.0, med),
+                            (700.0, bold),
+                        ];
+                        mincho_params_with_controls(
+                            &self.params,
+                            interpolate_controls(&anchors, (spec.weight as f64).clamp(300.0, 700.0)),
+                        )
+                    } else {
+                        mincho_params_for_weight(&self.params, spec.weight)
+                    }
+                    #[cfg(not(feature = "optical-weights"))]
+                    {
+                        mincho_params_for_weight(&self.params, spec.weight)
+                    }
+                };
+                let mut parts = Vec::with_capacity(2);
+                build_analyzed_stroke_parts(item, &sp, &self.params, &mut parts);
+                master_parts.push(parts);
+            }
+
+            let (synced, fb) = assemble_synced_stroke_parts_resampled(master_parts, ref_idx);
+            fallback_parts += fb;
+            for (m, sp) in synced.into_iter().enumerate() {
+                per_master_strokes[m].push(sp);
+            }
+        }
+
+        // Apply optional framing per master matching each variant's topology.
+        for (m, spec) in specs.iter().enumerate() {
+            let framing = if crate::geometry::is_edge_tiling_fill_glyph(spec.strokes) {
+                kurbo::Affine::IDENTITY
+            } else {
+                self.params.framing_affine_for_topology(&analyzed_by_m[m].1)
+            };
+            for p in &mut per_master_strokes[m] {
+                if !p.is_empty() {
+                    p.apply_affine(framing);
+                }
+            }
+        }
+
+        let mut combined_paths: Vec<BezPath> = per_master_strokes
+            .into_iter()
+            .map(|strokes_m| {
+                let mut combined = BezPath::new();
+                crate::geometry::append_paths(&mut combined, strokes_m);
+                combined
+            })
+            .collect();
+
+        let ref_combined = &combined_paths[ref_idx];
+        if !combined_paths
+            .iter()
+            .all(|p| paths_are_compatible(ref_combined, p))
+        {
+            fallback_parts += 1;
+            let clone_ref = ref_combined.clone();
+            for p in &mut combined_paths {
+                *p = clone_ref.clone();
+            }
+        }
+
+        MultiMasterGlyph {
+            weights,
+            default_index: ref_idx,
+            paths: combined_paths,
+            fallback_parts,
+            finish_terminals_changed: 0,
+            finish_feet_changed: 0,
+            finish_crossbar_changed: 0,
         }
     }
 }
@@ -1022,5 +1312,122 @@ mod tests {
         assert!(ink > 0.40, "expected solid cutout disc ink > 0.40, got {ink:.4}");
         let center_white = ras[(64 * size + 62) as usize] < 128;
         assert!(center_white, "expected carved white interior in cutout glyph");
+    }
+
+    #[test]
+    fn resample_ribbon_samples_preserves_endpoints_and_syncs_lengths() {
+        use crate::ribbon::{RibbonCap, RibbonSample, build_ribbon_synced_resampled, resample_ribbon_samples};
+        use kurbo::{Point, Vec2};
+
+        let make_line = |count: usize, x1: f64| -> Vec<RibbonSample> {
+            (0..count)
+                .map(|i| {
+                    let t = i as f64 / (count - 1) as f64;
+                    RibbonSample {
+                        pos: Point::new(10.0 + (x1 - 10.0) * t, 50.0 + 4.0 * (t * std::f64::consts::PI).sin()),
+                        tangent: Vec2::new(1.0, 0.0),
+                        top_w: 3.0 + t,
+                        bot_w: 3.0 + 0.5 * t,
+                    }
+                })
+                .collect()
+        };
+
+        let short = make_line(5, 80.0);
+        let long = make_line(13, 180.0);
+        let res = resample_ribbon_samples(&long, short.len());
+        assert_eq!(res.len(), short.len());
+        assert!((res[0].pos - long[0].pos).hypot() < 1e-9);
+        assert!((res.last().unwrap().pos - long.last().unwrap().pos).hypot() < 1e-9);
+
+        let caps = [RibbonCap::Flat, RibbonCap::Flat];
+        let paths = build_ribbon_synced_resampled(&[short, long], &caps, &caps, 0);
+        assert!(paths_are_compatible(&paths[0], &paths[1]));
+    }
+
+    #[test]
+    fn render_variant_masters_syncs_nine_component_masters() {
+        let params = MinchoParams {
+            sparse_boost: 0.0,
+            ..Default::default()
+        };
+        let renderer = MinchoMasterRenderer::new(params);
+        let store = MemoryGlyphStore::new();
+        let make = |x2: f64, y2: f64| {
+            let kage = format!("1:0:0:20:40:{x2}:40$1:0:0:{} :10:{}:{y2}$2:7:8:{} :45:20:{y2}", x2 * 0.5, x2 * 0.5, x2 * 0.5);
+            expand_kage(&store, &kage.replace(' ', ""), 12).strokes
+        };
+        let s_med = make(130.0, 140.0);
+        let s_wmin = make(60.0, 140.0);
+        let s_wmax = make(190.0, 140.0);
+        let s_hmin = make(130.0, 80.0);
+        let s_hmax = make(130.0, 195.0);
+        let dmin = params.density_min_scale;
+        let specs = [
+            VariantMasterSpec { strokes: &s_med, weight: 400, global_thin_override: Some(1.0) },
+            VariantMasterSpec { strokes: &s_med, weight: 300, global_thin_override: Some(1.0) },
+            VariantMasterSpec { strokes: &s_med, weight: 700, global_thin_override: Some(1.0) },
+            VariantMasterSpec { strokes: &s_wmin, weight: 400, global_thin_override: Some(1.0) },
+            VariantMasterSpec { strokes: &s_wmax, weight: 400, global_thin_override: Some(1.0) },
+            VariantMasterSpec { strokes: &s_hmin, weight: 400, global_thin_override: Some(1.0) },
+            VariantMasterSpec { strokes: &s_hmax, weight: 400, global_thin_override: Some(1.0) },
+            VariantMasterSpec { strokes: &s_med, weight: 400, global_thin_override: Some(dmin) },
+            VariantMasterSpec { strokes: &s_med, weight: 700, global_thin_override: Some(dmin) },
+        ];
+        let mm = renderer.render_variant_masters(&specs, 0);
+        assert_eq!(mm.paths.len(), 9);
+        assert_eq!(mm.fallback_parts, 0);
+        for (i, p) in mm.paths.iter().enumerate() {
+            assert!(paths_are_compatible(&mm.paths[0], p), "master {i} incompatible");
+        }
+        // DENS=+1 must have strictly less area than DENS=0 at wght=400
+        assert!(mm.paths[7].area().abs() < mm.paths[0].area().abs());
+    }
+
+    #[test]
+    fn render_variant_masters_moves_sweeps_across_boxes_without_freezing() {
+        let params = MinchoParams {
+            sparse_boost: 0.0,
+            ..Default::default()
+        };
+        let renderer = MinchoMasterRenderer::new(params);
+        let store = MemoryGlyphStore::new();
+        let make = |w: f64, h: f64| {
+            let kage = format!(
+                "99:0:0:0:0:{w:.1}:{h:.1}:u5f73_test:0:0:0"
+            );
+            let mut st = MemoryGlyphStore::new();
+            let _ = &store;
+            st.insert(
+                "u5f73_test".to_string(),
+                "2:7:8:120:10:80:40:20:80$2:7:8:130:55:85:95:15:140$1:0:0:85:100:85:190",
+            );
+            expand_kage(&st, &kage, 12).strokes
+        };
+        let s_med = make(128.0, 130.0);
+        let s_wmin = make(60.0, 130.0);
+        let s_wmax = make(196.0, 130.0);
+        let s_hmin = make(128.0, 52.0);
+        let s_hmax = make(128.0, 198.0);
+        let specs = [
+            VariantMasterSpec { strokes: &s_med, weight: 400, global_thin_override: Some(1.0) },
+            VariantMasterSpec { strokes: &s_med, weight: 300, global_thin_override: Some(1.0) },
+            VariantMasterSpec { strokes: &s_med, weight: 700, global_thin_override: Some(1.0) },
+            VariantMasterSpec { strokes: &s_wmin, weight: 400, global_thin_override: Some(1.0) },
+            VariantMasterSpec { strokes: &s_wmax, weight: 400, global_thin_override: Some(1.0) },
+            VariantMasterSpec { strokes: &s_hmin, weight: 400, global_thin_override: Some(1.0) },
+            VariantMasterSpec { strokes: &s_hmax, weight: 400, global_thin_override: Some(1.0) },
+        ];
+        let mm = renderer.render_variant_masters(&specs, 0);
+        assert_eq!(mm.fallback_parts, 0, "expected zero fallbacks across wide/narrow boxes");
+        for (i, p) in mm.paths.iter().enumerate() {
+            assert!(paths_are_compatible(&mm.paths[0], p), "master {i} incompatible");
+        }
+        let b_wmin = mm.paths[3].bounding_box();
+        let b_wmax = mm.paths[4].bounding_box();
+        assert!(b_wmax.x1 - b_wmin.x1 > 20.0, "expected right edge to move across CWDT");
+        let b_hmin = mm.paths[5].bounding_box();
+        let b_hmax = mm.paths[6].bounding_box();
+        assert!(b_hmax.y1 - b_hmin.y1 > 20.0, "expected bottom edge to move across CHGT");
     }
 }

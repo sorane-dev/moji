@@ -1369,6 +1369,151 @@ pub fn build_ribbon_synced(
     paths
 }
 
+/// Resample a [`RibbonSample`] polyline by cumulative arc length to exactly `target_len` samples,
+/// preserving the first and last samples verbatim.
+pub fn resample_ribbon_samples(samples: &[RibbonSample], target_len: usize) -> Vec<RibbonSample> {
+    let n = samples.len();
+    if n == target_len || target_len < 2 || n < 2 {
+        return samples.to_vec();
+    }
+    let mut cum = Vec::with_capacity(n);
+    cum.push(0.0_f64);
+    for i in 1..n {
+        cum.push(cum[i - 1] + (samples[i].pos - samples[i - 1].pos).hypot());
+    }
+    let total = cum[n - 1];
+    let mut out = Vec::with_capacity(target_len);
+    out.push(samples[0]);
+    let mut seg = 0usize;
+    for k in 1..(target_len - 1) {
+        let frac = k as f64 / (target_len - 1) as f64;
+        let (a, b, t) = if total < 1e-9 {
+            let fidx = frac * (n - 1) as f64;
+            let i0 = (fidx.floor() as usize).min(n - 2);
+            (samples[i0], samples[i0 + 1], fidx - i0 as f64)
+        } else {
+            let target_s = frac * total;
+            while seg + 1 < n - 1 && cum[seg + 1] < target_s {
+                seg += 1;
+            }
+            let len = cum[seg + 1] - cum[seg];
+            let u = if len > 1e-9 {
+                ((target_s - cum[seg]) / len).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            (samples[seg], samples[seg + 1], u)
+        };
+        let pos = a.pos.lerp(b.pos, t);
+        let top_w = a.top_w + (b.top_w - a.top_w) * t;
+        let bot_w = a.bot_w + (b.bot_w - a.bot_w) * t;
+        let raw_tan = a.tangent + (b.tangent - a.tangent) * t;
+        let tangent = unit_or_default(raw_tan, unit_or_default(b.pos - a.pos, Vec2::new(1.0, 0.0)));
+        out.push(RibbonSample {
+            pos,
+            tangent,
+            top_w,
+            bot_w,
+        });
+    }
+    out.push(samples[n - 1]);
+    out
+}
+
+fn coerce_cap_to_ref(
+    cap: RibbonCap,
+    ref_cap: RibbonCap,
+    master_anchor: Point,
+    ref_anchor: Point,
+) -> RibbonCap {
+    if ribbon_cap_matches(&cap, &ref_cap) {
+        return cap;
+    }
+    match ref_cap {
+        RibbonCap::Flat => RibbonCap::Flat,
+        RibbonCap::Round { bulge } => RibbonCap::Round { bulge },
+        RibbonCap::Pointed { tip_ext } => RibbonCap::Pointed { tip_ext },
+        RibbonCap::Custom(rc) => {
+            if let RibbonCap::Custom(mc) = cap {
+                let pts = [mc.p1, mc.p2, mc.p3];
+                let last_idx = (mc.count as usize).clamp(1, 3) - 1;
+                let pick = |i: usize| pts[i.min(last_idx)];
+                RibbonCap::Custom(CustomCap {
+                    p1: pick(0),
+                    p2: pick(1),
+                    p3: pick(2),
+                    count: rc.count,
+                })
+            } else {
+                let delta = master_anchor - ref_anchor;
+                RibbonCap::Custom(CustomCap {
+                    p1: rc.p1 + delta,
+                    p2: rc.p2 + delta,
+                    p3: rc.p3 + delta,
+                    count: rc.count,
+                })
+            }
+        }
+    }
+}
+
+/// Same as [`build_ribbon_synced`], but first resamples any master whose sample count differs from
+/// `default_idx` and coerces mismatched cap variants so multi-box component masters
+/// (`CWDT`/`CHGT`/`DENS`) stay topology-synchronized.
+pub fn build_ribbon_synced_resampled(
+    master_samples: &[Vec<RibbonSample>],
+    start_caps: &[RibbonCap],
+    end_caps: &[RibbonCap],
+    default_idx: usize,
+) -> Vec<BezPath> {
+    let m_count = master_samples.len();
+    if m_count == 0 {
+        return Vec::new();
+    }
+    let ref_idx = default_idx.min(m_count - 1);
+    let ref_len = master_samples[ref_idx].len();
+    if ref_len < 2 || start_caps.len() != m_count || end_caps.len() != m_count {
+        return build_ribbon_synced(master_samples, start_caps, end_caps, default_idx);
+    }
+    let ref_start_cap = start_caps[ref_idx];
+    let ref_end_cap = end_caps[ref_idx];
+    let caps_ok = (0..m_count).all(|m| {
+        ribbon_cap_matches(&start_caps[m], &ref_start_cap)
+            && ribbon_cap_matches(&end_caps[m], &ref_end_cap)
+    });
+    let lens_ok = master_samples.iter().all(|s| s.len() == ref_len);
+    if lens_ok && caps_ok {
+        return build_ribbon_synced(master_samples, start_caps, end_caps, default_idx);
+    }
+
+    let ref_start_pt = master_samples[ref_idx][0].pos;
+    let ref_end_pt = master_samples[ref_idx][ref_len - 1].pos;
+    let resampled: Vec<Vec<RibbonSample>> = master_samples
+        .iter()
+        .enumerate()
+        .map(|(m, s)| {
+            if m == ref_idx || s.len() == ref_len || s.len() < 2 {
+                s.clone()
+            } else {
+                resample_ribbon_samples(s, ref_len)
+            }
+        })
+        .collect();
+    let coerced_start: Vec<RibbonCap> = (0..m_count)
+        .map(|m| {
+            let anchor = resampled[m].first().map(|s| s.pos).unwrap_or(ref_start_pt);
+            coerce_cap_to_ref(start_caps[m], ref_start_cap, anchor, ref_start_pt)
+        })
+        .collect();
+    let coerced_end: Vec<RibbonCap> = (0..m_count)
+        .map(|m| {
+            let anchor = resampled[m].last().map(|s| s.pos).unwrap_or(ref_end_pt);
+            coerce_cap_to_ref(end_caps[m], ref_end_cap, anchor, ref_end_pt)
+        })
+        .collect();
+    build_ribbon_synced(&resampled, &coerced_start, &coerced_end, default_idx)
+}
+
 #[inline]
 pub fn unit_or_default(v: Vec2, default: Vec2) -> Vec2 {
     let l = v.hypot();
