@@ -4735,7 +4735,7 @@ dependencies = [
 name = "moji-glyph-io"
 version = "0.1.0"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "csv",
  "image",
  "moji-kage-engine",
@@ -4785,7 +4785,7 @@ name = "moji-kage-ai-cli"
 version = "0.1.0"
 dependencies = [
  "axum",
- "base64 0.22.1",
+ "base64 0.23.1",
  "burn",
  "clap",
  "csv",
@@ -4831,7 +4831,7 @@ dependencies = [
 name = "moji-kage-editor"
 version = "0.1.0"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "console_error_panic_hook",
  "gloo-net",
  "image",
