@@ -6,6 +6,7 @@ import argparse
 import json
 import sys
 from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 from itertools import product
 from pathlib import Path
 
@@ -48,19 +49,18 @@ def verify_one(task, *, sizes=REQUIRED, probe=None):
     return label
 
 
-def run(folder, workers):
+def verify_set(folder, workers, entries, version, digest, *, probe=None):
     path = folder / FILENAME
-    check(sha(path) == FONT_SHA, "Unexpected proof")
-    entries = contacts.recipes() | recipes()
+    check(sha(path) == digest, "Unexpected proof")
     tasks = [(path, label, entry) for label, entry in sorted(entries.items())]
     with ProcessPoolExecutor(max_workers=workers) as pool:
         verified = []
-        for label in pool.map(verify_one, tasks):
+        for label in pool.map(partial(verify_one, probe=probe), tasks):
             verified.append(label)
             print(f"{len(verified)} / {len(entries)} {label}", file=sys.stderr)
     return {
-        "version": VERSION,
-        "sha256": FONT_SHA,
+        "version": version,
+        "sha256": digest,
         "freetype": ".".join(map(str, ft.version())),
         "verified": verified,
         "reference_size": REFERENCE,
@@ -68,6 +68,12 @@ def run(folder, workers):
         "positions_per_size": len(POSITIONS),
         "matches": len(verified) * len(REQUIRED) * len(POSITIONS),
     }
+
+
+def run(folder, workers):
+    return verify_set(
+        folder, workers, contacts.recipes() | recipes(), VERSION, FONT_SHA
+    )
 
 
 if __name__ == "__main__":

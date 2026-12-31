@@ -12,6 +12,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import numpy as np
+import pathops
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 
@@ -35,6 +36,9 @@ from noto_bunsen import (
 )
 from noto_bunsen.contacts import audit as contact_audit
 from noto_bunsen.contacts import checks as contact_checks
+from noto_bunsen.contours import checks as contour_checks
+from noto_bunsen.contours import outlines
+from noto_bunsen.contours import recipes as contour_recipes
 from noto_bunsen.harai import build as sweeps
 from noto_bunsen.harai import curves, measure
 from noto_bunsen.harai import parts as radicals
@@ -55,6 +59,133 @@ def square(x):
         *(("lineTo", (p,)) for p in pts[1:]),
         ("closePath", ()),
     ]
+
+
+def box(left, top, right, bottom, *, reverse=False):
+    corners = [(left, top), (left, bottom), (right, bottom), (right, top)]
+    if reverse:
+        corners.reverse()
+    p = pathops.Path()
+    p.moveTo(*corners[0])
+    for xy in corners[1:]:
+        p.lineTo(*xy)
+    p.close()
+    return p
+
+
+class OutlineScreen(unittest.TestCase):
+    def test_counter_with_ink_island_and_inner_counter(self):
+        path = box(0, 0, 400, 400)
+        path.addPath(box(50, 50, 350, 350, reverse=True))
+        path.addPath(box(100, 100, 300, 300))
+        path.addPath(box(150, 150, 250, 250, reverse=True))
+        ref = outlines.regions(path)
+        self.assertCountEqual([r.area for r in ref.ink], [70000, 30000])
+        self.assertCountEqual([r.area for r in ref.counters], [50000, 10000])
+        self.assertEqual(outlines.losses(ref, ref), (0, 0, 0))
+        # Remove the island. Both white regions now fall in one large counter.
+        ring = box(0, 0, 400, 400)
+        ring.addPath(box(50, 50, 350, 350, reverse=True))
+        self.assertEqual(outlines.losses(ref, outlines.regions(ring)), (1, 0, 1))
+        solid = outlines.regions(box(0, 0, 400, 400))
+        self.assertEqual(outlines.losses(ref, solid), (0, 2, 0))
+
+    def test_overlap_outside_inner_ring_and_edge_contacts(self):
+        ring = box(0, 0, 200, 200)
+        ring.addPath(box(50, 50, 150, 150, reverse=True))
+        (region,) = outlines.regions(ring).ink
+        self.assertEqual(outlines.overlap(region, box(60, 60, 140, 140)), 0)
+        self.assertEqual(outlines.overlap(region, box(200, 0, 250, 20)), 0)
+        self.assertEqual(outlines.overlap(region, box(40, 50, 60, 100)), 500)
+
+    def test_same_minimum_areas_and_overlap_ratios_as_at_256_px(self):
+        pixel = outlines.EM / 256
+        for white, area, share in ((False, 20, 19), (True, 25, 18)):
+            for w in (area - 1, area):
+                ref = [box(0, 0, w * pixel, pixel)]
+                change = outlines.compare(ref, [], counters=white)
+                self.assertEqual(change.lost, int(w == area))
+            for width in (share - 1, share):
+                result = outlines.compare(
+                    [box(0, 0, 100, 100)], [box(0, 0, width, 100)], counters=white
+                )
+                self.assertEqual(result.lost, int(width < share))
+
+
+class ContourProof(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.edits = contour_recipes()
+        cls.glyphs = [
+            outline(SimpleNamespace(numberOfContours=1), row["drawing"])
+            for row in cls.edits.values()
+        ]
+
+    def test_drawings_and_transects(self):
+        self.assertEqual(len(self.edits), 19)
+        for previous in (contacts, spacing, strokes):
+            self.assertTrue(self.edits.keys().isdisjoint(previous.recipes()))
+        self.assertLessEqual(contour_checks.DETAILS.keys(), self.edits.keys())
+        self.assertLessEqual(contour_checks.BARS.keys(), self.edits.keys())
+        font = geometry.tiny_face(self.glyphs)
+        for gid, (label, row) in enumerate(self.edits.items(), 1):
+            with self.subTest(label=label):
+                self.assertEqual(gj_check.sample(label), "other")
+                verify_geometry(self.glyphs[gid - 1])
+                for size in (32, 36, 40, 48, 64, 96, 128, 256):
+                    mask = contact_checks.render(
+                        font, gid, size, baseline=round(0.88 * size)
+                    )
+                    contact_checks.check_details(
+                        label, mask, label, contour_checks.DETAILS
+                    )
+                    self.assertEqual(
+                        contact_checks.runs(mask, row["probes"]),
+                        [p[2] for p in row["probes"]],
+                    )
+
+    def test_small_rasters_at_fractional_positions(self):
+        font = geometry.tiny_face(self.glyphs)
+        for gid, (label, row) in enumerate(self.edits.items(), 1):
+            reference = screen.reference_for(font, gid, label, row)
+            for phase in ((0, 0), (23, 47)):
+                contact_checks.offset((font,), phase)
+                for size in (24, 32, 64):
+                    with self.subTest(label=label, phase=phase, size=size):
+                        mask = contact_checks.render(
+                            font, gid, size, pad=screen.PAD, baseline=round(0.88 * size)
+                        )
+                        self.assertTrue(
+                            screen.corresponds(reference, mask, size, phase)
+                        )
+                        contour_checks.check_bars(label, mask, size, phase)
+
+    def test_pair_distinguished_by_gap_above_last_bar(self):
+        # Identical upper halves. A break in both legs changes 且 to 日 above 一.
+        a, b = "GJ005242", "GJ005243"
+        self.assertEqual(self.edits[a]["drawing"][:6], self.edits[b]["drawing"][:6])
+        font = geometry.tiny_face(self.glyphs)
+        phase = (48, 16)
+        contact_checks.offset((font,), phase)
+        for actual, other in ((a, b), (b, a)):
+            gid = list(self.edits).index(actual) + 1
+            mask = contact_checks.render(font, gid, 24, pad=screen.PAD, baseline=21)
+            contour_checks.check_bars(actual, mask, 24, phase)
+            with self.assertRaisesRegex(ValueError, "Wrong stroke count"):
+                contour_checks.check_bars(other, mask, 24, phase)
+
+    def test_missing_short_stroke_in_dense_column(self):
+        font = geometry.tiny_face(self.glyphs)
+        label = "GJ006155"
+        gid = list(self.edits).index(label) + 1
+        phase = (35, 19)
+        contact_checks.offset((font,), phase)
+        mask = contact_checks.render(font, gid, 32, pad=screen.PAD, baseline=28)
+        contour_checks.check_bars(label, mask, 32, phase)
+        xs, ys = screen.grid(32, phase, 1)
+        mask[np.ix_((ys >= 500) & (ys <= 800), (xs >= 215) & (xs < 275))] = 0
+        with self.assertRaisesRegex(ValueError, "Wrong stroke count"):
+            contour_checks.check_bars(label, mask, 32, phase)
 
 
 class StrokeProof(unittest.TestCase):

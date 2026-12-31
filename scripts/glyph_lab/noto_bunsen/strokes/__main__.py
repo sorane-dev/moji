@@ -51,6 +51,12 @@ def run(folder, admin, parent, sheets=None):
     if sheets is not None:
         pixels = write_pixels(admin, folder / FILENAME, file, sheets, edits)
         append_sheets(file, sheets, edits, flags, "strokes", VERSION, pixels=pixels)
+        # Keep the inputs required to verify and build the next proof.
+        data = out / "DATA"
+        data.mkdir()
+        shutil.copyfile(folder / "DATA/base-0.004.tsv", data / "base-0.004.tsv")
+        for name in ("strokes.tsv", "strokes.json"):
+            shutil.copyfile(ROOT / name, data / name)
     else:
         save_proof(
             folder,

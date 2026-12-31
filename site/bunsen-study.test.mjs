@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { pixelCell } from "./public/bunsen/study/pixels.mjs";
 import {
-  code, createCatalog, inkMargins, origins, picks, readState, reviewFlags, specimens, writeState,
+  code, createCatalog, inkMargins, origins, picks, pixelRevision, readState, reviewFlags, specimens, writeState,
 } from "./public/bunsen/study/catalog.mjs";
 
 const base = new URL("public/bunsen/study/", import.meta.url);
@@ -178,6 +178,40 @@ test("stroke corrections inherit the last drawing and preserve historical views"
   assert.equal(readState("#q=GJ000255+GJ000407&strokes=1&mark=1").trial, "strokes");
 });
 
+test("a later outline update inherits the current cells and keeps older samples accessible", () => {
+  const cells = ["original", "serif", "v4", "other"];
+  const series = ["v5", null, null, "v8", null, "v10"];
+  assert.deepEqual(specimens(cells, 0, "", ...series), ["original", "serif", "v10"]);
+  assert.deepEqual(specimens(cells, 3, "contours", ...series), ["other", "v8", "v10"]);
+  assert.deepEqual(specimens(cells, 0, "strokes", ...series), ["original", "v8", "v8"]);
+  assert.deepEqual(specimens(cells, 0, "contours", "v5"), ["original", "v5", "v5"]);
+  const flags = [null, null, null, { flags: 8 }, { flags: 0 }];
+  assert.equal(reviewFlags(4, "strokes", ...flags), 8);
+  assert.equal(reviewFlags(4, "contours", ...flags), 0);
+  assert.equal(reviewFlags(4, "", ...flags), 0);
+  const sample = createCatalog({
+    ...tiny,
+    strokes: [[1, [], "first", 8, "ink"]],
+    contours: [[1, [], "next", 0, true]],
+    strokesPixels: { pad: 4 },
+    contoursPixels: { pad: 4, prefix: "v-" },
+  });
+  assert.equal(sample.groups.check.length, 0);
+  assert.equal(pixelRevision(sample, 1, ""), "contours");
+  assert.equal(pixelRevision(sample, 1, "strokes"), "strokes");
+  assert.equal(pixelRevision(sample, 1, "spacing"), "");
+  assert.equal(pixelRevision(sample, 0, ""), "");
+  for (const group of ["contours", "crossings"]) {
+    assert.equal(readState("#" + group).trial, "contours");
+    for (const suffix of ["", "&mark=1", "&contours=0", "&strokes=1", "&joins=1"]) {
+      const state = readState("#" + group + suffix);
+      assert.deepEqual(readState(writeState(state)), state);
+    }
+  }
+  const link = "#q=GJ005242+GJ005243&contours=1&mark=1&size=large";
+  assert.equal(writeState(readState(link)), link);
+});
+
 test("pixel samples separate the three faces, sizes and both shift directions", () => {
   const samples = { sizes: [24, 40], pad: 4, shifts: [0, 16, 32, 48] };
   assert.deepEqual(pixelCell(samples, { size: 24, x: 0, y: 0 }, 0), { left: 0, top: 0, side: 32 });
@@ -201,9 +235,19 @@ if (process.env.TEST_STUDY_DATA === "1") {
   const data = JSON.parse(read("data/index.json"));
   const full = createCatalog(data);
   const first = createCatalog(JSON.parse(read("data/first.json")));
+  test("the remaining outline warnings link to a distinct subset of the raster warnings", () => {
+    const link = read("index.html").match(/href="(#q=[^"]+)">輪郭でも差が残る19字/)[1];
+    const { query, trial } = readState(link.replaceAll("&amp;", "&"));
+    const { results, missing } = full.search(query);
+    assert.equal(trial, "");
+    assert.deepEqual(missing, []);
+    const pending = new Set(full.groups.check.map(r => r[2]));
+    assert.equal(new Set(results.map(r => r[2])).size, 19);
+    assert.ok(results.every(r => pending.has(r[2]) && !full.contours.has(r[2])));
+  });
   test("complete search index and first page agree", () => {
     assert.deepEqual(Object.fromEntries(Object.entries(full.groups).map(([k,v]) => [k, v.length])), {
-      picks: 6, strokes: 33, anchors: 2, ink: 18, counter: 13,
+      picks: 6, contours: 19, crossings: 6, strokes: 33, anchors: 2, ink: 18, counter: 13,
       spacing: 113, crowded: 55, dense: 20, smalltype: 5, weight: 37, fine: 16,
       contacts: 61, priority: 39, joins: 170, harai: 20528, changes: 9, kana: 286, cursive: 161, marks: 177, sans: 489, serif: 549,
       check: 58, gj: 9420, mj: 64992, variants: 11482, defaults: 122,
@@ -256,6 +300,40 @@ if (process.env.TEST_STUDY_DATA === "1") {
         assert.match(group, /<path transform="translate\(0 3605\) scale\(1 -1\)" d="M/);
         assert.doesNotMatch(group, /NaN|Infinity/);
       }
+    }
+  });
+  test("0.010 has a separate SVG and a 3-face pixel sheet for each of its 19 new drawings", () => {
+    assert.equal(data.contoursVersion, "0.010");
+    assert.ok(read("data/NOTICE-0.010.txt").includes("Study Sans 0.010"));
+    const labels = full.groups.contours.map(r => data.proofs[r[2]][0]);
+    assert.deepEqual(full.groups.crossings, full.groups.contours.slice(0, 6));
+    assert.deepEqual(labels.slice(0, 6), [
+      "GJ001820", "GJ006451", "GJ006643", "GJ007850", "GJ006628", "GJ007843",
+    ]);
+    assert.equal(new Set(labels).size, 19);
+    assert.deepEqual(data.contoursPixels, { ...data.strokesPixels, prefix: "v-" });
+    const { sizes, shifts, pad, prefix } = data.contoursPixels;
+    const side = (Math.max(...sizes) + 2 * pad) * shifts.length;
+    const cells = read("data/v0.svg").split('<g id="r').slice(1);
+    assert.equal(cells.length, labels.length);
+    for (const [index, [id, tips, note, flags, priority]] of data.contours.entries()) {
+      const label = labels[index];
+      assert.equal(full.search(label).results[0][2], id);
+      assert.equal(data.methods[data.proofs[id][2]], "gj-proof");
+      assert.equal(full.strokes.has(id) || full.spacing.has(id) || full.contacts.has(id), false);
+      assert.deepEqual(full.contours.get(id), { index, tips, note, flags, priority });
+      assert.equal(flags, 0);
+      assert.equal(priority, index < 6);
+      assert.ok(note && tips.length && tips.every(p => p.length === 2 && p.every(Number.isInteger)));
+      assert.equal(pixelRevision(full, id, "strokes"), "");
+      assert.equal(pixelRevision(full, id, ""), "contours");
+      assert.ok(cells[index].startsWith(index + '" '));
+      assert.match(cells[index], /<path transform="translate\(0 3605\) scale\(1 -1\)" d="M/);
+      assert.doesNotMatch(cells[index], /NaN|Infinity/);
+      const png = readFileSync(new URL("data/" + prefix + label + ".png", base));
+      assert.equal(png.subarray(1, 4).toString(), "PNG");
+      assert.equal(png.readUInt32BE(16), side * 3);
+      assert.equal(png.readUInt32BE(20), side * sizes.length);
     }
   });
   test("the 33 saved 0.009 revisions have matching SVG and pixel samples", () => {

@@ -1,4 +1,4 @@
-import { categories, code, createCatalog, defaultTrial, inkMargins, origins, readState, reviewFlags, revisions, specimens, writeState } from "./catalog.mjs";
+import { categories, code, createCatalog, defaultTrial, inkMargins, origins, pixelRevision, readState, reviewFlags, revisionKeys, revisions, specimens, writeState } from "./catalog.mjs";
 import { pixelView } from "./pixels.mjs";
 
 const $ = id => document.getElementById(id);
@@ -118,13 +118,13 @@ function draw(paths, col, overlay, ref) {
   return svg;
 }
 
+const prefixes = { harai: "h", joins: "j", contacts: "c", spacing: "s", strokes: "p", contours: "v" };
 function info(row) {
   const [cp, , id, exception] = row;
   const [label, serif, sans, initialFlags] = catalog.data.proofs[id];
-  const sweep = catalog.edits.get(id), joint = catalog.joins.get(id);
   const { trial } = state;
-  const contact = catalog.contacts.get(id), spacing = catalog.spacing.get(id), stroke = catalog.strokes.get(id);
-  const flags = reviewFlags(initialFlags, trial, joint, contact, spacing, stroke);
+  const changes = revisionKeys.map(key => catalog[key].get(id));
+  const flags = reviewFlags(initialFlags, trial, ...changes.slice(1));
   const gj = label.startsWith("GJ");
   const ref = typeof exception === "string" && !state.target ? 3 : 0;
   const { methods } = catalog.data;
@@ -142,29 +142,22 @@ function info(row) {
   const original = ref ? exception : label;
   let source = gj ? "デジタル庁" : "006.01";
   if (exception) source = ref ? "同じ入力 " + original : "対応図形 " + original;
-  const edit = { harai: sweep, joins: joint, contacts: contact, spacing, strokes: stroke }[trial];
+  const edit = trial ? catalog[trial].get(id) : undefined;
   const face = gj ? "GJ追加明朝" : "IPAmj明朝";
   const sansNote = origins[methods[sans]].replace("Noto ", "Noto Sans ");
-  const v5 = sweep ? revisionNote(sweep) : sansNote;
-  const v6 = joint?.note ?? v5;
-  const v7 = contact?.note ?? v6;
-  const v8 = spacing?.note ?? v7;
-  const current = stroke?.note ?? v8;
-  let sources = [source, origins[methods[serif]].replace("Noto ", "Noto Serif "), current];
-  if (trial === "harai") sources = [source, sansNote, revisionNote(sweep)];
-  if (trial === "joins") sources = [source, v5, joint?.note ?? "変更なし"];
-  if (trial === "contacts") sources = [source, v6, contact?.note ?? "変更なし"];
-  if (trial === "spacing") sources = [source, v7, spacing?.note ?? "変更なし"];
-  if (trial === "strokes") sources = [source, v8, stroke?.note ?? "変更なし"];
+  const serifNote = origins[methods[serif]].replace("Noto ", "Noto Serif ");
+  const notes = changes.map((entry, i) => entry && (i ? entry.note : revisionNote(entry)));
+  const sources = specimens([source, serifNote, sansNote], 0, trial, ...notes);
+  if (trial && !edit) sources[2] = "変更なし";
   return {
-    label, flags, ref, original, pair, annotations, edit, sweep, joint, contact, spacing, stroke, sources,
+    label, flags, ref, original, pair, annotations, edit, changes, sources,
     names: trial ? [face, ...revisions[trial].map(v => "ゴシック " + v)] :
       [face, "文選試作明朝", "文選試作ゴシック"],
   };
 }
 
 function plate(row, index, zoom = false) {
-  const { label, flags, ref, original, names, sources, pair, annotations, edit, sweep, joint, contact, spacing, stroke } = info(row);
+  const { label, flags, ref, original, names, sources, pair, annotations, edit, changes } = info(row);
   const { trial, mark } = state;
   const item = node("article", trial ? "record trial" : "record");
   const meta = node("header", "meta");
@@ -197,9 +190,9 @@ function plate(row, index, zoom = false) {
   }
   const overlay = zoom ? superpose : state.overlay;
   // Resolve inheritance before fetching. A glyph may occur in multiple revisions.
-  const slot = (entry, prefix) => entry && { index: entry.index, prefix };
-  const columns = specimens([0, 1, 2, 3], ref, trial,
-    slot(sweep, "h"), slot(joint, "j"), slot(contact, "c"), slot(spacing, "s"), slot(stroke, "p"));
+  const slots = changes.map((entry, i) =>
+    entry && { index: entry.index, prefix: prefixes[revisionKeys[i]] });
+  const columns = specimens([0, 1, 2, 3], ref, trial, ...slots);
   const base = specimen(row[2]);
   const pathsFor = col => typeof col === "number"
     ? base.then(paths => paths[col])
@@ -249,8 +242,9 @@ function openDetail(index) {
 }
 function detail() {
   const row = results[detailIndex];
-  const { label, stroke } = info(row);
-  const samples = stroke && (!state.trial || state.trial === "strokes") && catalog.data.strokesPixels;
+  const { label } = info(row);
+  const revision = pixelRevision(catalog, row[2], state.trial);
+  const samples = revision && catalog.data[revision + "Pixels"];
   if (!samples) pixels = false;
   $("pixels").hidden = !samples;
   $("pixels").textContent = pixels ? "輪郭に戻る" : "画素で比較";
@@ -261,7 +255,7 @@ function detail() {
   $("toggle").setAttribute("aria-pressed", superpose);
   $("detail-title").textContent = label + (pixels ? "　画素" : "　拡大");
   if (pixels) {
-    $("enlarged").replaceChildren(pixelView(label, samples, revisions.strokes, detail));
+    $("enlarged").replaceChildren(pixelView(label, samples, revisions[revision], detail));
     return;
   }
   const [a, b] = revisions[state.trial] ?? ["原字", "試作"];
@@ -279,6 +273,8 @@ function moveDetail(step) {
 const explanations = {
   cursive: "資料に変体仮名とある7字と、形から選んだ154字です。",
   changes: "試作ゴシックでGJ追加明朝の曲線から引き直した9字です。",
+  contours: "輪郭を直接比べて見つけた19字です。最初のGJ001820では、左右の夕の点と払いを見比べてください。",
+  crossings: "GJ006643とGJ007850の右上の交差、GJ006628の糸の縦画と心の折れに注目してください。",
   strokes: "GJ000255の横画とGJ000407の車の縦画を先頭に、33字を見直しました。",
   anchors: "月の上と右上の横画、車の七本の横画と縦画の起点に注目してください。",
   ink: "0.008で黒い部分の消失候補だった18字です。GJ006342の短い横画とGJ005501の二つの火の点を見比べてください。",
@@ -291,7 +287,7 @@ const explanations = {
   weight: "前回引き直した字のうち37字で、画の間隔を保ちながら、細く見えた払い、点、縦画などを調整しました。",
   contacts: "原字では離れていた点や横画、囲みの内側に注目してください。文字を押すと小さいサイズも見られます。",
   priority: "従来の要確認に入らず、描画の大きさや位置を変えても接触が続いた39字です。",
-  check: "試作ゴシック0.009で囲みが消えたり、つながったりした可能性がある58字です。重ねてご確認ください。",
+  check: "試作ゴシック0.010で囲みが消えたり、つながったりした可能性がある58字です。重ねてご確認ください。",
   marks: "符号の右に、元の文字と濁点・半濁点の組を示します。",
   defaults: "同じ入力の字形と、文選に対応する図形を切り替えられます。",
 };
@@ -304,7 +300,7 @@ function syncControls() {
   $("pair").setAttribute("aria-pressed", state.pair);
   const { trial } = state;
   $("comparison").value = trial;
-  $("version-note").textContent = trial ? "試作ゴシックの修正前後を並べます。" : "試作明朝0.004とゴシック0.009を並べます。";
+  $("version-note").textContent = trial ? "試作ゴシックの修正前後を並べます。" : "試作明朝0.004とゴシック0.010を並べます。";
   $("mark-choice").hidden = !trial;
   $("mark-label").textContent = trial === "harai" ? "左払いに印" : "修正箇所に印";
   $("mark").checked = state.mark;
@@ -340,7 +336,7 @@ function render() {
   const help = [];
   if (state.trial) {
     const [before, after] = revisions[state.trial];
-    const active = state.trial === "harai" ? catalog.edits : catalog[state.trial];
+    const active = catalog[state.trial];
     help.push("原字とゴシックの修正前（" + before + "）・修正後（" + after + "）を並べています。" +
       (state.overlay ? "右欄に新旧を重ねています。" : "「重ねる」で新旧の差を確認できます。"));
     if (!results.slice(begin, end).some(r => active.has(r[2])) && total) {
@@ -350,7 +346,7 @@ function render() {
     help.push("比較する書体を切り替えると、修正前と修正後のゴシックを見比べられます。");
   }
   if (!query && explanations[group]) help.push(explanations[group]);
-  if (state.trial === "strokes" && results.slice(begin, end).some(r => catalog.strokes.has(r[2]))) {
+  if (state.trial && results.slice(begin, end).some(r => pixelRevision(catalog, r[2], state.trial))) {
     help.push("字を押し「画素で比較」を選ぶと、大きさと表示位置を変えられます。");
   }
   if (pair) help.push(total === 1 ? "別の字も入力すると、2字の原字を横に並べられます。" : "入力順に2字ずつ並べています。別の番号同士の対応を示すものではありません。");

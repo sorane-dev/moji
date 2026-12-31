@@ -76,6 +76,8 @@ cp "$tmp/masters/NotoSansHentaigana-Regular.ttf" "$extra/"
     "$extra/acgjm.ttf" "$tmp/build" --sheets "$tmp/sheets"
   "$bin/python" -m noto_bunsen.strokes "$tmp/build/BunsenStudySans-v0.008" \
     "$extra/acgjm.ttf" "$tmp/build" --sheets "$tmp/sheets"
+  "$bin/python" -m noto_bunsen.contours "$tmp/build/BunsenStudySans-v0.009" \
+    "$extra/acgjm.ttf" "$tmp/build" --sheets "$tmp/sheets"
 )
 mkdir -p "$dest"
 cp "$tmp/sheets/"* "$dest/"
@@ -85,3 +87,4 @@ cp "$tmp/build/BunsenStudySans-v0.006/NOTICE.txt" "$dest/NOTICE-0.006.txt"
 cp "$tmp/build/BunsenStudySans-v0.007/NOTICE.txt" "$dest/NOTICE-0.007.txt"
 cp "$tmp/build/BunsenStudySans-v0.008/NOTICE.txt" "$dest/NOTICE-0.008.txt"
 cp "$tmp/build/BunsenStudySans-v0.009/NOTICE.txt" "$dest/NOTICE-0.009.txt"
+cp "$tmp/build/BunsenStudySans-v0.010/NOTICE.txt" "$dest/NOTICE-0.010.txt"
