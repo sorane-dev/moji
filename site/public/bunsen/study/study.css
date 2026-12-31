@@ -25,7 +25,7 @@ button:active { transform: translateY(1px); }
 .text-button, #hint button { color: var(--jade); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #98b4aa; }
 #hint button { font: 12px/1.7 ui-monospace, monospace; }
 #hint button:hover, .text-button:enabled:hover, .groups button:enabled:hover { background: transparent; color: var(--accent); }
-.groups { align-items: stretch; gap: 0 clamp(14px, 2vw, 28px); border-bottom: 1px solid var(--ink); }
+.groups { align-items: stretch; gap: 0 clamp(12px, 1.3vw, 16px); border-bottom: 1px solid var(--ink); }
 .groups button { border-bottom: 3px solid transparent; padding: 7px 0 10px; font-size: 15px; font-weight: 600; }
 .groups button[aria-pressed=true] { color: var(--accent); border-color: var(--accent); }
 .groups select { max-width: 238px; margin: 0 0 8px auto; font-size: 13px; padding: 5px 9px; background: var(--sheet); }

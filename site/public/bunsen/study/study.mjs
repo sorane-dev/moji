@@ -35,14 +35,12 @@ async function fetchData(name) {
 async function loadIndex(file) {
   const data = await (await fetchData(file)).json();
   if (data.version !== "0.004" || !data.size) throw new Error("Index version");
-  if (file === "index.json" && (data.haraiVersion !== "0.005" || !data.harai?.length)) {
-    throw new Error("Missing sweep index");
-  }
-  if (file === "index.json" && (data.joinsVersion !== "0.006" || !data.joins?.length)) {
-    throw new Error("Missing GJ corrections");
-  }
-  if (file === "index.json" && (data.contactsVersion !== "0.007" || !data.contacts?.length)) {
-    throw new Error("Missing contact corrections");
+  if (file === "index.json") {
+    for (const [group, [, version]] of Object.entries(revisions)) {
+      if (data[group + "Version"] !== version || !data[group]?.length) {
+        throw new Error("Missing corrections for " + version);
+      }
+    }
   }
   return createCatalog(data);
 }
@@ -124,8 +122,8 @@ function info(row) {
   const [label, serif, sans, initialFlags] = catalog.data.proofs[id];
   const sweep = catalog.edits.get(id), joint = catalog.joins.get(id);
   const { trial } = state;
-  const contact = catalog.contacts.get(id);
-  const flags = reviewFlags(initialFlags, trial, joint, contact);
+  const contact = catalog.contacts.get(id), spacing = catalog.spacing.get(id);
+  const flags = reviewFlags(initialFlags, trial, joint, contact, spacing);
   const gj = label.startsWith("GJ");
   const ref = typeof exception === "string" && !state.target ? 3 : 0;
   const { methods } = catalog.data;
@@ -143,25 +141,27 @@ function info(row) {
   const original = ref ? exception : label;
   let source = gj ? "デジタル庁" : "006.01";
   if (exception) source = ref ? "同じ入力 " + original : "対応図形 " + original;
-  const edit = { harai: sweep, joins: joint, contacts: contact }[trial];
+  const edit = { harai: sweep, joins: joint, contacts: contact, spacing }[trial];
   const face = gj ? "GJ追加明朝" : "IPAmj明朝";
   const sansNote = origins[methods[sans]].replace("Noto ", "Noto Sans ");
   const v5 = sweep ? revisionNote(sweep) : sansNote;
   const v6 = joint?.note ?? v5;
-  const current = contact?.note ?? v6;
+  const v7 = contact?.note ?? v6;
+  const current = spacing?.note ?? v7;
   let sources = [source, origins[methods[serif]].replace("Noto ", "Noto Serif "), current];
   if (trial === "harai") sources = [source, sansNote, revisionNote(sweep)];
   if (trial === "joins") sources = [source, v5, joint?.note ?? "変更なし"];
   if (trial === "contacts") sources = [source, v6, contact?.note ?? "変更なし"];
+  if (trial === "spacing") sources = [source, v7, spacing?.note ?? "変更なし"];
   return {
-    label, flags, ref, original, pair, annotations, edit, sweep, joint, contact, sources,
+    label, flags, ref, original, pair, annotations, edit, sweep, joint, contact, spacing, sources,
     names: trial ? [face, ...revisions[trial].map(v => "ゴシック " + v)] :
       [face, "文選試作明朝", "文選試作ゴシック"],
   };
 }
 
 function plate(row, index, zoom = false) {
-  const { label, flags, ref, original, names, sources, pair, annotations, edit, sweep, joint, contact } = info(row);
+  const { label, flags, ref, original, names, sources, pair, annotations, edit, sweep, joint, contact, spacing } = info(row);
   const { trial, mark } = state;
   const item = node("article", trial ? "record trial" : "record");
   const meta = node("header", "meta");
@@ -193,16 +193,15 @@ function plate(row, index, zoom = false) {
     item.append(node("p", "difference", "同じ入力のIPAmj明朝は " + row[3] + "、文選が参照した図形は " + label + "。"));
   }
   const overlay = zoom ? superpose : state.overlay;
-  // Fetch a previous version only if a column uses its outline. A single
-  // specimen can have independent entries in all three correction tables.
-  const need6 = trial === "joins" || trial === "contacts" || (!trial && !contact);
-  const need5 = trial === "harai" || trial === "joins" || (need6 && !joint);
-  const need7 = !trial || trial === "contacts";
-  const h = need5 && sweep ? specimen(sweep.index, "h") : null;
-  const j = need6 && joint ? specimen(joint.index, "j") : null;
-  const c = need7 && contact ? specimen(contact.index, "c") : null;
-  Promise.all([specimen(row[2]), h, j, c]).then(([base, v5, v6, v7]) => {
-    const paths = specimens(base, ref, trial, v5?.[0], v6?.[0], v7?.[0]);
+  // Resolve inheritance before fetching. A glyph may occur in multiple revisions.
+  const slot = (entry, prefix) => entry && { index: entry.index, prefix };
+  const columns = specimens([0, 1, 2, 3], ref, trial,
+    slot(sweep, "h"), slot(joint, "j"), slot(contact, "c"), slot(spacing, "s"));
+  const base = specimen(row[2]);
+  const pathsFor = col => typeof col === "number"
+    ? base.then(paths => paths[col])
+    : specimen(col.index, col.prefix).then(paths => paths[0]);
+  Promise.all(columns.map(pathsFor)).then(paths => {
     places.forEach((box, col) => {
       box.removeAttribute("aria-busy");
       const blank = !paths[col][0];
@@ -267,9 +266,15 @@ function moveDetail(step) {
 const explanations = {
   cursive: "資料に変体仮名とある7字と、形から選んだ154字です。",
   changes: "試作ゴシックでGJ追加明朝の曲線から引き直した9字です。",
+  spacing: "55字で隣の画との間を空け、前回の61字のうち58字で線幅や小さな点、囲みを調整しました。字を押すと小さな見本も並びます。",
+  crowded: "横画や点が隣の画とつながっていた55字です。青い丸を表示して原字と見比べられます。",
+  dense: "55字のうち、特に接触が多かった20字です。四点や「人」の間の空きに注目してください。",
+  smalltype: "0.007を24ピクセルで表示したときに、画や囲みがつぶれた5字です。GJ000495の下の四点と、GJ003537の「目」の下の横画に注目してください。",
+  fine: "1ピクセルより細かく表示位置をずらすと、点や囲みがつぶれた16字です。「重ねる」で輪郭の微調整を確認できます。",
+  weight: "前回引き直した字のうち37字で、画の間隔を保ちながら、細く見えた払い、点、縦画などを調整しました。",
   contacts: "原字では離れていた点や横画、囲みの内側に注目してください。文字を押すと小さいサイズも見られます。",
   priority: "従来の要確認に入らず、描画の大きさや位置を変えても接触が続いた39字です。",
-  check: "試作ゴシック0.007で線や囲みが消えた可能性を機械的に抽出しました。重ねてご確認ください。",
+  check: "試作ゴシック0.008で線や囲みが消えた可能性を機械的に抽出しました。重ねてご確認ください。",
   marks: "符号の右に、元の文字と濁点・半濁点の組を示します。",
   defaults: "同じ入力の字形と、文選に対応する図形を切り替えられます。",
 };
@@ -283,7 +288,7 @@ function syncControls() {
   $("pair").setAttribute("aria-pressed", state.pair);
   const { trial } = state;
   $("comparison").value = trial;
-  $("version-note").textContent = trial ? "試作ゴシックの修正前後を並べます。" : "試作明朝0.004とゴシック0.007を並べます。";
+  $("version-note").textContent = trial ? "試作ゴシックの修正前後を並べます。" : "試作明朝0.004とゴシック0.008を並べます。";
   $("mark-choice").hidden = !trial;
   $("mark-label").textContent = trial === "harai" ? "左払いに印" : "修正箇所に印";
   $("mark").checked = state.mark;

@@ -6,9 +6,10 @@ import json
 import shutil
 
 import freetype as ft
+from fontTools.ttLib import TTFont
+
 from bunsen_gothic.gothic_quality import render
 from bunsen_gothic.proof_metrics import losses
-from fontTools.ttLib import TTFont
 from noto_parts import check, sha
 
 from ..__main__ import archive
@@ -40,10 +41,15 @@ def append_sheets(file, sheets, edits, flags, kind, version):
         index.get("haraiVersion") == "0.005" and index.get("harai"),
         "Missing 0.005 comparison",
     )
-    if kind == "contacts":
+    if kind in ("contacts", "spacing"):
         check(
             index.get("joinsVersion") == "0.006" and index.get("joins"),
             "Missing 0.006 comparison",
+        )
+    if kind == "spacing":
+        check(
+            index.get("contactsVersion") == "0.007" and index.get("contacts"),
+            "Missing 0.007 comparison",
         )
     cells = {cp: i for cp, vs, i, *_ in index["rows"] if not vs}
     rows = []
@@ -59,7 +65,9 @@ def append_sheets(file, sheets, edits, flags, kind, version):
                     name == label
                     and index["methods"][method] == "gj-proof"
                     and not previous & 3
-                    and (kind == "contacts" or not flags[label] & ~previous),
+                    and (
+                        kind in ("contacts", "spacing") or not flags[label] & ~previous
+                    ),
                     f"Unrecognised or regressed specimen {label}",
                 )
                 d, width = path(glyphs, f["glyf"], f.getGlyphName(entry["gid"]))
@@ -68,6 +76,8 @@ def append_sheets(file, sheets, edits, flags, kind, version):
                 rows.append([i, entry["marks"], entry["note"], flags[label]])
                 if kind == "contacts":
                     rows[-1].append(entry["priority"])
+                elif kind == "spacing":
+                    rows[-1].append(entry["group"])
             write_revision(sheets / f"{kind[0]}{start // size}.svg", paths)
     index[kind + "Version"] = version
     index[kind] = rows

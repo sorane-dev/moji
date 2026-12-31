@@ -16,9 +16,9 @@ LEDGER_SHA = "2c5c796433028e211ffcb3f619ac4b78acabd1af1c1bf117eb471a6ba28b0734"
 CURVES_SHA = "87a84bb6cc6248c99b7fc3e914c20670877a32288f54caceb8c884dc65eec03e"
 
 
-def recipes():
-    table, file = ROOT / "contacts.tsv", ROOT / "drawings.json"
-    check(sha(table) == LEDGER_SHA and sha(file) == CURVES_SHA, "Unreviewed drawings")
+def read_drawings(table, file, ledger_sha, curves_sha, *, total, priority):
+    """Read a reviewed set of strokes and its inspection coordinates."""
+    check(sha(table) == ledger_sha and sha(file) == curves_sha, "Unreviewed drawings")
     curves = json.loads(file.read_text(encoding="utf8"))
     edits = {}
     for row in tsv(table):
@@ -56,9 +56,25 @@ def recipes():
             "marks": marks,
             "note": row["note"],
         }
+        if "group" in row:
+            edits[label]["group"] = row["group"]
     check(
-        not curves and len({row["cp"] for row in edits.values()}) == len(edits) == 61,
+        not curves
+        and len({row["cp"] for row in edits.values()}) == len(edits) == total,
         "Unexpected drawing set",
     )
-    check(sum(row["priority"] for row in edits.values()) == 39, "Wrong priority set")
+    check(
+        sum(row["priority"] for row in edits.values()) == priority, "Wrong priority set"
+    )
     return edits
+
+
+def recipes():
+    return read_drawings(
+        ROOT / "contacts.tsv",
+        ROOT / "drawings.json",
+        LEDGER_SHA,
+        CURVES_SHA,
+        total=61,
+        priority=39,
+    )

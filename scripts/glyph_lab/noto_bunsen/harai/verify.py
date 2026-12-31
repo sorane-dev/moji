@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from copy import copy
 from itertools import pairwise
 
 from fontTools.ttLib import TTFont
@@ -23,11 +24,32 @@ def glyph_bytes(font):
         yield glyf[a:b]
 
 
+def verify_right_edge(before, after):
+    """A redrawn overhang can bring the rightmost outline back inside the em."""
+    old = before["hhea"]
+    derived = copy(old)
+    derived.recalc(after)
+    check(
+        derived.advanceWidthMax == old.advanceWidthMax
+        and derived.minLeftSideBearing == old.minLeftSideBearing
+        and vars(derived) == vars(after["hhea"]),
+        "Unexpected hhea change",
+    )
+    check(
+        after["head"].xMax
+        == max(g.xMax for g in after["glyf"].glyphs.values() if g.numberOfContours),
+        "Incorrect rightmost bound",
+    )
+
+
 def verify_face(a, b, expected):
     tags = set(a.reader.keys())
     check(tags == set(b.reader.keys()), "Changed table list")
     for tag in tags - {"head", "name", "hmtx", "vmtx", "loca", "glyf"}:
-        check(a.reader[tag] == b.reader[tag], f"Changed {tag} table")
+        if tag == "hhea" and expected and a.reader[tag] != b.reader[tag]:
+            verify_right_edge(a, b)
+        else:
+            check(a.reader[tag] == b.reader[tag], f"Changed {tag} table")
     order = a.getGlyphOrder()
     check(order == b.getGlyphOrder(), "Changed glyph order")
     check(not protected(a).intersection(expected), "Edited a component")

@@ -131,6 +131,31 @@ test("the contact review includes previous corrections and only the selected war
   }
 });
 
+test("spacing uses the previous outline and preserves historical comparisons", () => {
+  const cells = ["original", "serif", "v4", "other"];
+  const versions = ["v5", "v6", "v7", "v8"];
+  assert.deepEqual(specimens(cells, 3, "", ...versions), ["other", "serif", "v8"]);
+  assert.deepEqual(specimens(cells, 0, "contacts", ...versions), ["original", "v6", "v7"]);
+  assert.deepEqual(specimens(cells, 0, "spacing", ...versions), ["original", "v7", "v8"]);
+  for (const [a, b, c] of [["v5", "v6"], ["v5"], [], [null, null, "v7"]]) {
+    const old = c ?? b ?? a ?? "v4";
+    assert.deepEqual(specimens(cells, 0, "spacing", a, b, c), ["original", old, old]);
+    assert.deepEqual(specimens(cells, 3, "spacing", a, b, c, "v8"), ["other", old, "v8"]);
+  }
+  for (const group of ["spacing", "crowded", "dense", "smalltype", "weight", "fine"]) {
+    assert.equal(readState("#" + group).trial, "spacing");
+    for (const suffix of ["", "&mark=1&overlay=1", "&spacing=0", "&contacts=1", "&joins=1"]) {
+      const state = readState("#" + group + suffix);
+      assert.deepEqual(readState(writeState(state)), state);
+    }
+  }
+  const flags = [{ flags: 4 }, { flags: 8 }, { flags: 0 }];
+  assert.equal(reviewFlags(16, "contacts", ...flags), 8);
+  assert.equal(reviewFlags(16, "spacing", ...flags), 0);
+  assert.equal(reviewFlags(16, "", ...flags), 0);
+  assert.equal(reviewFlags(16, "", null, null, { flags: 8 }), 8);
+});
+
 test("page runs without local fonts, inline scripting or local HTML injection", () => {
   const html = read("index.html");
   assert.match(read("../index.html"), /href="study\/index.html"/);
@@ -148,8 +173,9 @@ if (process.env.TEST_STUDY_DATA === "1") {
   const first = createCatalog(JSON.parse(read("data/first.json")));
   test("complete search index and first page agree", () => {
     assert.deepEqual(Object.fromEntries(Object.entries(full.groups).map(([k,v]) => [k, v.length])), {
-      picks: 6, contacts: 61, priority: 39, joins: 170, harai: 20528, changes: 9, kana: 286, cursive: 161, marks: 177, sans: 489, serif: 549,
-      check: 92, gj: 9420, mj: 64992, variants: 11482, defaults: 122,
+      picks: 6, spacing: 113, crowded: 55, dense: 20, smalltype: 5, weight: 37, fine: 16,
+      contacts: 61, priority: 39, joins: 170, harai: 20528, changes: 9, kana: 286, cursive: 161, marks: 177, sans: 489, serif: 549,
+      check: 88, gj: 9420, mj: 64992, variants: 11482, defaults: 122,
     });
     assert.equal(data.rows.length, 85894);
     assert.deepEqual(first.groups.picks, full.groups.picks);
@@ -201,6 +227,43 @@ if (process.env.TEST_STUDY_DATA === "1") {
       }
     }
   });
+  test("0.008 has 55 new drawings and 58 revisions to the preceding contact proof", () => {
+    assert.equal(data.spacingVersion, "0.008");
+    assert.ok(read("data/NOTICE-0.008.txt").includes("Study Sans 0.008"));
+    const labels = rows => rows.map(r => data.proofs[r[2]][0]);
+    const changed = labels(full.groups.spacing);
+    assert.equal(data.spacing.length, new Set(changed).size);
+    assert.deepEqual(changed.slice(0, 3), ["GJ007466", "GJ000539", "GJ007634"]);
+    assert.deepEqual(full.groups.dense, full.groups.crowded.slice(0, 20));
+    assert.deepEqual(full.groups.spacing, [...full.groups.crowded, ...full.groups.smalltype, ...full.groups.weight, ...full.groups.fine]);
+    assert.deepEqual(labels(full.groups.smalltype), ["GJ000224", "GJ000495", "GJ003537", "GJ006455", "GJ007180"]);
+    const flagged = new Set(full.groups.check.map(r => r[2]));
+    const warnings = {};
+    for (let start = 0; start < data.spacing.length; start += data.size) {
+      const sheet = read("data/s" + start / data.size + ".svg");
+      const rows = sheet.split('<g id="r').slice(1);
+      assert.equal(rows.length, Math.min(data.size, data.spacing.length - start));
+      for (const [offset, cell] of rows.entries()) {
+        const index = start + offset;
+        const [id, tips, note, flags, group] = data.spacing[index];
+        assert.equal(full.groups.spacing[index][2], id);
+        assert.equal(full.search(changed[index]).results[0][2], id);
+        assert.equal(data.methods[data.proofs[id][2]], "gj-proof");
+        assert.equal(data.proofs[id][3] & 3, 0);
+        assert.deepEqual(full.spacing.get(id), { index, tips, note, flags, group });
+        assert.equal(full.contacts.has(id), ["smalltype", "weight", "fine"].includes(group));
+        assert.equal(flagged.has(id), !!flags);
+        if (flags) warnings[changed[index]] = flags;
+        assert.ok(tips.length && tips.every(t => t.length === 2 &&
+          t.every(x => Number.isInteger(x) && x >= 0 && x <= 1000)));
+        assert.ok(note && cell.startsWith(offset + '" '));
+        assert.equal(cell.split("<path ").length, 2);
+        assert.match(cell, /<path transform="translate\(0 3605\) scale\(1 -1\)" d="M/);
+        assert.doesNotMatch(cell, /NaN|Infinity/);
+      }
+    }
+    assert.deepEqual(warnings, { GJ000539: 16, GJ007395: 16, GJ006455: 16, GJ007422: 8, GJ003803: 8, GJ008604: 16 });
+  });
   test("0.007 drawings, priorities and the five counter warnings refer to the saved GJ cells", () => {
     assert.equal(data.contactsVersion, "0.007");
     assert.ok(read("data/NOTICE-0.007.txt").includes("Study Sans 0.007"));
@@ -228,7 +291,7 @@ if (process.env.TEST_STUDY_DATA === "1") {
           priorityIDs.push(id);
         }
         if (flags) warnings[labels[index]] = flags;
-        assert.equal(flagged.has(id), !!flags);
+        assert.equal(flagged.has(id), !!(full.spacing.get(id)?.flags ?? flags));
         assert.ok(tips.length && tips.every(t => t.length === 2 &&
           t.every(x => Number.isInteger(x) && x >= 0 && x <= 1000)));
         assert.ok(note && group.startsWith(offset + '" '));
@@ -263,7 +326,7 @@ if (process.env.TEST_STUDY_DATA === "1") {
         assert.equal(data.methods[data.proofs[id][2]], "gj-proof");
         assert.equal(data.proofs[id][3] & 3, 0);
         assert.equal(flags & ~data.proofs[id][3], 0);
-        assert.equal(flagged.has(id), !!(full.contacts.get(id)?.flags ?? flags));
+        assert.equal(flagged.has(id), !!(full.spacing.get(id)?.flags ?? full.contacts.get(id)?.flags ?? flags));
         assert.deepEqual(full.joins.get(id), { index, tips, note, flags });
         assert.ok(tips.length && tips.every(t => t.length === 2 &&
           t.every(x => Number.isInteger(x) && x >= 0 && x <= 1000)));
