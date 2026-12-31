@@ -41,13 +41,13 @@ repository = "https://github.com/sorane-dev/moji"
 unsafe_code = "forbid"
 
 [workspace.dependencies]
-moji-kage-format = { path = "crates/moji-kage-format", default-features = false }
-moji-kage-engine = { path = "crates/moji-kage-engine", default-features = false }
-moji-kage-font = { path = "crates/moji-kage-font" }
-moji-kage-eval = { path = "crates/moji-kage-eval" }
-moji-glyph-io = { path = "crates/moji-glyph-io", default-features = false }
-moji-kage-ai = { path = "crates/moji-kage-ai", default-features = false }
-moji-search-core = { path = "crates/moji-search-core" }
+moji-kage-format = { version = "0.1.0", path = "crates/moji-kage-format", default-features = false }
+moji-kage-engine = { version = "0.1.0", path = "crates/moji-kage-engine", default-features = false }
+moji-kage-font = { version = "0.1.0", path = "crates/moji-kage-font" }
+moji-kage-eval = { version = "0.1.0", path = "crates/moji-kage-eval" }
+moji-glyph-io = { version = "0.1.0", path = "crates/moji-glyph-io", default-features = false }
+moji-kage-ai = { version = "0.1.0", path = "crates/moji-kage-ai", default-features = false }
+moji-search-core = { version = "0.1.0", path = "crates/moji-search-core" }
 
 kurbo = "0.13.1"
 read-fonts = "0.47.0"

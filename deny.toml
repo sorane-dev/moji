@@ -9,7 +9,9 @@ no-default-features = false
 version = 2
 yanked = "deny"
 # Any temporary ignore MUST include `(expires: YYYY-MM-DD)` <= 90 days from review in `reason`.
-ignore = []
+ignore = [
+  { id = "RUSTSEC-2026-0192", reason = "Informational unmaintained advisory for ttf-parser 0.25.1 (no patched release) (expires: 2027-03-31)" },
+]
 
 [licenses]
 version = 2
