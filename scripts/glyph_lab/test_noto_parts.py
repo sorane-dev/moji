@@ -20,6 +20,7 @@ from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from noto_bunsen import (
     audit,
+    contacts,
     donors,
     geometry,
     gj_check,
@@ -29,6 +30,8 @@ from noto_bunsen import (
     static,
     supplements,
 )
+from noto_bunsen.contacts import audit as contact_audit
+from noto_bunsen.contacts import checks as contact_checks
 from noto_bunsen.harai import build as sweeps
 from noto_bunsen.harai import curves, measure
 from noto_bunsen.harai import parts as radicals
@@ -43,6 +46,105 @@ def square(x):
         *(("lineTo", (p,)) for p in pts[1:]),
         ("closePath", ()),
     ]
+
+
+class StrokeContacts(unittest.TestCase):
+    def test_reviewed_contacts(self):
+        edits = contacts.recipes()
+        self.assertEqual(len(edits), 61)
+        self.assertEqual(sum(e["priority"] for e in edits.values()), 39)
+        self.assertLessEqual(contact_checks.DETAILS.keys(), edits.keys())
+        self.assertEqual(len(edits.keys() & recipes().keys()), 12)
+        for label, row in edits.items():
+            with self.subTest(label=label):
+                self.assertEqual(gj_check.sample(label), "other")
+                self.assertEqual(len(row["probes"]), 3)
+                glyph = outline(SimpleNamespace(numberOfContours=1), row["drawing"])
+                verify_geometry(glyph)
+
+    def test_saved_drawings_at_text_and_proof_sizes(self):
+        edits = contacts.recipes()
+        font = geometry.tiny_face(
+            [
+                outline(SimpleNamespace(numberOfContours=1), row["drawing"])
+                for row in edits.values()
+            ]
+        )
+        for gid, (label, entry) in enumerate(edits.items(), 1):
+            for size in (27, 40, 256):
+                mask = contact_checks.render(
+                    font, gid, size, baseline=round(0.88 * size)
+                )
+                self.assertEqual(sweeps.components(mask), entry["regions"], label)
+                if size >= 40:
+                    contact_checks.check_details(label, mask, label)
+                    self.assertEqual(
+                        contact_checks.runs(mask, entry["probes"]),
+                        [n for _, _, n in entry["probes"]],
+                        label,
+                    )
+
+    def test_selection_is_independent_of_existing_warnings(self):
+        def row(label, ink, white, sample="other", warning="0"):
+            return {
+                "id": label,
+                "sample": sample,
+                "ink_delta": str(ink),
+                "counter_delta": str(white),
+                "ink_lost": warning,
+                "counter_lost": "0",
+                "counter_merged": "0",
+            }
+
+        rows = [
+            row("a", -5, 0),
+            row("b", 0, 4, warning="1"),
+            row("c", -4, 3),
+            row("d", -9, 9, sample="visual"),
+        ]
+        self.assertEqual(set(contact_audit.candidates(rows)), {"a", "b"})
+        self.assertFalse(contact_audit.priority(None, None, rows[1]))
+
+    def test_both_axes_and_partial_strokes(self):
+        mask = np.zeros((1000, 1000), dtype=np.uint8)
+        mask[180:225, 300:800] = 255
+        mask[300:345, 300:800] = 255
+        self.assertEqual(
+            contact_checks.runs(mask, [("x", 441, 2), ("y", 198, 1)]), [2, 1]
+        )
+        for label in ("GJ000355", "GJ000495"):
+            # A diagonal reaching only the crossing below the tip must fail.
+            mask.fill(0)
+            mask[710:750, 450:590] = 255
+            with self.assertRaisesRegex(ValueError, "x="):
+                contact_checks.check_details(label, mask, label)
+            mask[653:674, 490:540] = 255
+            contact_checks.check_details(label, mask, label)
+
+    def test_short_right_strokes_must_reach_below_the_fork(self):
+        label = "GJ008604"
+        mask = np.zeros((1000, 1000), dtype=np.uint8)
+        for x in (150, 300):
+            mask[220:265, x : x + 35] = 255
+            mask[405:473, x : x + 35] = 255
+            mask[435:469, x + 74 : x + 110] = 255
+        contact_checks.check_details(label, mask, label)
+        mask[447:468, 210:265] = 0
+        with self.assertRaisesRegex(ValueError, "y=451"):
+            contact_checks.check_details(label, mask, label)
+
+    def test_grass_radical_and_seven_bars(self):
+        mask = np.zeros((1000, 1000), dtype=np.uint8)
+        for y in range(190, 660, 70):
+            mask[y : y + 27, 290:790] = 255
+        label = "GJ007422"
+        contact_checks.check_details(label, mask, label)
+        mask[80:114, 350:481] = 255
+        with self.assertRaisesRegex(ValueError, "x=445"):
+            contact_checks.check_details(label, mask, label)
+        mask[:220] = 0
+        with self.assertRaisesRegex(ValueError, "x=413"):
+            contact_checks.check_details(label, mask, label)
 
 
 class StrokeJoins(unittest.TestCase):

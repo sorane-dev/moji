@@ -1,4 +1,4 @@
-import { categories, code, createCatalog, defaultTrial, inkMargins, origins, readState, revisions, specimens, writeState } from "./catalog.mjs";
+import { categories, code, createCatalog, defaultTrial, inkMargins, origins, readState, reviewFlags, revisions, specimens, writeState } from "./catalog.mjs";
 
 const $ = id => document.getElementById(id);
 const all = selector => document.querySelectorAll(selector);
@@ -40,6 +40,9 @@ async function loadIndex(file) {
   }
   if (file === "index.json" && (data.joinsVersion !== "0.006" || !data.joins?.length)) {
     throw new Error("Missing GJ corrections");
+  }
+  if (file === "index.json" && (data.contactsVersion !== "0.007" || !data.contacts?.length)) {
+    throw new Error("Missing contact corrections");
   }
   return createCatalog(data);
 }
@@ -121,7 +124,8 @@ function info(row) {
   const [label, serif, sans, initialFlags] = catalog.data.proofs[id];
   const sweep = catalog.edits.get(id), joint = catalog.joins.get(id);
   const { trial } = state;
-  const flags = trial === "harai" ? initialFlags : (joint?.flags ?? initialFlags);
+  const contact = catalog.contacts.get(id);
+  const flags = reviewFlags(initialFlags, trial, joint, contact);
   const gj = label.startsWith("GJ");
   const ref = typeof exception === "string" && !state.target ? 3 : 0;
   const { methods } = catalog.data;
@@ -139,23 +143,25 @@ function info(row) {
   const original = ref ? exception : label;
   let source = gj ? "デジタル庁" : "006.01";
   if (exception) source = ref ? "同じ入力 " + original : "対応図形 " + original;
-  const edit = trial === "harai" ? sweep : joint;
+  const edit = { harai: sweep, joins: joint, contacts: contact }[trial];
   const face = gj ? "GJ追加明朝" : "IPAmj明朝";
   const sansNote = origins[methods[sans]].replace("Noto ", "Noto Sans ");
   const v5 = sweep ? revisionNote(sweep) : sansNote;
-  const current = joint?.note ?? v5;
+  const v6 = joint?.note ?? v5;
+  const current = contact?.note ?? v6;
   let sources = [source, origins[methods[serif]].replace("Noto ", "Noto Serif "), current];
   if (trial === "harai") sources = [source, sansNote, revisionNote(sweep)];
   if (trial === "joins") sources = [source, v5, joint?.note ?? "変更なし"];
+  if (trial === "contacts") sources = [source, v6, contact?.note ?? "変更なし"];
   return {
-    label, flags, ref, original, pair, annotations, edit, sweep, joint, sources,
+    label, flags, ref, original, pair, annotations, edit, sweep, joint, contact, sources,
     names: trial ? [face, ...revisions[trial].map(v => "ゴシック " + v)] :
       [face, "文選試作明朝", "文選試作ゴシック"],
   };
 }
 
 function plate(row, index, zoom = false) {
-  const { label, flags, ref, original, names, sources, pair, annotations, edit, sweep, joint } = info(row);
+  const { label, flags, ref, original, names, sources, pair, annotations, edit, sweep, joint, contact } = info(row);
   const { trial, mark } = state;
   const item = node("article", trial ? "record trial" : "record");
   const meta = node("header", "meta");
@@ -187,10 +193,16 @@ function plate(row, index, zoom = false) {
     item.append(node("p", "difference", "同じ入力のIPAmj明朝は " + row[3] + "、文選が参照した図形は " + label + "。"));
   }
   const overlay = zoom ? superpose : state.overlay;
-  const previous = sweep && (trial || !joint) ? specimen(sweep.index, "h") : null;
-  const current = joint && trial !== "harai" ? specimen(joint.index, "j") : null;
-  Promise.all([specimen(row[2]), previous, current]).then(([base, v5, v6]) => {
-    const paths = specimens(base, ref, trial, v5?.[0], v6?.[0]);
+  // Fetch a previous version only if a column uses its outline. A single
+  // specimen can have independent entries in all three correction tables.
+  const need6 = trial === "joins" || trial === "contacts" || (!trial && !contact);
+  const need5 = trial === "harai" || trial === "joins" || (need6 && !joint);
+  const need7 = !trial || trial === "contacts";
+  const h = need5 && sweep ? specimen(sweep.index, "h") : null;
+  const j = need6 && joint ? specimen(joint.index, "j") : null;
+  const c = need7 && contact ? specimen(contact.index, "c") : null;
+  Promise.all([specimen(row[2]), h, j, c]).then(([base, v5, v6, v7]) => {
+    const paths = specimens(base, ref, trial, v5?.[0], v6?.[0], v7?.[0]);
     places.forEach((box, col) => {
       box.removeAttribute("aria-busy");
       const blank = !paths[col][0];
@@ -255,7 +267,9 @@ function moveDetail(step) {
 const explanations = {
   cursive: "資料に変体仮名とある7字と、形から選んだ154字です。",
   changes: "試作ゴシックでGJ追加明朝の曲線から引き直した9字です。",
-  check: "試作ゴシック0.006で線や囲みが消えた可能性を機械的に抽出しました。重ねてご確認ください。",
+  contacts: "原字では離れていた点や横画、囲みの内側に注目してください。文字を押すと小さいサイズも見られます。",
+  priority: "従来の要確認に入らず、描画の大きさや位置を変えても接触が続いた39字です。",
+  check: "試作ゴシック0.007で線や囲みが消えた可能性を機械的に抽出しました。重ねてご確認ください。",
   marks: "符号の右に、元の文字と濁点・半濁点の組を示します。",
   defaults: "同じ入力の字形と、文選に対応する図形を切り替えられます。",
 };
@@ -269,7 +283,7 @@ function syncControls() {
   $("pair").setAttribute("aria-pressed", state.pair);
   const { trial } = state;
   $("comparison").value = trial;
-  $("version-note").textContent = trial ? "試作ゴシックの修正前後を並べます。" : "試作明朝0.004とゴシック0.006を並べます。";
+  $("version-note").textContent = trial ? "試作ゴシックの修正前後を並べます。" : "試作明朝0.004とゴシック0.007を並べます。";
   $("mark-choice").hidden = !trial;
   $("mark-label").textContent = trial === "harai" ? "左払いに印" : "修正箇所に印";
   $("mark").checked = state.mark;
@@ -305,7 +319,7 @@ function render() {
   const help = [];
   if (state.trial) {
     const [before, after] = revisions[state.trial];
-    const active = state.trial === "harai" ? catalog.edits : catalog.joins;
+    const active = state.trial === "harai" ? catalog.edits : catalog[state.trial];
     help.push("原字とゴシックの修正前（" + before + "）・修正後（" + after + "）を並べています。" +
       (state.overlay ? "右欄に新旧を重ねています。" : "「重ねる」で新旧の差を確認できます。"));
     if (!results.slice(begin, end).some(r => active.has(r[2])) && total) {
@@ -404,6 +418,13 @@ $("share").onclick = async () => {
     window.prompt("この比較リンクをコピーしてください", url);
   }
 };
+for (const link of all('#notes a[href^="#"]')) {
+  link.onclick = event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    update(readState(link.hash), { top: true });
+  };
+}
 $("close").onclick = () => $("zoom").close();
 $("zoom").onclick = e => { if (e.target === $("zoom")) $("zoom").close(); };
 $("prior").onclick = () => moveDetail(-1);
