@@ -65,7 +65,7 @@ jobs:
       - name: Supply-chain and license policy check
         run: |
           cargo deny check
-          cargo deny --manifest-path preview/Cargo.toml -c deny.toml check
+          cargo deny check --config deny.toml --manifest-path preview/Cargo.toml
 
       - name: Run workspace & WASM Clippy
         run: |
