@@ -25,3 +25,6 @@ tiny-skia = { workspace = true, optional = true }
 [build-dependencies]
 serde.workspace = true
 serde_json.workspace = true
+
+[lints]
+workspace = true

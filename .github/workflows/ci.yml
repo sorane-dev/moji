@@ -18,6 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
@@ -28,7 +30,7 @@ jobs:
           # The audit forks workers after rendering. Keep OpenCV single-threaded across fork.
           OPENCV_FOR_THREADS_NUM: '1'
         run: |
-          python -m pip install -r scripts/glyph_lab/requirements-replay.txt
+          python -m pip install --require-hashes -r scripts/glyph_lab/requirements-replay.txt
           python -m unittest discover -s scripts/glyph_lab/bunsen_gothic -v
       - name: Test the Mincho movement ledger, version promotion and preview packages
         run: |
@@ -44,15 +46,26 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Setup Rust toolchain (with wasm32 target)
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           targets: wasm32-unknown-unknown
           components: clippy
 
       - name: Rust cache
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - uses: taiki-e/install-action@b36b4e6350e00acc48a8ae693c5e5a637a0b4786 # v2.91.11
+        with:
+          tool: cargo-deny
+
+      - name: Supply-chain and license policy check
+        run: |
+          cargo deny check
+          cargo deny --manifest-path preview/Cargo.toml check -c deny.toml
 
       - name: Run workspace & WASM Clippy
         run: |
@@ -85,7 +98,7 @@ jobs:
           cargo check --locked --manifest-path preview/Cargo.toml --target wasm32-unknown-unknown --features editorial-preview
 
       - name: Install Trunk & wasm-bindgen-cli
-        uses: taiki-e/install-action@v2
+        uses: taiki-e/install-action@b36b4e6350e00acc48a8ae693c5e5a637a0b4786 # v2.91.11
         with:
           tool: trunk@0.22.2,wasm-bindgen-cli@0.2.130
 

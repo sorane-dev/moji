@@ -31,3 +31,6 @@ wasm-bindgen = { workspace = true, optional = true }
 [[bin]]
 name = "handwriting"
 required-features = ["handwriting-cli"]
+
+[lints]
+workspace = true

@@ -37,6 +37,9 @@ edition = "2024"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/sorane-dev/moji"
 
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
 [workspace.dependencies]
 moji-kage-format = { path = "crates/moji-kage-format", default-features = false }
 moji-kage-engine = { path = "crates/moji-kage-engine", default-features = false }

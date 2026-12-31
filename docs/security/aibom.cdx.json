@@ -1,0 +1,51 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "name": "moji",
+      "version": "0.1.0",
+      "description": "Kanji search MCP server and local Burn glyph synthesis models."
+    }
+  },
+  "components": [
+    {
+      "bom-ref": "moji-ai-kage-model",
+      "type": "machine-learning-model",
+      "name": "moji-kage-ai local glyph model",
+      "evidence": {
+        "occurrences": [
+          { "location": "crates/moji-kage-ai/src/lib.rs" }
+        ]
+      },
+      "properties": [
+        { "name": "sorane:ai:surface", "value": "local-inference" },
+        { "name": "sorane:ai:execution-mode", "value": "local-only" },
+        { "name": "sorane:ai:zdr-enforced", "value": "true" },
+        { "name": "sorane:ai:data-classification-ceiling", "value": "PUBLIC" },
+        { "name": "sorane:ai:human-approval-required", "value": "false" },
+        { "name": "sorane:ai:disclosure-required", "value": "true" }
+      ]
+    },
+    {
+      "bom-ref": "moji-ai-mcp-server",
+      "type": "application",
+      "name": "moji-search read-only MCP server",
+      "evidence": {
+        "occurrences": [
+          { "location": "preview/src/mcp.rs" }
+        ]
+      },
+      "properties": [
+        { "name": "sorane:ai:surface", "value": "mcp-server" },
+        { "name": "sorane:ai:execution-mode", "value": "local-only" },
+        { "name": "sorane:ai:zdr-enforced", "value": "true" },
+        { "name": "sorane:ai:data-classification-ceiling", "value": "PUBLIC" },
+        { "name": "sorane:ai:human-approval-required", "value": "false" },
+        { "name": "sorane:ai:disclosure-required", "value": "true" }
+      ]
+    }
+  ]
+}

@@ -323,3 +323,67 @@ test("brush preview uses the middle radius and enforces the editable data contra
   curve.end.x=Infinity;
   assert.ok(!validBrush(brush));
 });
+
+test("TTLs are tightened, Sec-Fetch-Site is enforced, OIDC Bearer works, and global headers are set", async () => {
+  const { send, KAGE_REVIEWS } = setup();
+  const invRes = await send("a", "invite", { name: "shortlived" });
+  const invJson = await invRes.json();
+  assert.equal(invJson.expires_in, 1800);
+  const loginRes = await send("", "login", { code: invJson.token });
+  assert.match(loginRes.headers.get("Set-Cookie") ?? "", /Max-Age=86400\b/);
+  assert.equal(loginRes.headers.get("X-Frame-Options"), "DENY");
+  assert.match(loginRes.headers.get("Strict-Transport-Security") ?? "", /preload/);
+  const keyJson = await (await send("b", "key", {})).json();
+  assert.equal(keyJson.expires_in, 900);
+  assert.equal((await send("a", "save", { review: fixture() }, { "Sec-Fetch-Site": "cross-site" })).status, 403);
+
+  const kp = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const jwk = { ...(await crypto.subtle.exportKey("jwk", kp.publicKey)), kid: "k1", alg: "ES256", use: "sig" };
+  const b64u = bytes => Buffer.from(bytes).toString("base64url");
+  const sign = async claims => {
+    const inp = `${b64u(JSON.stringify({ alg: "ES256", kid: "k1" }))}.${b64u(JSON.stringify(claims))}`;
+    const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, kp.privateKey, new TextEncoder().encode(inp));
+    return `${inp}.${b64u(new Uint8Array(sig))}`;
+  };
+  const now = Math.floor(Date.now() / 1000);
+  const oidcEnv = {
+    KAGE_REVIEWS,
+    OIDC_ISSUER: "https://auth.mikaki.org",
+    OIDC_AUDIENCE: "https://moji.sorane.dev/mcp",
+    OIDC_JWKS: JSON.stringify({ keys: [jwk] }),
+    DISABLE_STATIC_TOKENS: "true",
+  };
+  const mcpCall = (auth, body = { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }) =>
+    worker.fetch(new Request(origin + "/mcp", {
+      method: "POST",
+      headers: { Origin: origin, "Content-Type": "application/json", Authorization: auth },
+      body: JSON.stringify(body),
+    }), oidcEnv);
+
+  // Static token rejected when DISABLE_STATIC_TOKENS=true.
+  assert.equal((await mcpCall("Bearer " + keyJson.token)).status, 401);
+  // Long-lived JWT rejected.
+  const longJwt = await sign({ iss: oidcEnv.OIDC_ISSUER, aud: oidcEnv.OIDC_AUDIENCE, sub: "b", iat: now, exp: now + 3600, amr: ["webauthn"] });
+  assert.equal((await mcpCall("Bearer " + longJwt)).status, 401);
+  // Missing phishing-resistant MFA rejected.
+  const noMfaJwt = await sign({ iss: oidcEnv.OIDC_ISSUER, aud: oidcEnv.OIDC_AUDIENCE, sub: "b", iat: now, exp: now + 600, amr: ["pwd"] });
+  assert.equal((await mcpCall("Bearer " + noMfaJwt)).status, 401);
+  // Valid short-lived WebAuthn JWT succeeds.
+  const validJwt = await sign({ iss: oidcEnv.OIDC_ISSUER, aud: oidcEnv.OIDC_AUDIENCE, sub: "b", iat: now, exp: now + 600, amr: ["webauthn"], scope: "moji:propose" });
+  const ok = await mcpCall("Bearer " + validJwt);
+  assert.equal(ok.status, 200);
+  const okJson = await ok.json();
+  assert.ok(Array.isArray(okJson.result.tools));
+
+  // Global /* security headers block exists in site/public/_headers.
+  const headersText = readFileSync(new URL("public/_headers", import.meta.url), "utf8");
+  const globalBlock = headersText.split("\n\n")[0];
+  assert.ok(globalBlock.startsWith("/*\n"));
+  assert.match(globalBlock, /Strict-Transport-Security:.*preload/);
+  assert.match(globalBlock, /X-Content-Type-Options:\s*nosniff/);
+  assert.match(globalBlock, /Referrer-Policy:\s*no-referrer/);
+  assert.match(globalBlock, /Permissions-Policy:/);
+  assert.match(globalBlock, /X-Frame-Options:\s*DENY/);
+  assert.match(globalBlock, /Content-Security-Policy:/);
+  assert.ok(!globalBlock.includes("unsafe-inline"));
+});
