@@ -42,6 +42,7 @@ def append_sheets(file, sheets, edits, flags, kind, version, *, pixels=None):
         ("joins", "0.006"),
         ("contacts", "0.007"),
         ("spacing", "0.008"),
+        ("strokes", "0.009"),
     )
     for previous, revision in history:
         if previous == kind:
@@ -51,7 +52,13 @@ def append_sheets(file, sheets, edits, flags, kind, version, *, pixels=None):
             f"Missing {revision} comparison",
         )
     # Spacing already occupies s*.svg. Never overwrite an earlier sheet.
-    prefix = {"joins": "j", "contacts": "c", "spacing": "s", "strokes": "p"}[kind]
+    prefix = {
+        "joins": "j",
+        "contacts": "c",
+        "spacing": "s",
+        "strokes": "p",
+        "contours": "v",
+    }[kind]
     cells = {cp: i for cp, vs, i, *_ in index["rows"] if not vs}
     rows = []
     with TTFont(file, fontNumber=1, lazy=True) as f:
@@ -73,7 +80,7 @@ def append_sheets(file, sheets, edits, flags, kind, version, *, pixels=None):
                 check(width == EM and d.startswith("M"), f"Bad sheet cell {label}")
                 paths.append(d)
                 rows.append([i, entry["marks"], entry["note"], flags[label]])
-                if kind == "contacts":
+                if kind in ("contacts", "contours"):
                     rows[-1].append(entry["priority"])
                 elif kind in ("spacing", "strokes"):
                     rows[-1].append(entry["group"])

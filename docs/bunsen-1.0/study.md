@@ -1,7 +1,8 @@
 # 原字と文選試作の比較
 
-[比較ページ](https://moji.sorane.dev/bunsen/study/)では、文選試作明朝 0.004 と文選試作ゴシック 0.009 の標準 400 を原字と比較できる。[原字を横に並べる](https://moji.sorane.dev/bunsen/study/#pair)と、任意の 2 字を独立に見比べられる。
+[比較ページ](https://moji.sorane.dev/bunsen/study/)では、文選試作明朝 0.004 と文選試作ゴシック 0.010 の標準 400 を原字と比較できる。[原字を横に並べる](https://moji.sorane.dev/bunsen/study/#pair)と、任意の 2 字を独立に見比べられる。
 
+- [画の交差や囲みを引き直した 19 字](https://moji.sorane.dev/bunsen/study/#contours&mark=1&size=large)と[交差や切れ目を比べる 6 字](https://moji.sorane.dev/bunsen/study/#crossings&mark=1&size=large)
 - [GJ000255 と GJ000407 の横画](https://moji.sorane.dev/bunsen/study/#anchors&mark=1&size=large)と[横画、点、囲みを見直した 33 字](https://moji.sorane.dev/bunsen/study/#strokes&mark=1)
 - [画の間隔と線幅を見直した 113 字](https://moji.sorane.dev/bunsen/study/#spacing&mark=1&size=large)と[接触の多かった 20 字](https://moji.sorane.dev/bunsen/study/#dense&mark=1)
 - [画の接触を直した 61 字](https://moji.sorane.dev/bunsen/study/#contacts&mark=1)と[優先して調べた 39 字](https://moji.sorane.dev/bunsen/study/#priority&mark=1)
@@ -20,9 +21,26 @@ IPAmj 明朝を参照するのはこの見本の組版時だけ。試作の生�
 
 - 既定の図形が 122 字で異なる。「乂」を入力すると IPAmj の MJ006372 を表示する。文選が選んだ MJ006373 も切り替えて見られる。図形番号で検索するときはその図形に対応する異体字列を優先する。
 - IPAmj に直接割当のない互換用私用符号 10,411 件は `data/backward-compat-pup.json` の図形名を使う。8 件の異体字列も対応図形を表示する。この 8 件と既定形の違いは [references.tsv](../../scripts/glyph_lab/noto_bunsen/references.tsv) に記録した。明朝 RC 1 の cmap と format 14 を GID で同梱の `MJ/sources.tsv` の `original_name` に結び、IPAmj の同じ入力の図形名と比較した表である。
-- GJ の崩し字候補は資料に記載のある 7 字と、形を見て選んだ 154 字。試作ゴシック 0.009 で残った 58 字は、256 px で原字と比べたときに囲みの消失や合流が疑われる字。実際に誤字かどうかは原資料との照合が必要。
+- GJ の崩し字候補は資料に記載のある 7 字と、形を見て選んだ 154 字。試作ゴシック 0.010 で残った 58 字は、256 px で原字と比べたときに囲みの消失や合流が疑われる字。実際に誤字かどうかは原資料との照合が必要。
 
 見本は字送りの中心をそろえた SVG で、48 組ごとにまとめて読む。拡大や重ね表示ができる。縦組み、行の詰め、ヒントの効き方は対象外。一覧での比較条件は URL のフラグメントに保存する。文字や番号を入力すると端末内の索引で検索し、該当する SVG を取得する。「画素で比較」を押したときにだけ、その字の PNG を取得する。
+
+## 輪郭と囲みを比べる
+
+「輪郭と囲み」で GJ 追加明朝、ゴシック 0.009、0.010 を並べる。青い丸は見比べる箇所。「重ねる」では朱が 0.009 だけに、緑が 0.010 だけにある部分。字を押して「画素で比較」を選ぶと、保存した 3 書体の小さいサイズでの見え方も調べられる。
+
+- [交差と切れ目の 6 字](https://moji.sorane.dev/bunsen/study/#crossings&mark=1&size=large)では、GJ001820 の左右の夕、GJ006643 と GJ007850 の右上の又、GJ006628 の糸と心を確認できる。GJ006451 の上部中央の点と払いは拡大した原字でわずかに離れる。試作では Noto Sans CJK JP の「多」と同じようにつないだ。
+- [GJ005242 と GJ005243](https://moji.sorane.dev/bunsen/study/#q=GJ005242+GJ005243&contours=1&mark=1&size=large)の上は同じ輪郭。下の縦画を GJ005242 は且のように最下段の横画につなぎ、GJ005243 は日と一に分けた。
+- [GJ006155、GJ006643、GJ008798](https://moji.sorane.dev/bunsen/study/#q=GJ006155+GJ006643+GJ008798&contours=1&size=large&mark=1)では、24 px でも左の 6 本、左上の 4 本、最下段の左の点がそれぞれ隣の画と分かれるかを確認できる。
+
+### 0.010 の検査結果
+
+[輪郭の検査](../../scripts/glyph_lab/noto_bunsen/contours/outlines.py)では、保存した GJ 9,420 字の輪郭を原字と共通の 1,000 単位の正方形に置き、重なったパスを整理して黒い部分と囲みに分けた。各領域から直接内側にある領域を引くため、囲みの中に点があれば、その点は独立した黒い部分になる。原字で 256 px 換算の面積が黒 20 画素、囲み 25 画素以上の領域を対象とし、試作のどの領域とも黒 19%、囲み 18% 以上重ならなかったものと、複数の囲みで最も重なる相手が同じものを抽出した。
+
+- 0.009 は 256 px の画像で 58 字、輪郭で 38 字、合わせて重複を除き 77 字に警告が出た。輪郭だけで見つかった 19 字を引き直し、0.010 では画像 58 字、輪郭 19 字、合わせて 58 字になった。[輪郭にも差が残った 19 字](https://moji.sorane.dev/bunsen/study/#q=GJ000407+GJ000409+GJ000503+GJ001694+GJ003803+GJ004139+GJ004457+GJ004476+GJ005647+GJ006154+GJ007288+GJ007289+GJ007299+GJ007349+GJ007422+GJ007602+GJ007760+GJ009015+GJ009267&size=large)はすべて囲み 1 個の差。明朝のうろこが隣の画に触れて囲みになる場合もあり、原資料と照合するまで自動で閉じる処理はしない。
+- 今回の 19 字で原字の別々の黒い部分が試作の同じ部分と重なった組は、256 px で 38 組から 0 組に減った。256・384・512 px の各 4 位置で、位置合わせの前後とも同じ部分に重なる組はなかった。
+- [縦横の検査線 57 本と部分的な検査線 22 本](../../scripts/glyph_lab/noto_bunsen/contours/checks.py)で黒い区間の数を調べた。原字は 128・256・512 px、試作はさらに 32・36・40・48・64・96 px の各 16 位置で検査した。部分的な検査線は指定した下限以上のサイズで使った。0.009 では 57 本のうち 9 字 15 本で、128・256・512 px の全位置で原字より区間が少なかった。0.010 はすべて一致した。画が移動しても区間の数は変わるので、欠画の有無は字ごとに確認する。
+- [全位置の検査](../../scripts/glyph_lab/noto_bunsen/contours/placements.py)では FreeType 2.13.2 で 24〜64 px の各整数サイズに対し、縦横に 1/64 px 刻みでずらした。19 字で計 3,190,784 通りの黒い部分と囲みが、1,000 px の同じ試作と一対一に対応した。点と横画を調べる 23 本の検査線も位置に追従させ、黒い区間の数を確認した。16・20・22 px は各 64 位置で個数のみ調べた。一致は各 1,216 通り中 133・671・1,016 通り。24 px 未満や別の表示環境では画の間がつぶれることがある。
 
 ## 横画や点の見え方を比べる
 
@@ -156,21 +174,26 @@ python -m noto_bunsen.spacing "$OUT/BunsenStudySans-v0.007" "$ACGJM_TTF" "$OUT" 
 cp "$OUT/BunsenStudySans-v0.008/NOTICE.txt" "$WEB_DATA/NOTICE-0.008.txt"
 python -m noto_bunsen.strokes "$OUT/BunsenStudySans-v0.008" "$ACGJM_TTF" "$OUT" --sheets "$WEB_DATA"
 cp "$OUT/BunsenStudySans-v0.009/NOTICE.txt" "$WEB_DATA/NOTICE-0.009.txt"
+python -m noto_bunsen.contours "$OUT/BunsenStudySans-v0.009" "$ACGJM_TTF" "$OUT" --sheets "$WEB_DATA"
+cp "$OUT/BunsenStudySans-v0.010/NOTICE.txt" "$WEB_DATA/NOTICE-0.010.txt"
 python -m noto_bunsen.harai.widths "$STUDY_DIR" "$OUT/BunsenStudySans-v0.005"
 
 # 任意。2 版それぞれの全 GJ の検査表と抽出結果を新しいディレクトリに書く
 python -m noto_bunsen.contacts.audit "$ACGJM_TTF" "$OUT/BunsenStudySans-v0.006" "$OUT/BunsenStudySans-v0.007" "$OUT/gj-screening"
 python -m noto_bunsen.spacing.audit "$ACGJM_TTF" "$OUT/BunsenStudySans-v0.007" "$OUT/BunsenStudySans-v0.008" "$OUT/gj-spacing"
 python -m noto_bunsen.strokes.audit "$ACGJM_TTF" "$OUT/BunsenStudySans-v0.008" "$OUT/BunsenStudySans-v0.009" "$OUT/gj-strokes"
+python -m noto_bunsen.contours.audit "$ACGJM_TTF" "$OUT/BunsenStudySans-v0.009" "$OUT/BunsenStudySans-v0.010" "$OUT/gj-contours"
 
-# 任意。0.008 と 0.009 を開き直して、各サイズで 4,096 通りの位置を検査する
+# 任意。0.008〜0.010 を開き直して、各サイズで 4,096 通りの位置を検査する
 python -m noto_bunsen.spacing.placements "$OUT/BunsenStudySans-v0.008" --workers 4 > "$OUT/positions.json"
 python -m noto_bunsen.strokes.placements "$OUT/BunsenStudySans-v0.009" --workers 4 > "$OUT/positions-009.json"
+python -m noto_bunsen.contours.placements "$OUT/BunsenStudySans-v0.010" --workers 4 > "$OUT/positions-010.json"
 ```
 
-`STUDY_DIR` は展開済みの `BunsenStudy-v0.004`、`KAGE_DIST` は `BunsenKAGEGothic-v0.14.0.zip` のあるディレクトリ、`NOTO_DIR` は `NotoSansCJK-Regular.ttc` のあるディレクトリを指定する。出力先に同じ版がまだない状態で `--sheets "$WEB_DATA"` を省くと、[払いの試作](../../scripts/glyph_lab/noto_bunsen/harai/README.txt)、[横画と接点の試作](../../scripts/glyph_lab/noto_bunsen/joins/README.txt)、[画の接触の試作](../../scripts/glyph_lab/noto_bunsen/contacts/README.txt)、[画の間隔の試作](../../scripts/glyph_lab/noto_bunsen/spacing/README.txt)、[横画と点の試作](../../scripts/glyph_lab/noto_bunsen/strokes/README.txt)の説明と変更台帳を含む確認用 ZIP を作る。0.004〜0.009 は同じ書体名なので入れ替えて使う。
+`STUDY_DIR` は展開済みの `BunsenStudy-v0.004`、`KAGE_DIST` は `BunsenKAGEGothic-v0.14.0.zip` のあるディレクトリ、`NOTO_DIR` は `NotoSansCJK-Regular.ttc` のあるディレクトリを指定する。出力先に同じ版がまだない状態で `--sheets "$WEB_DATA"` を省くと、[払いの試作](../../scripts/glyph_lab/noto_bunsen/harai/README.txt)、[横画と接点の試作](../../scripts/glyph_lab/noto_bunsen/joins/README.txt)、[画の接触の試作](../../scripts/glyph_lab/noto_bunsen/contacts/README.txt)、[画の間隔の試作](../../scripts/glyph_lab/noto_bunsen/spacing/README.txt)、[横画と点の試作](../../scripts/glyph_lab/noto_bunsen/strokes/README.txt)、[輪郭と囲みの試作](../../scripts/glyph_lab/noto_bunsen/contours/README.txt)の説明と変更台帳を含む確認用 ZIP を作る。0.004〜0.010 は同じ書体名なので入れ替えて使う。
 
 0.008 の OTC は 30,136,424 バイトで、0.007 より 7,812 バイト小さい。SHA-256 は `39eba66639713ea28b13ba2579a01f3f4a6dfe2848ae9f196b87506b687d8935`。
-0.009 の OTC は 30,133,004 バイトで、0.008 より 3,420 バイト小さい。SHA-256 は `14f9ba11085d8c2917c2d4d691873fdba985e99a1d584fc3425dd14e9b796007`。試作の変更は配布中の文選ゴシック校正版 2 に適用していない。
+0.009 の OTC は 30,133,004 バイトで、0.008 より 3,420 バイト小さい。SHA-256 は `14f9ba11085d8c2917c2d4d691873fdba985e99a1d584fc3425dd14e9b796007`。
+0.010 の OTC は 30,130,760 バイトで、0.009 より 2,244 バイト小さい。SHA-256 は `6a058cbf4eecee6f8da03c3dbd2c0df2e214992f3170d2b42199065c3d9a20a4`。試作の変更は配布中の文選ゴシック校正版 2 に適用していない。
 
 入力原本と保存済み OTC の SHA-256、文字の対応、GJ の件数を検査してから見本を作る。配信時のテストは全件の検索に加え、全 SVG の行数・原字と試作の有無・空白の識別・別の既定形の有無を検証する。

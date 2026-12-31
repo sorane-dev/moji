@@ -37,7 +37,7 @@ def specimen(faces, cp):
     return sheet
 
 
-def write_pixels(admin, before, after, sheets, edits):
+def write_pixels(admin, before, after, sheets, edits, *, prefix=""):
     faces = (
         ft.Face(str(admin)),
         ft.Face(str(before), index=1),
@@ -45,9 +45,12 @@ def write_pixels(admin, before, after, sheets, edits):
     )
     for label, entry in edits.items():
         sheet = specimen(faces, entry["cp"])
-        path = sheets / f"{label}.png"
+        path = sheets / f"{prefix}{label}.png"
         check(
             cv2.imwrite(str(path), sheet, [cv2.IMWRITE_PNG_COMPRESSION, 9]),
             f"Could not write {path}",
         )
-    return {"sizes": SIZES, "shifts": SHIFTS, "pad": PAD}
+    samples = {"sizes": SIZES, "shifts": SHIFTS, "pad": PAD}
+    if prefix:
+        samples["prefix"] = prefix
+    return samples

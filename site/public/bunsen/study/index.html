@@ -19,10 +19,10 @@
 <main>
   <div class="title">
     <div>
-      <p class="kicker">文選試作　0.004〜0.009　／　標準 400</p>
+      <p class="kicker">文選試作　0.004〜0.010　／　標準 400</p>
       <h1>原字と試作を見比べる</h1>
     </div>
-    <p>IPAmj明朝またはGJ追加明朝の横に、<br><span id="version-note">試作明朝0.004とゴシック0.009を並べます。</span></p>
+    <p>IPAmj明朝またはGJ追加明朝の横に、<br><span id="version-note">試作明朝0.004とゴシック0.010を並べます。</span></p>
   </div>
   <section aria-label="字を選ぶ" id="choose">
     <form id="search" role="search" autocomplete="off">
@@ -40,6 +40,7 @@
     </div>
     <div class="groups" role="group" aria-label="見本の種類">
       <button data-group="picks" aria-pressed="true">選んだ6字</button>
+      <button data-group="contours" aria-pressed="false">輪郭と囲み</button>
       <button data-group="strokes" aria-pressed="false">横画と点</button>
       <button data-group="spacing" aria-pressed="false">画の間隔</button>
       <button data-group="contacts" aria-pressed="false">画の接触</button>
@@ -63,6 +64,7 @@
         <label class="visually-hidden" for="comparison">比較する書体</label>
         <select id="comparison">
           <option value="">明朝とゴシック</option>
+          <option value="contours">輪郭と囲み　0.009 → 0.010</option>
           <option value="strokes">横画と点　0.008 → 0.009</option>
           <option value="spacing">画の間隔　0.007 → 0.008</option>
           <option value="contacts">画の接触　0.006 → 0.007</option>
@@ -111,6 +113,12 @@
       <p>文選独自の私用符号のうち10,411件と、IPAmj明朝に割当のない異体字列8件は、対応する図形を名前で引いて表示します。IPAmj明朝と文選で選ぶ図形が異なる122件では、原字の表示を切り替えられます。未収録の文字は端末のフォントで補いません。</p>
     </details>
     <details>
+      <summary>輪郭と囲みを比べるには</summary>
+      <p>「<a href="#contours&amp;mark=1">輪郭と囲み</a>」ではGJ追加明朝、ゴシック0.009、0.010を並べます。256ピクセルでは見落とした19字を、輪郭の重なりから見つけて引き直しました。<a href="#crossings&amp;mark=1&amp;size=large">先頭の6字</a>では、夕の点や又の交差、糸や心の切れ目に注目してください。</p>
+      <p><a href="#q=GJ005242+GJ005243&amp;contours=1&amp;mark=1&amp;size=large">GJ005242とGJ005243</a>の違いは下の縦画の終わりです。前者では最下段の横画につなぎ、後者では離しています。<a href="#q=GJ006451&amp;contours=1&amp;mark=1">GJ006451</a>の中央上の点と払いは、拡大した原字ではわずかに離れます。ゴシックでは「多」のようにつなぎました。</p>
+      <p>字を押して「画素で比較」を選ぶと、表示位置を変えて横画を数えられます。<a href="#q=GJ006155+GJ006643+GJ008798&amp;contours=1&amp;size=large&amp;mark=1">GJ006155の左の六本、GJ006643の左上の四本、GJ008798の下の点</a>を24ピクセルで見比べてください。</p>
+    </details>
+    <details>
       <summary>横画と点を小さいサイズで比べるには</summary>
       <p>「<a href="#strokes&amp;mark=1">横画と点</a>」では、GJ追加明朝とゴシックの0.008、0.009を並べます。<a href="#anchors&amp;mark=1&amp;size=large">先頭の2字</a>は、GJ000255の月の上と右上の横画、GJ000407の車の横画と縦画の接点に注目してください。<a href="#q=GJ000255+GJ000407&amp;joins=1&amp;mark=1&amp;size=large">欠けや突き出しがあった0.005と修正後の0.006</a>も比べられます。</p>
       <p>字を押して「画素で比較」を選ぶと、保存したフォントをFreeTypeで描いた見本に切り替わります。大きさと位置を変えて、線がつながる様子を確認できます。GJ000407の車は24〜27ピクセルでは横画がつながることがあります。</p>
@@ -133,19 +141,19 @@
       <summary>ゴシックの横画と接点をどう直したか</summary>
       <p>「横画と接点」ではGJ追加明朝と修正前の0.005、修正後の0.006を並べます。「修正箇所に印」で位置を示し、「重ねる」で新旧の差を確認できます。</p>
       <p>GJ000255は左上と右上の横画を1本ずつ戻し、GJ000407は「車」の縦画を横画の上端で止めました。GJ002668は重なっていた「酉」の中の横画を分け、GJ007161は左側の縦画をつなぐ横画を戻しました。</p>
-      <p>個別に描き直した9字のほか、161字で小さな突き出し284か所を整えました。印は修正の目安です。通常の比較には明朝0.004とゴシック0.009を使用します。</p>
+      <p>個別に描き直した9字のほか、161字で小さな突き出し284か所を整えました。印は修正の目安です。通常の比較には明朝0.004とゴシック0.010を使用します。</p>
     </details>
     <details>
       <summary>ゴシックの払いをどう直したか</summary>
       <p>「払いの修正案」では、左払いが途中から細くなりすぎる字を中心に、原字・ゴシック0.004・修正案0.005を並べます。「左払いに印」で先端付近を示し、「重ねる」で右欄に新旧の差を表示します。文字を検索したあとも比較する書体を切り替えられます。</p>
       <p>修正したのはMJ面の19,930字形とGJ面の598字形です。先の細り方を測り、残すべき太さと隣の画との空きを見て34,872か所を引き直しました。別にGJの173字でNoto Sans CJK JPのにんべんを使い、うち3字は右側も組み直しました。GJ000089は上の横画も調整しました。</p>
-      <p>一覧では同じゴシックの字形をまとめています。印は左払いの位置の目安です。変体仮名とGJの崩し字候補は0.005〜0.009で変更していません。</p>
+      <p>一覧では同じゴシックの字形をまとめています。印は左払いの位置の目安です。変体仮名とGJの崩し字候補は0.005〜0.010で変更していません。</p>
     </details>
     <details>
       <summary>変体仮名・崩し字と「要確認」の意味</summary>
       <p>変体仮名など286字には、古い仮名の「え」も含みます。試作では明朝・ゴシックのそれぞれにNotoの変体仮名を使いました。濁点・半濁点を付けた177字も別に見られます。</p>
       <p>GJの崩し字候補161字のうち7字は資料に変体仮名と記載があり、154字は形を見て選んだ候補です。読みや文字の同定には使えません。試作ゴシックではこのうち9字をGJの原字から引き直しました。</p>
-      <p>「要確認のGJ」は、256ピクセルでゴシック0.009の囲みが消えたり、つながったりした可能性がある58字です。0.008の88字から30字減りました。見た目の良否や誤字を判定したものではありません。</p>
+      <p>「<a href="#check">要確認のGJ</a>」は、256ピクセルでゴシック0.010の囲みが消えたり、つながったりした可能性がある58字です。このうち<a href="#q=GJ000407+GJ000409+GJ000503+GJ001694+GJ003803+GJ004139+GJ004457+GJ004476+GJ005647+GJ006154+GJ007288+GJ007289+GJ007299+GJ007349+GJ007422+GJ007602+GJ007760+GJ009015+GJ009267&amp;size=large">輪郭でも差が残る19字</a>は今回直した19字とは別です。明朝のうろこが隣の画に触れるだけで囲みができる場合もあります。誤字かどうかの判断には原資料との照合が必要です。</p>
     </details>
     <details>
       <summary>収録範囲と表示方法</summary>
@@ -163,6 +171,7 @@
         <li>文選試作ゴシック 0.005　0.004を基に払いと一部の部品を調整。<a href="data/NOTICE-0.005.txt">修正案のクレジット</a>・<a href="data/OFL.txt">SIL OFL 1.1</a></li>
         <li>文選試作ゴシック 0.006　0.005を基にGJ面の横画と接点を調整。<a href="data/NOTICE-0.006.txt">修正案のクレジット</a>・<a href="data/OFL.txt">SIL OFL 1.1</a></li>
         <li>文選試作ゴシック 0.007　0.006を基にGJ面の61字を引き直し、点や横画の間隔を調整。<a href="data/NOTICE-0.007.txt">修正案のクレジット</a>・<a href="data/OFL.txt">SIL OFL 1.1</a></li>
+        <li>文選試作ゴシック 0.010　0.009を基にGJ面の19字で画の交差、点、囲みを調整。<a href="data/NOTICE-0.010.txt">修正案のクレジット</a>・<a href="data/OFL.txt">SIL OFL 1.1</a></li>
         <li>文選試作ゴシック 0.009　0.008を基にGJ面の33字で横画、点、囲みを調整。<a href="data/NOTICE-0.009.txt">修正案のクレジット</a>・<a href="data/OFL.txt">SIL OFL 1.1</a></li>
         <li>文選試作ゴシック 0.008　0.007を基にGJ面の113字で画の間隔と線幅を調整。<a href="data/NOTICE-0.008.txt">修正案のクレジット</a>・<a href="data/OFL.txt">SIL OFL 1.1</a></li>
       </ul>

@@ -72,6 +72,6 @@ export function pixelView(label, samples, versions, retry) {
     button.onclick = retry;
     status.replaceChildren(button);
   };
-  image.src = "data/" + label + ".png";
+  image.src = "data/" + (samples.prefix || "") + label + ".png";
   return panel;
 }
