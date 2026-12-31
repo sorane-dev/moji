@@ -119,42 +119,36 @@ impl IndexBuilder {
     }
 
     pub fn build(self) -> Index {
-        Index {
-            glyphs: self
-                .glyphs
-                .into_iter()
-                .map(|(id, masks)| Glyph {
-                    id,
-                    templates: masks.into_iter().map(Template::new).collect(),
-                })
-                .collect(),
-            templates: self.templates,
+        let mut glyphs = Vec::with_capacity(self.glyphs.len());
+        let mut features = Vec::with_capacity(self.templates);
+        let mut masks = Vec::with_capacity(self.templates);
+        for (id, glyph_masks) in self.glyphs {
+            let start = features.len();
+            let len = glyph_masks.len();
+            for mask in glyph_masks {
+                features.push(mask.feature());
+                masks.push(mask);
+            }
+            glyphs.push(Glyph { id, start, len });
         }
-    }
-}
-
-struct Template {
-    mask: Mask,
-    feature: Feature,
-}
-
-impl Template {
-    fn new(mask: Mask) -> Self {
-        Self {
-            mask,
-            feature: mask.feature(),
+        Index {
+            glyphs,
+            features,
+            masks,
         }
     }
 }
 
 struct Glyph {
     id: String,
-    templates: Vec<Template>,
+    start: usize,
+    len: usize,
 }
 
 pub struct Index {
     glyphs: Vec<Glyph>,
-    templates: usize,
+    features: Vec<Feature>,
+    masks: Vec<Mask>,
 }
 
 impl Index {
@@ -167,7 +161,7 @@ impl Index {
     }
 
     pub fn template_count(&self) -> usize {
-        self.templates
+        self.features.len()
     }
 
     pub fn contains(&self, id: &str) -> bool {
@@ -176,9 +170,9 @@ impl Index {
             .is_ok()
     }
 
-    /// Shortlist via two-stage ridge-whitened directional features (top-512 fast integer
-    /// projection → exact Mahalanobis cosine top-128), then rank by 4-orientation bidirectional
-    /// chamfer distance fused equally with Mahalanobis cosine distance.
+    /// Shortlist via two-stage ridge-whitened directional features (fast integer projection
+    /// → exact Mahalanobis cosine), then rank by 4-orientation bidirectional chamfer distance
+    /// fused equally with Mahalanobis cosine distance.
     pub fn search(
         &self,
         strokes: &[impl AsRef<[Point]>],
@@ -206,22 +200,20 @@ impl Index {
         let mut matches = Vec::with_capacity(shortlist.len());
         for (best_mcos, glyph_idx, best_ti) in shortlist {
             let glyph = &self.glyphs[glyph_idx];
-            let distance = glyph
-                .templates
-                .iter()
-                .enumerate()
-                .map(|(ti, template)| {
-                    if template.mask == query {
+            let distance = (glyph.start..glyph.start + glyph.len)
+                .map(|ti| {
+                    if self.masks[ti] == query {
                         return 0.0;
                     }
                     let mcos = if ti == best_ti {
                         best_mcos
                     } else {
-                        let raw = wq.ridge_score(&template.feature);
-                        wq.to_mahalanobis_cosine(raw, &template.feature)
+                        let feat = &self.features[ti];
+                        let raw = wq.ridge_score(feat);
+                        wq.to_mahalanobis_cosine(raw, feat)
                     };
                     let feat_dist = (1.0 - mcos).clamp(0.0, 1.0);
-                    let t_planes = template.mask.orientation_masks();
+                    let t_planes = self.masks[ti].orientation_masks();
                     let oriented = Mask::oriented_chamfer(&q_planes, &q_fields, &t_planes);
                     (0.5 * oriented + 0.5 * feat_dist).clamp(0.0, 1.0)
                 })
@@ -244,12 +236,13 @@ impl Index {
         let mut top: Vec<(f32, usize, usize)> = Vec::with_capacity(prefilter + 1);
         for (gi, glyph) in self.glyphs.iter().enumerate() {
             let mut best = f32::NEG_INFINITY;
-            let mut best_ti = 0;
-            for (ti, template) in glyph.templates.iter().enumerate() {
-                let s = wq.ridge_score(&template.feature);
+            let mut best_ti = glyph.start;
+            let range = glyph.start..glyph.start + glyph.len;
+            for (offset, feature) in self.features[range].iter().enumerate() {
+                let s = wq.ridge_score(feature);
                 if s > best {
                     best = s;
-                    best_ti = ti;
+                    best_ti = glyph.start + offset;
                 }
             }
             if top.len() < prefilter {
@@ -274,10 +267,7 @@ impl Index {
         }
 
         // Refine prefiltered candidates with exact Mahalanobis cosine (zero index-load overhead).
-        for item in &mut top {
-            let template = &self.glyphs[item.1].templates[item.2];
-            item.0 = wq.to_mahalanobis_cosine(item.0, &template.feature);
-        }
+        wq.to_mahalanobis_cosine_batch(&mut top, &self.features);
         top.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
         if top.len() > limit {
             top.drain(..top.len() - limit);
@@ -309,11 +299,11 @@ impl Index {
         output.write_all(&(self.glyphs.len() as u32).to_le_bytes())?;
         for glyph in &self.glyphs {
             output.write_all(&[glyph.id.len() as u8])?;
-            output.write_all(&(glyph.templates.len() as u16).to_le_bytes())?;
+            output.write_all(&(glyph.len as u16).to_le_bytes())?;
             output.write_all(glyph.id.as_bytes())?;
-            for template in &glyph.templates {
+            for mask in &self.masks[glyph.start..glyph.start + glyph.len] {
                 let mut bytes = [0; SIDE * 4];
-                for (row, destination) in template.mask.0.iter().zip(bytes.as_chunks_mut::<4>().0) {
+                for (row, destination) in mask.0.iter().zip(bytes.as_chunks_mut::<4>().0) {
                     *destination = row.to_le_bytes();
                 }
                 output.write_all(&bytes)?;
@@ -332,12 +322,13 @@ impl Index {
         }
         let mut index = Self {
             glyphs: Vec::new(),
-            templates: 0,
+            features: Vec::new(),
+            masks: Vec::new(),
         };
         for _ in 0..count {
             let [id_len] = read_bytes(&mut input)?;
             let templates = u16::from_le_bytes(read_bytes(&mut input)?) as usize;
-            if templates == 0 || templates > MAX_TEMPLATES - index.templates {
+            if templates == 0 || templates > MAX_TEMPLATES - index.features.len() {
                 return Err(invalid_index("invalid template count"));
             }
             let mut id_bytes = vec![0; usize::from(id_len)];
@@ -346,22 +337,25 @@ impl Index {
             if !valid_id(&id) || index.glyphs.last().is_some_and(|glyph| glyph.id >= id) {
                 return Err(invalid_index("invalid or unsorted glyph ID"));
             }
-            let mut glyph = Glyph {
-                id,
-                templates: Vec::new(),
-            };
-            for _ in 0..templates {
+            let start = index.features.len();
+            for offset in 0..templates {
                 let bytes = read_bytes::<{ SIDE * 4 }>(&mut input)?;
                 let mask = Mask(std::array::from_fn(|row| {
                     u32::from_le_bytes(bytes[4 * row..4 * row + 4].try_into().unwrap())
                 }));
-                if mask.is_empty() || glyph.templates.last().is_some_and(|last| last.mask >= mask) {
+                if mask.is_empty()
+                    || (offset > 0 && index.masks.last().is_some_and(|last| last >= &mask))
+                {
                     return Err(invalid_index("empty or unsorted template"));
                 }
-                glyph.templates.push(Template::new(mask));
+                index.features.push(mask.feature());
+                index.masks.push(mask);
             }
-            index.templates += templates;
-            index.glyphs.push(glyph);
+            index.glyphs.push(Glyph {
+                id,
+                start,
+                len: templates,
+            });
         }
         if input.read(&mut [0])? != 0 {
             return Err(invalid_index("trailing data"));

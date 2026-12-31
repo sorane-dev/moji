@@ -56,7 +56,7 @@ impl HandwritingIndex {
                 .binary_search_by(|glyph| glyph.id.as_str().cmp(result.id))
                 .expect("search returned an indexed glyph");
             // The font figure and site CJK indices have one representative per ID.
-            let rows = self.0.glyphs[position].templates[0].mask.0;
+            let rows = self.0.masks[self.0.glyphs[position].start].0;
             figures.push((result.id, rows));
         }
         Ok(serde_json::to_string(&figures)?)
