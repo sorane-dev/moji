@@ -7,6 +7,7 @@ from itertools import product
 
 import cv2
 import freetype as ft
+
 from bunsen_gothic.gothic_quality import render
 from bunsen_gothic.proof_metrics import aligned, confirmed_joins, losses
 from noto_parts import check
@@ -64,8 +65,8 @@ def runs(mask, probes):
     ]
 
 
-def check_details(label, mask, case):
-    for axis, pos, start, stop, expected, minimum in DETAILS.get(label, ()):
+def check_details(label, mask, case, details=DETAILS):
+    for axis, pos, start, stop, expected, minimum in details.get(label, ()):
         if len(mask) >= minimum:
             actual = count(mask if axis == "x" else mask.T, pos, start, stop)
             check(
@@ -74,7 +75,7 @@ def check_details(label, mask, case):
             )
 
 
-def compare(raw, old, new, edits):
+def compare(raw, old, new, edits, expected=COUNTERS):
     """One pair can be seen in multiple rasters. Report the 256px origin once."""
     pairs, warnings = {}, {}
     for phase in CONTACT_PHASES:
@@ -95,11 +96,11 @@ def compare(raw, old, new, edits):
                     check(not lost, f"Lost ink in {case}")
                     if flag:
                         check(
-                            flag == COUNTERS.get(label),
+                            flag == expected.get(label),
                             f"Unexpected counter change in {case}",
                         )
                         warnings[label] = flag
-    check(warnings == COUNTERS, "Recheck counter warnings")
+    check(warnings == expected, "Recheck counter warnings")
     return {
         "sizes": CONTACT_SIZES,
         "positions": len(CONTACT_PHASES),
@@ -111,7 +112,7 @@ def compare(raw, old, new, edits):
     }
 
 
-def strokes(raw, old, new, edits):
+def strokes(raw, old, new, edits, details=DETAILS):
     """Count black runs on the same vertical and horizontal lines in each face."""
     missed = Counter()
     for phase in PHASES:
@@ -125,20 +126,20 @@ def strokes(raw, old, new, edits):
                 if size in PROOF_SIZES:
                     src = render(raw, raw.get_char_index(entry["cp"]), **opts)
                     check(runs(src, probes) == expected, f"Changed reference in {case}")
-                    check_details(label, src, "reference " + case)
+                    check_details(label, src, "reference " + case, details)
                     before = render(old, entry["gid"], **opts)
                     for i, n in enumerate(runs(before, probes)):
                         if n < expected[i]:
                             missed[label, i] += 1
                 dst = render(new, entry["gid"], **opts)
                 check(runs(dst, probes) == expected, f"Wrong stroke count in {case}")
-                check_details(label, dst, case)
+                check_details(label, dst, case, details)
     persistent = [
         (k, i) for (k, i), n in missed.items() if n == len(PHASES) * len(PROOF_SIZES)
     ]
     return {
         "probes": sum(len(v["probes"]) for v in edits.values()),
-        "detail_probes": DETAILS,
+        "detail_probes": details,
         "reference_sizes": PROOF_SIZES,
         "display_sizes": DISPLAY_SIZES,
         "positions": len(PHASES),

@@ -11,13 +11,14 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import noto_ivs as ivs
-import noto_parts as parts
 import numpy as np
-from bunsen_gothic.proof_metrics import verify_geometry
-from bunsen_gothic.static_proof import outline
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
+
+import noto_ivs as ivs
+import noto_parts as parts
+from bunsen_gothic.proof_metrics import verify_geometry
+from bunsen_gothic.static_proof import outline
 from noto_bunsen import (
     audit,
     contacts,
@@ -27,6 +28,7 @@ from noto_bunsen import (
     marks,
     plates,
     repertoire,
+    spacing,
     static,
     supplements,
 )
@@ -35,8 +37,12 @@ from noto_bunsen.contacts import checks as contact_checks
 from noto_bunsen.harai import build as sweeps
 from noto_bunsen.harai import curves, measure
 from noto_bunsen.harai import parts as radicals
+from noto_bunsen.harai.verify import verify_right_edge
 from noto_bunsen.joins import checks, recipes, trim
 from noto_bunsen.routes import TABLE_SHA
+from noto_bunsen.spacing import audit as spacing_audit
+from noto_bunsen.spacing import checks as spacing_checks
+from noto_bunsen.spacing import screen
 
 
 def square(x):
@@ -46,6 +52,105 @@ def square(x):
         *(("lineTo", (p,)) for p in pts[1:]),
         ("closePath", ()),
     ]
+
+
+class StrokeSpacing(unittest.TestCase):
+    def test_reviewed_drawings_and_unchanged_probes(self):
+        edits = spacing.recipes()
+        before = contacts.recipes()
+        self.assertEqual(len(edits.keys() - before.keys()), 55)
+        self.assertEqual(len(edits.keys() & before.keys()), 58)
+        self.assertEqual(sum(e["priority"] for e in edits.values()), 20)
+        self.assertLessEqual(
+            spacing_checks.DETAILS.keys(), edits.keys() | before.keys()
+        )
+        self.assertEqual(spacing_audit.score(-3, 2), 5)
+        self.assertFalse(contact_audit.large_change(-3, 2))
+        glyphs = [
+            outline(SimpleNamespace(numberOfContours=1), entry["drawing"])
+            for entry in edits.values()
+        ]
+        font = geometry.tiny_face(glyphs)
+        for gid, (label, row) in enumerate(edits.items(), 1):
+            with self.subTest(label=label):
+                self.assertEqual(gj_check.sample(label), "other")
+                verify_geometry(glyphs[gid - 1])
+                if label in before:
+                    self.assertNotEqual(row["drawing"], before[label]["drawing"])
+                    self.assertEqual(row["probes"], before[label]["probes"])
+                for size in (24, 32, 96, 256):
+                    # Ink touching a side of the em can partition the exterior.
+                    img = contact_checks.render(
+                        font, gid, size, pad=screen.PAD, baseline=round(0.88 * size)
+                    )
+                    self.assertEqual(sweeps.components(img), row["regions"])
+                    mask = img[screen.PAD : -screen.PAD, screen.PAD : -screen.PAD]
+                    if size >= 32:
+                        contact_checks.check_details(
+                            label, mask, label, spacing_checks.DETAILS
+                        )
+                        self.assertEqual(
+                            contact_checks.runs(mask, row["probes"]),
+                            [p[2] for p in row["probes"]],
+                        )
+
+    def test_a_missing_bar_or_shortened_stem_fails_the_partial_probe(self):
+        for label, bounds in [
+            ("GJ000792", (369, 411, 105, 800)),
+            ("GJ008195", (440, 480, 255, 459)),
+            ("GJ002678", (679, 786, 684, 741)),
+        ]:
+            mask = np.zeros((1000, 1000), dtype=np.uint8)
+            with self.assertRaisesRegex(ValueError, "Run count"):
+                contact_checks.check_details(label, mask, label, spacing_checks.DETAILS)
+            top, bottom, left, right = bounds
+            mask[top:bottom, left:right] = 255
+            contact_checks.check_details(label, mask, label, spacing_checks.DETAILS)
+
+    def test_faint_crossbar_can_survive_the_region_check(self):
+        image = np.zeros((24, 24), dtype=np.uint8)
+        image[4:14, 9] = 255
+        image[13, 9:23] = 128
+        mask = np.pad(image, screen.PAD)
+        screen.check_bar(mask, 24, (0, 0))
+        mask[:, 20:] = np.minimum(mask[:, 20:], 127)
+        self.assertEqual(sweeps.components(mask), (1, 0))
+        with self.assertRaisesRegex(ValueError, "Faint horizontal"):
+            screen.check_bar(mask, 24, (0, 0))
+
+    def test_grid_compensates_for_freetype_offset_and_vertical_origin(self):
+        x, y = screen.grid(50, (32, 32), 1)
+        self.assertEqual((x[14], y[14]), (200, 220))
+        x, y = screen.grid(24, (0, 0), 1)
+        self.assertEqual((x[4], y[4]), (20, 25))
+
+    def test_join_and_split_can_leave_counts_unchanged(self):
+        original = np.zeros((50, 50), dtype=np.uint8)
+        original[10:20, 10:20] = 255
+        original[10:20, 30:40] = 255
+        changed = original.copy()
+        changed[12:18, 20:30] = 255
+        changed[30:33, 17:20] = 255
+        for invert in (0, 255):
+            # Test black dots, then white counters in a black rectangle.
+            old, new = original ^ invert, changed ^ invert
+            if invert:
+                old[:2] = old[-2:] = old[:, :2] = old[:, -2:] = 0
+                new[:2] = new[-2:] = new[:, :2] = new[:, -2:] = 0
+            high = old.repeat(20, axis=0).repeat(20, axis=1)
+            reference = tuple(screen.regions(high))
+            self.assertEqual(sweeps.components(new), sweeps.components(old))
+            self.assertTrue(
+                screen.corresponds(reference, np.pad(old, screen.PAD), 50, (0, 0))
+            )
+            self.assertFalse(
+                screen.corresponds(reference, np.pad(new, screen.PAD), 50, (0, 0))
+            )
+
+    def test_overlap_must_be_unambiguous_in_both_directions(self):
+        self.assertTrue(screen.one_to_one(np.array([[0, 8], [9, 0]])))
+        for hit in ([[3, 1], [5, 7]], [[5, 5], [1, 8]], [[1, 0], [0, 0]]):
+            self.assertFalse(screen.one_to_one(np.array(hit)))
 
 
 class StrokeContacts(unittest.TestCase):
@@ -524,6 +629,33 @@ class Geometry(unittest.TestCase):
         g = p.glyph()
         g.recalcBounds(None)
         return g
+
+    def test_recalculate_right_overhang_without_relaxing_the_advance(self):
+        def face(right):
+            builder = FontBuilder(4096, isTTF=True)
+            builder.setupGlyphOrder([".notdef", "one"])
+            builder.setupGlyf(
+                {
+                    ".notdef": TTGlyphPen(None).glyph(),
+                    "one": self.glyph([(50, 0), (50, 100), (right, 100), (right, 0)]),
+                }
+            )
+            builder.setupHorizontalMetrics({".notdef": (4096, 0), "one": (4096, 50)})
+            builder.setupHorizontalHeader()
+            font = builder.font
+            font["hhea"].recalc(font)
+            font["head"].xMax = right
+            return font
+
+        old, new = face(4293), face(4251)
+        verify_right_edge(old, new)
+        new["hhea"].minRightSideBearing = -197
+        with self.assertRaisesRegex(ValueError, "hhea"):
+            verify_right_edge(old, new)
+        new["hmtx"]["one"] = (4300, 50)
+        new["hhea"].recalc(new)
+        with self.assertRaisesRegex(ValueError, "hhea"):
+            verify_right_edge(old, new)
 
     def test_sheet_positions_composites_at_their_own_side_bearing(self):
         fb = FontBuilder(4096, isTTF=True)

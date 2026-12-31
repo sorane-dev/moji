@@ -36,6 +36,12 @@ def run(folder, admin, parent, sheets=None):
         )
     if sheets is not None:
         append_sheets(file, sheets, edits, flags, "contacts", VERSION)
+        # The next proof reads the original GID assignments and this ledger.
+        data = out / "DATA"
+        data.mkdir()
+        shutil.copyfile(folder / "DATA/base-0.004.tsv", data / "base-0.004.tsv")
+        for name in ("contacts.tsv", "drawings.json"):
+            shutil.copyfile(ROOT / name, data / name)
     else:
         save_proof(
             folder,

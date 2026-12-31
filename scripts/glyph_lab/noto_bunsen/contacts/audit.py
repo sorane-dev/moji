@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 import freetype as ft
+
 from bunsen_gothic.gothic_quality import render
 from bunsen_gothic.proof_metrics import confirmed_joins
 from noto_parts import check, sha
@@ -85,13 +86,15 @@ def report(admin, before, tables):
     }
 
 
-def counters(admin, proof):
+def counters(admin, proof, edits=None, labels=COUNTERS):
     """Keep the 256 px warnings and inspect the same gaps at higher resolution."""
     raw = ft.Face(str(admin))
     new = ft.Face(str(proof), index=1)
     result = {}
-    for label, entry in recipes().items():
-        if label not in COUNTERS:
+    if edits is None:
+        edits = recipes()
+    for label, entry in edits.items():
+        if label not in labels:
             continue
         cp = entry["cp"]
         result[label] = {
@@ -104,21 +107,35 @@ def counters(admin, proof):
     return result
 
 
-def run(admin, previous, current, out):
+def scan(admin, previous, current, out, base, trial):
+    """Write full GJ reports before deriving a version-specific selection."""
+    base_version, base_sha = base
+    version, digest = trial
     check(admin.name == ADMIN and sha(admin) == DIGESTS[ADMIN], "Unexpected original")
     before, after = previous / FILENAME, current / FILENAME
-    check(sha(before) == BASE_SHA and sha(after) == FONT_SHA, "Unexpected proof")
+    check(sha(before) == base_sha and sha(after) == digest, "Unexpected proof")
     out.mkdir(parents=True, exist_ok=False)
     tables = []
     results = {}
-    for version, font in ((BASE_VERSION, before), (VERSION, after)):
-        tables.append(out / f"{version}-GJ.tsv")
-        results[version] = compare_face(admin.parent, font, "Sans", tables[-1])
-    results.update(report(admin, before, tables))
-    results["counters_reference_and_proof"] = counters(admin, after)
+    for revision, font in ((base_version, before), (version, after)):
+        tables.append(out / f"{revision}-GJ.tsv")
+        results[revision] = compare_face(admin.parent, font, "Sans", tables[-1])
+    return results, tables
+
+
+def save(out, results):
     (out / "screening.json").write_text(
         json.dumps(results, indent=2) + "\n", encoding="utf8"
     )
+
+
+def run(admin, previous, current, out):
+    results, tables = scan(
+        admin, previous, current, out, (BASE_VERSION, BASE_SHA), (VERSION, FONT_SHA)
+    )
+    results.update(report(admin, previous / FILENAME, tables))
+    results["counters_reference_and_proof"] = counters(admin, current / FILENAME)
+    save(out, results)
 
 
 if __name__ == "__main__":
