@@ -51,21 +51,25 @@ jobs:
         run: cargo build --release --locked -p moji-kage-cli --bin moji-kage
 
       - name: Fetch pinned upstream sources & GlyphWiki dump
+        env:
+          ALLOW_ROLLING_GLYPHWIKI: ${{ inputs.allow_rolling_glyphwiki }}
         run: |
           orig="$RUNNER_TEMP/moji-originals"
           python3 scripts/fetch_sources.py --out "$orig" \
             ipamj-reference-font gj-reference-font unicode-ucd unicode-ivd unicode-license
           rolling_flag=""
-          if [[ "${{ inputs.allow_rolling_glyphwiki }}" == "true" ]]; then
+          if [[ "$ALLOW_ROLLING_GLYPHWIKI" == "true" ]]; then
             rolling_flag="--allow-rolling"
           fi
           python3 scripts/fetch_sources.py --out "$orig" $rolling_flag glyphwiki
 
       - name: Build Static Pan-CJK OTC + WOFF2 (Mincho & Gothic)
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
           orig="$RUNNER_TEMP/moji-originals"
           stage="$RUNNER_TEMP/stage24-pancjk"
-          raw_ver="${{ inputs.version }}"
+          raw_ver="$INPUT_VERSION"
           font_ver="${raw_ver#bunsen-}"
           font_ver="${font_ver#v}"
           version_str="Version ${font_ver}"
@@ -73,10 +77,12 @@ jobs:
           scripts/build_bunsen_fonts.sh --style gothic --set pancjk --format otf --pack-otc --woff2 --version-str "$version_str" --out "$stage" --originals "$orig" --skip-build
 
       - name: Build Variable (CFF2) Pan-CJK OTC + WOFF2 (Mincho & Gothic)
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
           orig="$RUNNER_TEMP/moji-originals"
           stage="$RUNNER_TEMP/stage24-pancjk"
-          raw_ver="${{ inputs.version }}"
+          raw_ver="$INPUT_VERSION"
           font_ver="${raw_ver#bunsen-}"
           font_ver="${font_ver#v}"
           version_str="Version ${font_ver}"
@@ -109,6 +115,8 @@ jobs:
             "$stage/gothic-pancjk-vf/BunsenGothic-EX-VF.otf"
 
       - name: Run 7-axis intrinsic quality gate on Pan-CJK OTCs
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
           stage="$RUNNER_TEMP/stage24-pancjk"
           audit_dir="$stage/intrinsic-audit"
@@ -136,7 +144,7 @@ jobs:
           run_otc_audit "mincho-vf" "mincho" "$stage/mincho-pancjk-vf/BunsenMincho-PanCJK-VF.otc"
           run_otc_audit "gothic-vf" "gothic" "$stage/gothic-pancjk-vf/BunsenGothic-PanCJK-VF.otc"
 
-          python3 - "$audit_dir" "${{ inputs.version }}" <<'PY'
+          python3 - "$audit_dir" "$INPUT_VERSION" <<'PY'
           import json
           import sys
           from pathlib import Path
@@ -192,13 +200,16 @@ jobs:
           PY
 
       - name: Package & verify release bundles
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
         run: |
           orig="$RUNNER_TEMP/moji-originals"
           stage="$RUNNER_TEMP/stage24-pancjk"
           rel="$RUNNER_TEMP/release"
           python3 scripts/package_bunsen_release.py \
-            --version "${{ inputs.version }}" \
-            --prerelease "${{ inputs.prerelease }}" \
+            --version "$INPUT_VERSION" \
+            --prerelease "$INPUT_PRERELEASE" \
             --stage-dir "$stage" \
             --originals "$orig" \
             --out "$rel" \
@@ -222,16 +233,18 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
         run: |
           rel="$RUNNER_TEMP/release"
           pre_flag=""
-          if [[ "${{ inputs.prerelease }}" == "true" ]]; then
+          if [[ "$INPUT_PRERELEASE" == "true" ]]; then
             pre_flag="--prerelease"
           fi
-          gh release create "${{ inputs.version }}" \
+          gh release create "$INPUT_VERSION" \
             --target "$GITHUB_SHA" \
             $pre_flag \
-            --title "Bunsen Pan-CJK Fonts ${{ inputs.version }} (Unicode 18.0 / IVD / SVS / PUP)" \
+            --title "Bunsen Pan-CJK Fonts $INPUT_VERSION (Unicode 18.0 / IVD / SVS / PUP)" \
             --notes-file "$rel/RELEASE-NOTES.md" \
             "$rel"/*.zip \
             "$rel/SHA256SUMS.txt" \

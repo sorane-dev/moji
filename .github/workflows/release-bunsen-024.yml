@@ -61,12 +61,14 @@ jobs:
           (cd "$RUNNER_TEMP/mincho-v023" && sha256sum -c SHA256SUMS.txt)
 
       - name: Promote both audited fonts and Gothic source archive to v0.24
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
           python scripts/glyph_lab/promote_bunsen_version.py \
             --mincho "$RUNNER_TEMP/mincho-v023/BunsenMincho-v0.23.0.zip" \
             --gothic "$RUNNER_TEMP/bunsen-input/BunsenGothic-v0.23.0.zip" \
             --gothic-source "$RUNNER_TEMP/bunsen-input/BunsenGothic-Sources-v0.23.0.zip" \
-            --version '${{ inputs.version }}' \
+            --version "$INPUT_VERSION" \
             --epoch "$(git log -1 --format=%ct)" \
             --out "$RUNNER_TEMP/bunsen-v024"
 
@@ -144,8 +146,9 @@ jobs:
       - name: Create the v0.24 release as a draft for review
         env:
           GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
-          tag='bunsen-v${{ inputs.version }}'
+          tag="bunsen-v${INPUT_VERSION}"
           if gh release view "$tag" -R sorane-dev/moji >/dev/null 2>&1; then
             echo "Release $tag already exists" >&2
             exit 1
