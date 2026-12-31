@@ -192,7 +192,7 @@ GlyphWiki 最新ダンプ（`dump_newest_only.txt`, 2,105,516 エントリ）と
 
 ### 3.2 フルスケール 126,094 字形 OFF5 ハイブリッド実測（`UPEM=4096, HHEA.ascent=3605`）
 
-[off5_hybrid_export.rs](../crates/moji-kage-cli/examples/off5_hybrid_export.rs)（`rayon` 並列・約 35〜50 秒）と [bunsen_off5_hybrid.py](../scripts/glyph_lab/bunsen_off5_hybrid.py) で、MJ/GJ/EX 全 3 面・`cmap` 12+15（UVS 30,644）・`GSUB`・`GPOS`・`STAT`・`avar`・`HMTX`/`VMTX` を保持した完全な単一 OFF5 可変 TTF を生成・検証しました。
+[off5_hybrid.rs](../crates/moji-kage-cli/src/off5_hybrid.rs)（`moji-kage export-off5-hybrid`、`rayon` 並列）と [bunsen_off5_hybrid.py](../scripts/glyph_lab/bunsen_off5_hybrid.py) で、MJ/GJ/EX 全 3 面・`cmap` 12+15（UVS 30,644）・`GSUB`・`GPOS`・`STAT`・`avar`・`HMTX`/`VMTX` を保持した完全な単一 OFF5 可変 TTF を生成・検証しました。
 
 | フォント（`UPEM=4096`、2-tuple `wght` 300/700、`iup_tol=3.0`） | `.ttf` 総容量 | 対基準比 | `.zip` (`-9`) | `GLYF` | `GVAR` | `VARC` | 総グリフ / 部品 / `VARC` 字形 |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -219,14 +219,14 @@ GlyphWiki 最新ダンプ（`dump_newest_only.txt`, 2,105,516 エントリ）と
 前節 `HybridLeaves-2w` の診断結果に基づき、以下を実装して再計測しました。
 
 - **P0（対象限定・キー精度・そのまま保持）**:
-  - `off5_hybrid_export.rs` に `--keep-flat-verbatim` を追加し、非 `VARC` 字形はテンプレート（既結合 2 次 `GLYF`）を無変更で保持（`IoU = 1.00000`・外れ値解消）。
+  - `off5_hybrid.rs`（`moji-kage export-off5-hybrid`）に `--keep-flat-verbatim` を追加し、非 `VARC` 字形はテンプレート（既結合 2 次 `GLYF`）を無変更で保持（`IoU = 1.00000`・外れ値解消）。
   - `VARC` 候補を CJK 統合漢字（`U+3400..=4DBF`, `U+4E00..=9FFF`, `U+F900..=FAFF`, `U+20000..=323AF`）に厳格限定（キリル文字 `gid1627` 等の誤置換を根絶）。
   - `--ivd`（Unicode 2026-08-03 `IVD_Sequences.txt` の `Moji_Joho` 11,392 件 → `jmj-*`）、`--patches`（`data/public-kage-patches.json` 279 件適用 / 0 件スキップ）、`--parts-config` + `--parts-profile bunsen-aesthetic`（47 ルール / 47 カスタム部品）、`--skip-fallback-parts`（フォールバック発生部品 7〜8 件を除外）を導入。
 - **P1（多軸白抜き同期・局所 `DENS`・双線形コーナー・Finish）**:
   - `MinchoMasterRenderer::render_variant_masters`（[variable.rs](../crates/moji-kage-engine/src/variable.rs)）に `crate::preserve::enforce_synced`（`#[cfg(feature = "optical-weights")]`）を追加し、非 400 ウェイトマスターの白抜き連結性を同一 `strokes`・同一 `global_thin_override` の 400 マスターと同期。
   - 親字形解析結果の部品スライス `analyzed[start..end]` から部品単位の `DENS`（`(scale_h + scale_v)/2`）を算出。
   - `wght=300 × DENS=1` 双線形コーナー（index 10）と、使用頻度閾値 `--corner-min-uses 15` 以上の部品向け `CWDT × CHGT` 4 隅双線形コーナー（indices 11..14、494 部品）を追加。
-  - `render_variant_masters` と `off5_hybrid_export.rs` に `VariableFinishConfig`（`--finish-book --finish-feet --finish-crossbar`）を接続（`t=10,080, f=2,348, c=4`、追加フォールバック 0）。
+  - `render_variant_masters` と `off5_hybrid.rs` に `VariableFinishConfig`（`--finish-book --finish-feet --finish-crossbar`）を接続（`t=10,080, f=2,348, c=4`、追加フォールバック 0）。
 - **縦書き `VMTX` 修正**:
   - [bunsen_off5_hybrid.py](../scripts/glyph_lab/bunsen_off5_hybrid.py) で、空 `GLYF` となる `VARC` グリフの `vmtx.tsb` を `orig_tsb + orig_ymax`（例: `384 + 3221 = 3605`）に設定し、HarfBuzz の縦書き原点計算（`vertOriginY = gl.yMax + tsb`）を基準フォントと完全一致させた。
 
@@ -249,7 +249,7 @@ GlyphWiki 最新ダンプ（`dump_newest_only.txt`, 2,105,516 エントリ）と
 
 ### 3.4 ゴシック版 OFF5 ハイブリッド実証 & `iup_tol` / `min_part_uses` スイープ
 
-`GothicMasterRenderer::render_variant_masters`（[variable.rs](../crates/moji-kage-engine/src/variable.rs)）および `off5_hybrid_export.rs` の `--style gothic`（[gothic-v7-bunsen.json](../presets/gothic-v7-bunsen.json)）を実装し、明朝・ゴシック両書体で `iup_tol ∈ {3.0, 6.0}` と `min_part_uses ∈ {2, 5}` の比較を行いました。
+`GothicMasterRenderer::render_variant_masters`（[variable.rs](../crates/moji-kage-engine/src/variable.rs)）および `off5_hybrid.rs` の `--style gothic`（[gothic-v7-bunsen.json](../presets/gothic-v7-bunsen.json)）を実装し、明朝・ゴシック両書体で `iup_tol ∈ {3.0, 6.0}` と `min_part_uses ∈ {2, 5}` の比較を行いました。
 
 - **重要な不具合修正（`GLYF` 複合グリフの子保護）**:
   - 初期ゴシック版検証中に GJ `gid=69871` / `69964` が `IoU=0.0000`（空白描画）となる現象を検出。調査の結果、テンプレート内の `dedup` 済み TrueType 複合グリフ（`numberOfContours == -1`）が参照する子グリフを `VARC`（空 `GLYF`）へ置換していたため、FreeType / HarfBuzz が空白を描画していた（**明朝 629 件・ゴシック 356 件**）。
@@ -300,3 +300,46 @@ GlyphWiki 最新ダンプ（`dump_newest_only.txt`, 2,105,516 エントリ）と
   - `BunsenKAGEMincho-OFF5-Hybrid-v0.14.0.zip`: `41,814,685 B` (`sha256: 3cf5bc2f2d9a214ff6f16f29add5c5a82eb05309a951d4688478244b2a7dd24f`)
   - `BunsenKAGEGothic-OFF5-Hybrid-v0.14.0.zip`: `59,414,812 B` (`sha256: f3d0dbb6916af205826eb0d7872b88a76b230bd84fed1320c4c306072c1282eb`)
   - ※ `fontTools 4.69.1` の `woff2` 変換は成功するが、ブラウザ（OTS / WOFF2 デコーダ）は OFF5 `VARC` / `flagCubic` / 32-bit テーブルに未対応のため、Web 配布は引き続きサブセット降格または従来 `.otc`/`.woff2` を利用する。
+
+---
+
+## 4. ネイティブ KAGE → OFF5 `VARC` パイプライン統合（Step 4）
+
+旧 `examples/off5_hybrid_export.rs` を正式な CLI サブコマンド **`moji-kage export-off5-hybrid`**（[off5_hybrid.rs](../crates/moji-kage-cli/src/off5_hybrid.rs)）へ昇格させ、[bunsen_off5_hybrid.py](../scripts/glyph_lab/bunsen_off5_hybrid.py) にテンプレート不要の **`--native` スタンドアロン OFF5 VF ビルダー**を追加しました。
+
+- **統合・保護仕様**:
+  - `off5_hybrid.rs` は `kage_overlay::load_kage_overlay`（`--patches`）と `parts_profile::prepare_active_profile`（`--parts-config` / `--parts-profile`）を直接再利用。
+  - **2 モード対応**: 既存 OTC からの差し替えモード（`--sources` + `--gid-map`）と、単一 KAGE ソースから `manifest.json` 付きで直接生成するネイティブモード（`--native-chars` / `--native-list` / `--native-cjk-limit`）。
+  - **回帰テスト**（[test_bunsen_off5.py](../scripts/test_bunsen_off5.py) + `off5_hybrid::tests`）: テンプレート `GLYF` 複合グリフ子保護・縦書き `vmtx.tsb` 補正・ネイティブ OFF5 `VARC` ラウンドトリップを自動検証。
+
+### 4.1 使い方（ネイティブ単一ソース生成）
+
+```bash
+target/release/moji-kage export-off5-hybrid \
+  --style mincho \
+  --gw-dump dump_newest_only.txt \
+  --params presets/mincho-v10-bunsen.json \
+  --mode hybrid --flatten-leaves --min-part-uses 2 --skip-fallback-parts --corner-min-uses 15 \
+  --native-cjk-limit 10000 \
+  --finish-book --finish-feet --finish-crossbar \
+  --patches data/public-kage-patches.json \
+  --parts-config data/part-substitution-profiles.json --parts-profile bunsen-aesthetic \
+  --out-dir out_native
+
+python scripts/glyph_lab/bunsen_off5_hybrid.py \
+  --native --two-weight --iup-tol 6.0 \
+  --export-dir out_native \
+  --out BunsenKAGEMincho-Native10K-OFF5-VF.ttf
+```
+
+### 4.2 単一 KAGE ソース 10,000 漢字実証（テンプレートなし、`UPEM=4096`、`iup_tol=6.0`）
+
+同一の GlyphWiki 10,000 漢字から生成した **フラット 3 次 `GLYF`（基準）** と **ハイブリッド `VARC` + 3 次 `GLYF`** を直接比較しました（`skipped_or_errors=0`、`quads=0`）。
+
+| フォント | `.ttf` | `.zip` (`-9`) | 構成（部品 / `VARC` / Flat） | 24px `ALL` IoU (`300/400/500/700`, `min`) | 128px `ALL` IoU (`300/400/500/700`, `min`) | `VARC-only` (128px) | `Flat-only` | HB 横/縦 | `verify-font` | FT 速度 (`128px` / `24px`) |
+| :--- | ---: | ---: | :--- | :--- | :--- | ---: | ---: | :---: | :---: | ---: |
+| `native-10k-flat.ttf` | **9.59 MB** | 5.9 MB | 0 / 0 / 10,000 (`cubics=335,267`) | 基準 | 基準 | — | 基準 | 基準 | **0 err** | 1.00× |
+| **`native-10k-varc.ttf`** | **5.05 MB (−47.3%)** | **3.3 MB (−44.1%)** | 2,007 (18c) / 7,587 / 2,413 (`cubics=404,274`) | **0.94360** (`0.9425/0.9479/0.9464/0.9375`, `0.8027`) | **0.94117** (`0.9395/0.9459/0.9444/0.9348`, **`0.7950`**) | **0.92157** (`0.9194/0.9279/0.9259/0.9131`) | **1.00000** | **PASS / PASS** | **0 err** | 1.89× / 1.92× |
+
+- **純粋な `VARC` 再現精度の確定**: 上流 `v0.14.0` との生成差を含まない単一 KAGE ソース比較では、`ALL` 平均 IoU **`0.94117`**（`24px: 0.94360`）・最小 **`0.79504`**・ウェイト差わずか `0.011`（`400=0.9459` 対 `700=0.9348`）で、かつファイルサイズ **−47.3%**（`9.59 MB → 5.05 MB`）を達成。
+- Pango 1.59 + Cairo 1.18.6 (`fc`) の PNG（17 KB）/ PDF（7.0 KB）および `hb-view`（`wght=400/700`）ともトーフ 0 個で正常描画。

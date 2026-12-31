@@ -264,6 +264,133 @@ class TestOff5MergeIntegration(unittest.TestCase):
             with self.assertRaises(ValueError):
                 off5.build_off5_font(duo_otc, d / "duo.ttf", allow_under_64k=True)
 
+    def test_retrofit_protects_template_composites_and_vertical_vmtx(self):
+        import json
+        from fontTools.ttLib import TTFont
+        from fontTools.ttLib.tables._g_l_y_f import Glyph, GlyphComponent
+        import bunsen_off5_hybrid as hyb
+
+        with TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            otc = self._build_synthetic_otc(d, is_duo=False)
+            base_ttf = d / "base.ttf"
+            off5.build_off5_font(otc, base_ttf, dedup_cross_face=True, allow_under_64k=True)
+
+            # Inject a composite glyph referencing uni5026 (child) into base_ttf.
+            tt = TTFont(base_ttf)
+            go = tt.getGlyphOrder()
+            child_gn = "uni5026"
+            child_gid = go.index(child_gn)
+            child_gl = tt["GLYF"][child_gn]
+            child_gl.recalcBounds(tt["GLYF"])
+            child_orig_ymax = int(child_gl.yMax)
+            comp_gl = Glyph()
+            comp_gl.numberOfContours = -1
+            c = GlyphComponent()
+            c.glyphName = child_gn
+            c.x = 0
+            c.y = 0
+            c.flags = 0x0002 | 0x0004
+            comp_gl.components = [c]
+            tt["GLYF"].glyphs["uni3001"] = comp_gl
+            tt["GVAR"].variations["uni3001"] = []
+            # Also pick a non-composite target (uni6C38.ivs -> first glyph not protected)
+            # (note: uni6C38 itself is legitimately protected because EX u30000 dedups to it).
+            varc_gn = next(g for g in go if g not in (".notdef", "space", "uni5026", "uni6C38", "uni3001"))
+            varc_gid = go.index(varc_gn)
+            vgl = tt["GLYF"][varc_gn]
+            vgl.recalcBounds(tt["GLYF"])
+            varc_orig_ymax = int(vgl.yMax)
+            varc_orig_tsb = tt["VMTX"][varc_gn][1]
+            tt.save(base_ttf)
+
+            exp = d / "exp"
+            exp.mkdir()
+            (exp / "stats.json").write_text(json.dumps({"mode": "Hybrid"}), encoding="utf-8")
+            part_ctr = [{"p": [0, 0, 100, 0, 100, 100, 0, 100], "f": [1, 1, 1, 1]}]
+            (exp / "parts.jsonl").write_text(
+                json.dumps({"gn": "vp00000", "uses": 2, "m": [part_ctr] * 11}) + "\n",
+                encoding="utf-8",
+            )
+            (exp / "glyphs.jsonl").write_text(
+                json.dumps({"gid": child_gid, "k": "varc", "refs": [{"gn": "vp00000", "tx": 0, "ty": 0, "cw": 0.0, "ch": 0.0, "d": 0.0}]}) + "\n"
+                + json.dumps({"gid": go.index("uni6C38"), "k": "varc", "refs": [{"gn": "vp00000", "tx": 0, "ty": 0, "cw": 0.0, "ch": 0.0, "d": 0.0}]}) + "\n"
+                + json.dumps({"gid": varc_gid, "k": "varc", "refs": [{"gn": "vp00000", "tx": 0, "ty": 0, "cw": 0.0, "ch": 0.0, "d": 0.0}]}) + "\n",
+                encoding="utf-8",
+            )
+
+            out_ttf = d / "out.ttf"
+            rep = hyb.assemble_retrofit(base_ttf, exp, out_ttf, iup_tol=6.0, two_weight=True)
+            self.assertEqual(rep["skipped_protected_composites"], 2)
+            self.assertEqual(rep["replaced_varc"], 1)
+            out_tt = TTFont(out_ttf)
+            self.assertIn(varc_gn, out_tt["VARC"].table.Coverage.glyphs)
+            self.assertNotIn(child_gn, out_tt["VARC"].table.Coverage.glyphs)
+            self.assertNotIn("uni6C38", out_tt["VARC"].table.Coverage.glyphs)
+            self.assertEqual(out_tt["VMTX"][varc_gn][1], varc_orig_tsb + varc_orig_ymax)
+            self.assertGreater(child_orig_ymax, 0)
+
+    def test_native_off5_varc_build_and_roundtrip(self):
+        import json
+        from fontTools.ttLib import TTFont
+        import bunsen_off5_hybrid as hyb
+
+        with TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            exp = d / "native_exp"
+            exp.mkdir()
+            (exp / "manifest.json").write_text(
+                json.dumps(
+                    {
+                        "upem": 4096,
+                        "ascender": 3605,
+                        "descent": -491,
+                        "style": "Mincho",
+                        "family_en": "Native Test OFF5",
+                        "family_ja": "試験OFF5",
+                        "glyphs": [
+                            {"gid": 2, "gn": "u4E00", "cp": 0x4E00},
+                            {"gid": 3, "gn": "u4E01", "cp": 0x4E01},
+                            {"gid": 4, "gn": "u4E01.vE0100", "cp": 0x4E01, "vs": 0xE0100},
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (exp / "stats.json").write_text(json.dumps({"mode": "Hybrid"}), encoding="utf-8")
+            # Simple cubic contour (flag 0x80 = cubic off-curve)
+            c400 = [{"p": [100, 100, 100, 600, 400, 900, 900, 900, 900, 100], "f": [1, 128, 128, 1, 1]}]
+            c700 = [{"p": [80, 80, 80, 620, 400, 920, 920, 920, 920, 80], "f": [1, 128, 128, 1, 1]}]
+            ms_part = [c400, c400, c400, c700, c400, c400, c400, c400, c400, c700, c400]
+            (exp / "parts.jsonl").write_text(
+                json.dumps({"gn": "vp00000", "uses": 2, "m": ms_part}) + "\n",
+                encoding="utf-8",
+            )
+            (exp / "glyphs.jsonl").write_text(
+                json.dumps({"gid": 2, "k": "varc", "refs": [{"gn": "vp00000", "tx": 0, "ty": 0, "cw": 0.0, "ch": 0.0, "d": 0.0}]}) + "\n"
+                + json.dumps({"gid": 3, "k": "flat", "m": [c400, c400, c400, c700]}) + "\n"
+                + json.dumps({"gid": 4, "k": "varc", "refs": [{"gn": "vp00000", "tx": 50, "ty": -50, "cw": 0.0, "ch": 0.0, "d": 0.5}]}) + "\n",
+                encoding="utf-8",
+            )
+
+            out_ttf = d / "native.ttf"
+            rep = hyb.assemble_native(exp, out_ttf, iup_tol=6.0, two_weight=True)
+            self.assertEqual(rep["mode_pipeline"], "native")
+            self.assertEqual(rep["parts_added"], 1)
+            self.assertEqual(rep["varc_glyphs"], 2)
+            self.assertEqual(rep["flat_glyphs"], 1)
+
+            tt = TTFont(out_ttf)
+            for tag in ("GLYF", "GVAR", "VARC", "HMTX", "VMTX", "MAXP", "fvar", "avar", "STAT"):
+                self.assertIn(tag, tt)
+            self.assertEqual([a.axisTag for a in tt["fvar"].axes], ["wght", "CWDT", "CHGT", "DENS"])
+            g2_gn = tt.getGlyphOrder()[2]
+            self.assertEqual(tt["VMTX"][g2_gn][1], 3605)
+            self.assertIn(0x4E00, tt.getBestCmap())
+            fmts = {t.format for t in tt["cmap"].tables}
+            self.assertIn(12, fmts)
+            self.assertTrue(14 in fmts or 15 in fmts)
+
 
 if __name__ == "__main__":
     unittest.main()

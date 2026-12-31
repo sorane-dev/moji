@@ -4,6 +4,7 @@ mod export_site;
 mod gpos_gen;
 mod intrinsic_cmd;
 mod kage_overlay;
+mod off5_hybrid;
 mod parts_profile;
 mod pancjk;
 mod serve;
@@ -463,6 +464,8 @@ enum Command {
         #[arg(long)]
         json: Option<PathBuf>,
     },
+    /// Export OFF 5th Edition Tier 1 (cubic GLYF) or Tier 1+2 Hybrid (VARC + cubic GLYF) JSONL
+    ExportOff5Hybrid(off5_hybrid::ExportOff5HybridArgs),
     /// Compress a standalone single-face `.otf` or `.ttf` font into W3C WOFF 2.0 (`.woff2`)
     ToWoff2 {
         #[arg(long)]
@@ -1998,6 +2001,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         Command::VerifyFont { font, json } => {
             build_font::run_verify_font(&font, json.as_deref())?;
+        }
+        Command::ExportOff5Hybrid(args) => {
+            off5_hybrid::run(args)?;
         }
         Command::ToWoff2 {
             input,
