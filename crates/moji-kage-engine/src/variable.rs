@@ -1159,6 +1159,129 @@ impl GothicMasterRenderer {
             finish_crossbar_changed: 0,
         }
     }
+
+    /// Synthesize jointly topology-synchronized Gothic outlines across arbitrary box, weight,
+    /// and `global_thin` variations (used for OFF 5th Edition `VARC` reusable components).
+    pub fn render_variant_masters(
+        &self,
+        specs: &[VariantMasterSpec<'_>],
+        default_idx: usize,
+    ) -> MultiMasterGlyph {
+        let m_count = specs.len();
+        let weights: Vec<u16> = specs.iter().map(|s| s.weight).collect();
+        if m_count == 0 {
+            return MultiMasterGlyph {
+                weights,
+                default_index: 0,
+                paths: Vec::new(),
+                fallback_parts: 0,
+                finish_terminals_changed: 0,
+                finish_feet_changed: 0,
+                finish_crossbar_changed: 0,
+            };
+        }
+        let ref_idx = default_idx.min(m_count - 1);
+        let ref_len = specs[ref_idx].strokes.len();
+        if ref_len == 0 || specs.iter().any(|s| s.strokes.len() != ref_len) {
+            let paths: Vec<BezPath> = specs
+                .iter()
+                .map(|s| {
+                    let p = gothic_params_for_weight(&self.params, s.weight);
+                    crate::geometry::render_stylist_strokes(&p, s.strokes, false).unwrap_or_default()
+                })
+                .collect();
+            return MultiMasterGlyph {
+                weights,
+                default_index: ref_idx,
+                paths,
+                fallback_parts: usize::from(ref_len > 0),
+                finish_terminals_changed: 0,
+                finish_feet_changed: 0,
+                finish_crossbar_changed: 0,
+            };
+        }
+
+        let mp_by_m: Vec<GothicParams> = specs
+            .iter()
+            .map(|s| gothic_params_for_weight(&self.params, s.weight))
+            .collect();
+        let analyzed_by_m: Vec<(Vec<AnalyzedStroke<'_>>, _)> = specs
+            .iter()
+            .zip(&mp_by_m)
+            .map(|(spec, mp)| {
+                let (a, topo, _) = analyze_strokes_with_topology_and_thin_override(
+                    spec.strokes,
+                    &DensityConfig::from_gothic(mp),
+                    spec.global_thin_override,
+                );
+                (a, topo)
+            })
+            .collect();
+
+        let mut per_master_strokes: Vec<Vec<BezPath>> =
+            vec![Vec::with_capacity(ref_len); m_count];
+        let mut fallback_parts = 0usize;
+
+        #[allow(clippy::needless_range_loop)]
+        for stroke_idx in 0..ref_len {
+            let mut master_parts: Vec<Vec<StrokePart>> = Vec::with_capacity(m_count);
+            for m in 0..m_count {
+                let item = &analyzed_by_m[m].0[stroke_idx];
+                let mut parts = Vec::with_capacity(2);
+                build_gothic_analyzed_stroke_parts(item, &mp_by_m[m], &self.params, &mut parts);
+                master_parts.push(parts);
+            }
+            let (synced, fb) = assemble_synced_stroke_parts_resampled(master_parts, ref_idx);
+            fallback_parts += fb;
+            for (m, sp) in synced.into_iter().enumerate() {
+                per_master_strokes[m].push(sp);
+            }
+        }
+
+        for (m, spec) in specs.iter().enumerate() {
+            let framing = if crate::geometry::is_edge_tiling_fill_glyph(spec.strokes) {
+                kurbo::Affine::IDENTITY
+            } else {
+                self.params.framing_affine_for_topology(&analyzed_by_m[m].1)
+            };
+            for p in &mut per_master_strokes[m] {
+                if !p.is_empty() {
+                    p.apply_affine(framing);
+                }
+            }
+        }
+
+        let mut combined_paths: Vec<BezPath> = per_master_strokes
+            .into_iter()
+            .map(|strokes_m| {
+                let mut combined = BezPath::new();
+                crate::geometry::append_paths(&mut combined, strokes_m);
+                combined
+            })
+            .collect();
+
+        let ref_combined = &combined_paths[ref_idx];
+        if !combined_paths
+            .iter()
+            .all(|p| paths_are_compatible(ref_combined, p))
+        {
+            fallback_parts += 1;
+            let clone_ref = ref_combined.clone();
+            for p in &mut combined_paths {
+                *p = clone_ref.clone();
+            }
+        }
+
+        MultiMasterGlyph {
+            weights,
+            default_index: ref_idx,
+            paths: combined_paths,
+            fallback_parts,
+            finish_terminals_changed: 0,
+            finish_feet_changed: 0,
+            finish_crossbar_changed: 0,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -1563,5 +1686,54 @@ mod tests {
             assert!(paths_are_compatible(&mm.paths[0], p), "master {i} incompatible");
             assert!(p.is_finite(), "master {i} has non-finite coords");
         }
+    }
+
+    #[test]
+    fn gothic_render_variant_masters_syncs_component_masters() {
+        let params = GothicParams::default();
+        let renderer = GothicMasterRenderer::new(params);
+        let store = MemoryGlyphStore::new();
+        let make = |x2: f64, y2: f64| {
+            let kage = format!(
+                "1:0:0:20:40:{x2}:40$1:0:0:{}:10:{}:{y2}$2:7:8:{}:45:20:{y2}",
+                x2 * 0.5,
+                x2 * 0.5,
+                x2 * 0.5
+            );
+            expand_kage(&store, &kage, 12).strokes
+        };
+        let s_med = make(130.0, 140.0);
+        let s_wmin = make(60.0, 140.0);
+        let s_wmax = make(190.0, 140.0);
+        let s_hmin = make(130.0, 80.0);
+        let s_hmax = make(130.0, 195.0);
+        let dmin = params.density_min_scale;
+        let specs = [
+            VariantMasterSpec { strokes: &s_med, weight: 400, global_thin_override: Some(1.0) },
+            VariantMasterSpec { strokes: &s_med, weight: 300, global_thin_override: Some(1.0) },
+            VariantMasterSpec { strokes: &s_med, weight: 500, global_thin_override: Some(1.0) },
+            VariantMasterSpec { strokes: &s_med, weight: 700, global_thin_override: Some(1.0) },
+            VariantMasterSpec { strokes: &s_wmin, weight: 400, global_thin_override: Some(1.0) },
+            VariantMasterSpec { strokes: &s_wmax, weight: 400, global_thin_override: Some(1.0) },
+            VariantMasterSpec { strokes: &s_hmin, weight: 400, global_thin_override: Some(1.0) },
+            VariantMasterSpec { strokes: &s_hmax, weight: 400, global_thin_override: Some(1.0) },
+            VariantMasterSpec { strokes: &s_med, weight: 400, global_thin_override: Some(dmin) },
+            VariantMasterSpec { strokes: &s_med, weight: 700, global_thin_override: Some(dmin) },
+            VariantMasterSpec { strokes: &s_med, weight: 300, global_thin_override: Some(dmin) },
+        ];
+        let mm = renderer.render_variant_masters(&specs, 0);
+        assert_eq!(mm.paths.len(), 11);
+        assert_eq!(mm.fallback_parts, 0, "expected zero fallbacks in gothic variant masters");
+        for (i, p) in mm.paths.iter().enumerate() {
+            assert!(paths_are_compatible(&mm.paths[0], p), "gothic master {i} incompatible");
+            assert!(p.is_finite(), "gothic master {i} non-finite");
+        }
+        let b_wmin = mm.paths[4].bounding_box();
+        let b_wmax = mm.paths[5].bounding_box();
+        assert!(b_wmax.x1 - b_wmin.x1 > 20.0, "expected Gothic right edge to move across CWDT");
+        let b_hmin = mm.paths[6].bounding_box();
+        let b_hmax = mm.paths[7].bounding_box();
+        assert!(b_hmax.y1 - b_hmin.y1 > 20.0, "expected Gothic bottom edge to move across CHGT");
+        assert!(mm.paths[8].area().abs() < mm.paths[0].area().abs());
     }
 }

@@ -18,10 +18,10 @@ use std::time::Instant;
 use clap::{Parser, ValueEnum};
 use kurbo::{Affine, BezPath, PathEl, Point, Shape, Vec2};
 use moji_kage_engine::analyze::{DensityConfig, analyze_strokes_with_global_thin};
-use moji_kage_engine::params::MinchoParams;
+use moji_kage_engine::params::{GothicParams, MinchoParams};
 use moji_kage_engine::variable::{
-    MinchoMasterRenderer, VariableFinishConfig, VariableFinishMode, VariantMasterSpec,
-    paths_are_compatible,
+    GothicMasterRenderer, MinchoMasterRenderer, MultiMasterGlyph, VariableFinishConfig,
+    VariableFinishMode, VariantMasterSpec, paths_are_compatible,
 };
 use moji_kage_format::{
     ExpandedStroke, GlyphStore, MemoryGlyphStore, PartSubstitutionConfig, ProfiledGlyphStore,
@@ -35,6 +35,12 @@ const ASCENDER: i32 = 3605;
 const SCALE: f64 = UPEM as f64 / 200.0;
 
 #[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
+enum Style {
+    Mincho,
+    Gothic,
+}
+
+#[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
 enum Mode {
     CubicOnly,
     Hybrid,
@@ -42,6 +48,8 @@ enum Mode {
 
 #[derive(Parser, Debug)]
 struct Args {
+    #[arg(long, value_enum, default_value_t = Style::Mincho)]
+    style: Style,
     #[arg(long)]
     sources: PathBuf,
     #[arg(long)]
@@ -98,6 +106,36 @@ struct PatchEntry {
 #[derive(Deserialize)]
 struct PresetFile {
     params: MinchoParams,
+}
+
+#[derive(Deserialize)]
+struct GothicPresetFile {
+    params: GothicParams,
+}
+
+enum StyleRenderer {
+    Mincho(Box<MinchoMasterRenderer>),
+    Gothic(Box<GothicMasterRenderer>),
+}
+
+impl StyleRenderer {
+    fn render_variant_masters(
+        &self,
+        specs: &[VariantMasterSpec<'_>],
+        default_idx: usize,
+    ) -> MultiMasterGlyph {
+        match self {
+            Self::Mincho(r) => r.render_variant_masters(specs, default_idx),
+            Self::Gothic(r) => r.render_variant_masters(specs, default_idx),
+        }
+    }
+
+    fn render_masters(&self, strokes: &[ExpandedStroke]) -> MultiMasterGlyph {
+        match self {
+            Self::Mincho(r) => r.render_masters(strokes),
+            Self::Gothic(r) => r.render_masters(strokes),
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -590,11 +628,8 @@ fn norm_axis(val: f64, lo: f64, mid: f64, hi: f64) -> f64 {
     }
 }
 
-fn frame_pt(x: f64, y: f64, p: &MinchoParams) -> (f64, f64) {
-    (
-        100.0 + p.offset_x + (x - 100.0) * p.scale_x,
-        100.0 + p.offset_y + (y - 100.0) * p.scale_y,
-    )
+fn frame_pt(x: f64, y: f64, sx: f64, sy: f64, ox: f64, oy: f64) -> (f64, f64) {
+    (100.0 + ox + (x - 100.0) * sx, 100.0 + oy + (y - 100.0) * sy)
 }
 
 fn expand_part_at_size(store: &dyn GlyphStore, name: &str, w: f64, h: f64) -> Vec<ExpandedStroke> {
@@ -635,10 +670,73 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let simplify = !args.no_simplify;
     fs::create_dir_all(&args.out_dir)?;
 
-    let preset: PresetFile = serde_json::from_str(&fs::read_to_string(&args.params)?)?;
-    let params = preset.params;
-    let density_min_scale = params.density_min_scale;
-    let flat_cfg = DensityConfig::from_mincho(&params);
+    let finish_cfg = VariableFinishConfig {
+        mode: if args.finish_book {
+            VariableFinishMode::Book
+        } else {
+            VariableFinishMode::None
+        },
+        feet: args.finish_feet,
+        crossbar: args.finish_crossbar,
+    };
+
+    let (
+        scale_x,
+        scale_y,
+        offset_x,
+        offset_y,
+        density_min_scale,
+        flat_cfg,
+        part_renderer,
+        flat_renderer,
+    ) = match args.style {
+        Style::Mincho => {
+            let preset: PresetFile = serde_json::from_str(&fs::read_to_string(&args.params)?)?;
+            let params = preset.params;
+            let mut part_params = params;
+            part_params.scale_x = 1.0;
+            part_params.scale_y = 1.0;
+            part_params.offset_x = 0.0;
+            part_params.offset_y = 0.0;
+            part_params.sparse_boost = 0.0;
+            (
+                params.scale_x,
+                params.scale_y,
+                params.offset_x,
+                params.offset_y,
+                params.density_min_scale,
+                DensityConfig::from_mincho(&params),
+                StyleRenderer::Mincho(Box::new(MinchoMasterRenderer::new_with_finish(
+                    part_params,
+                    finish_cfg,
+                )?)),
+                StyleRenderer::Mincho(Box::new(MinchoMasterRenderer::new_with_finish(
+                    params,
+                    finish_cfg,
+                )?)),
+            )
+        }
+        Style::Gothic => {
+            let preset: GothicPresetFile =
+                serde_json::from_str(&fs::read_to_string(&args.params)?)?;
+            let params = preset.params;
+            let mut part_params = params;
+            part_params.scale_x = 1.0;
+            part_params.scale_y = 1.0;
+            part_params.offset_x = 0.0;
+            part_params.offset_y = 0.0;
+            (
+                params.scale_x,
+                params.scale_y,
+                params.offset_x,
+                params.offset_y,
+                params.density_min_scale,
+                DensityConfig::from_gothic(&params),
+                StyleRenderer::Gothic(Box::new(GothicMasterRenderer::new(part_params))),
+                StyleRenderer::Gothic(Box::new(GothicMasterRenderer::new(params))),
+            )
+        }
+    };
     let gid_map: GidMapFile = serde_json::from_str(&fs::read_to_string(&args.gid_map)?)?;
 
     eprintln!("[1/4] Loading GlyphWiki dump...");
@@ -724,24 +822,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         t0.elapsed().as_secs_f64()
     );
 
-    // Build neutral part renderer (framing applied directly to component boxes!)
-    let mut part_params = params;
-    part_params.scale_x = 1.0;
-    part_params.scale_y = 1.0;
-    part_params.offset_x = 0.0;
-    part_params.offset_y = 0.0;
-    part_params.sparse_boost = 0.0;
-
-    let finish_cfg = VariableFinishConfig {
-        mode: if args.finish_book {
-            VariableFinishMode::Book
-        } else {
-            VariableFinishMode::None
-        },
-        feet: args.finish_feet,
-        crossbar: args.finish_crossbar,
-    };
-
     let mut part_meta_map: BTreeMap<String, PartMeta> = BTreeMap::new();
     let mut part_fallbacks = 0usize;
     let mut skipped_fb_parts = 0usize;
@@ -763,8 +843,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             for s in &row.parsed {
                 if let Some((name, x1, y1, x2, y2)) = is_std_comp(s) {
-                    let (fx1, fy1) = frame_pt(x1, y1, &params);
-                    let (fx2, fy2) = frame_pt(x2, y2, &params);
+                    let (fx1, fy1) = frame_pt(x1, y1, scale_x, scale_y, offset_x, offset_y);
+                    let (fx2, fy2) = frame_pt(x2, y2, scale_x, scale_y, offset_x, offset_y);
                     part_boxes
                         .entry(name.to_string())
                         .or_default()
@@ -779,7 +859,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .collect();
         eprintln!("  eligible parts: {}", eligible.len());
 
-        let part_renderer = MinchoMasterRenderer::new_with_finish(part_params, finish_cfg)?;
         let synthesized: Vec<Option<SynthPart>> = eligible
             .par_iter()
             .enumerate()
@@ -905,7 +984,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     eprintln!("[4/4] Exporting {} glyphs in parallel...", rows.len());
-    let flat_renderer = MinchoMasterRenderer::new_with_finish(params, finish_cfg)?;
     let thin_span = (1.0 - density_min_scale).max(1e-6);
 
     let mut gw = BufWriter::with_capacity(
@@ -943,8 +1021,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     for (s, &(start, end)) in row.parsed.iter().zip(&comp_ranges) {
                         let (name, x1, y1, x2, y2) = is_std_comp(s)?;
                         let pm = &part_meta_map[name];
-                        let (fx1, fy1) = frame_pt(x1, y1, &params);
-                        let (fx2, fy2) = frame_pt(x2, y2, &params);
+                        let (fx1, fy1) = frame_pt(x1, y1, scale_x, scale_y, offset_x, offset_y);
+                        let (fx2, fy2) = frame_pt(x2, y2, scale_x, scale_y, offset_x, offset_y);
                         let w = fx2 - fx1;
                         let h = fy2 - fy1;
                         let dens = if end > start {
@@ -1023,6 +1101,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     gw.flush()?;
 
     let stats = serde_json::json!({
+        "style": format!("{:?}", args.style),
         "mode": format!("{:?}", args.mode),
         "simplify_cubic": simplify,
         "flatten_leaves": args.flatten_leaves,

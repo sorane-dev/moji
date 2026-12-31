@@ -194,6 +194,25 @@ def main() -> int:
     _ = gvar_table.variations
     _ = glyf_table.glyphs
 
+    # Protect any glyph referenced by a template TrueType composite glyph (numberOfContours == -1)
+    # so FreeType/HarfBuzz never see a GLYF composite pointing at an empty-GLYF VARC stub.
+    protected_gns: set[str] = set()
+    for gn in glyph_order:
+        gl = glyf_table.glyphs.get(gn)
+        if gl is None:
+            continue
+        is_comp = (
+            getattr(gl, "numberOfContours", 0) == -1
+            if hasattr(gl, "numberOfContours")
+            else (getattr(gl, "data", b"")[:2] == b"\xff\xff")
+        )
+        if is_comp:
+            gl.expand(glyf_table)
+            for comp in gl.components:
+                protected_gns.add(comp.glyphName)
+    if protected_gns:
+        print(f"  protecting {len(protected_gns):,} template composite child glyphs from VARC replacement", flush=True)
+
     varc_entries: list[tuple[int, str, list[otTables.VarComponent]]] = []
     parts_added = 0
 
@@ -314,6 +333,7 @@ def main() -> int:
     print(f"[3/4] Replacing glyphs from {glyphs_path}...", flush=True)
     replaced_flat = 0
     replaced_varc = 0
+    skipped_protected = 0
     with glyphs_path.open(encoding="utf-8") as f:
         for line in f:
             rec = json.loads(line)
@@ -322,6 +342,9 @@ def main() -> int:
             orig_aw, _ = hmtx_table[gn]
             orig_ah, orig_tsb = vmtx_table[gn]
             if rec["k"] == "varc":
+                if gn in protected_gns:
+                    skipped_protected += 1
+                    continue
                 orig_gl = glyf_table.glyphs[gn]
                 if hasattr(orig_gl, "yMax"):
                     orig_ymax = int(orig_gl.yMax)
@@ -407,6 +430,7 @@ def main() -> int:
         "parts_added": parts_added,
         "replaced_flat": replaced_flat,
         "replaced_varc": replaced_varc,
+        "skipped_protected_composites": skipped_protected,
         "export_stats": export_stats,
         "tables": sizes,
         "elapsed_sec": round(time.monotonic() - t0, 2),
