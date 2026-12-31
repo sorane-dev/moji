@@ -26,6 +26,7 @@ from fontTools.ttLib.tables import otTables
 from fontTools.ttLib.tables._g_l_y_f import Glyph, GlyphCoordinates
 from fontTools.ttLib.tables.TupleVariation import TupleVariation
 from fontTools.ttLib.tables.ttProgram import Program
+from fontTools.varLib.iup import iup_delta_optimize
 
 HIDDEN_AXIS_FLAG = 0x0001
 AXIS_INDICES_CWCH = [(1,), (2,), (1, 2)]  # CWDT=1, CHGT=2
@@ -69,7 +70,25 @@ def _flatten_points(contours: list[dict]) -> list[tuple[int, int]]:
     return out
 
 
-def _make_tv(axes: dict[str, tuple[float, float, float]], base_pts: list[tuple[int, int]], target_pts: list[tuple[int, int]]) -> TupleVariation | None:
+def _maybe_iup(
+    tv: TupleVariation | None,
+    gl: Glyph,
+    iup_tol: float | None,
+) -> TupleVariation | None:
+    if tv is None or iup_tol is None or gl.numberOfContours <= 0:
+        return tv
+    coords = list(gl.coordinates) + [(0, 0), (0, 0), (0, 0), (0, 0)]
+    opt = iup_delta_optimize(tv.coordinates, coords, gl.endPtsOfContours, tolerance=iup_tol)
+    if not any(d is not None for d in opt):
+        return None
+    return TupleVariation(tv.axes, opt)
+
+
+def _make_tv(
+    axes: dict[str, tuple[float, float, float]],
+    base_pts: list[tuple[int, int]],
+    target_pts: list[tuple[int, int]],
+) -> TupleVariation | None:
     if len(base_pts) != len(target_pts):
         raise ValueError(f"Point count mismatch in TupleVariation: {len(base_pts)} vs {len(target_pts)}")
     deltas: list[tuple[int, int]] = [
@@ -297,6 +316,7 @@ def build_flat_font(
     *,
     to_off5: bool = False,
     use_cubic: bool = False,
+    iup_tol: float | None = None,
 ) -> dict:
     upem, asc, desc = bundle["upem"], bundle["ascender"], bundle["descender"]
     items = bundle[dataset_key]
@@ -312,12 +332,13 @@ def build_flat_font(
             cmap[it["codepoint"]] = gn
         flat_src = it["cubic_flat"] if use_cubic else it["flat"]
         m0, m1, m2 = flat_src[0], flat_src[1], flat_src[2]  # [w400, w300, w700]
-        glyf_dict[gn] = _contours_to_simple_glyph(m0)
+        gl = _contours_to_simple_glyph(m0)
+        glyf_dict[gn] = gl
         bpts = _flatten_points(m0)
         tvs = []
         if bpts:
             for axes, m in (({"wght": (-1.0, -1.0, 0.0)}, m1), ({"wght": (0.0, 1.0, 1.0)}, m2)):
-                tv = _make_tv(axes, bpts, _flatten_points(m))
+                tv = _maybe_iup(_make_tv(axes, bpts, _flatten_points(m)), gl, iup_tol)
                 if tv is not None:
                     tvs.append(tv)
         variations[gn] = tvs
@@ -359,6 +380,7 @@ def build_varc_font(
     mode: str,  # "hidden" | "hidden_dens" | "hidden_dens_int" | "hidden_dens_corners" | "affine"
     to_off5: bool = False,
     use_cubic: bool = False,
+    iup_tol: float | None = None,
 ) -> dict:
     upem, asc, desc = bundle["upem"], bundle["ascender"], bundle["descender"]
     items = bundle[dataset_key]
@@ -382,7 +404,8 @@ def build_varc_font(
         glyph_order.append(pgn)
         ms = pe["cubic_masters"] if use_cubic else pe["masters"]
         # [0:def, 1:w300, 2:w700, 3:cw-, 4:cw+, 5:ch-, 6:ch+, 7:d1, 8:w700*d1, 9:w300*d1, 10:cw-*ch-, 11:cw+*ch-, 12:cw-*ch+, 13:cw+*ch+]
-        glyf_dict[pgn] = _contours_to_simple_glyph(ms[0])
+        gl = _contours_to_simple_glyph(ms[0])
+        glyf_dict[pgn] = gl
         bpts = _flatten_points(ms[0])
         tvs: list[TupleVariation] = []
         if bpts:
@@ -402,26 +425,34 @@ def build_varc_font(
             if with_dens and len(ms) >= 8:
                 axis_specs.append(({"DENS": (0.0, 1.0, 1.0)}, ms[7]))
             for axes, m in axis_specs:
-                tv = _make_tv(axes, bpts, _flatten_points(m))
+                tv = _maybe_iup(_make_tv(axes, bpts, _flatten_points(m)), gl, iup_tol)
                 if tv is not None:
                     tvs.append(tv)
             if with_dens_int and len(ms) >= 9:
-                tv_int = _make_tv_bilinear(
-                    {"wght": (0.0, 1.0, 1.0), "DENS": (0.0, 1.0, 1.0)},
-                    bpts,
-                    _flatten_points(ms[2]),
-                    _flatten_points(ms[7]),
-                    _flatten_points(ms[8]),
+                tv_int = _maybe_iup(
+                    _make_tv_bilinear(
+                        {"wght": (0.0, 1.0, 1.0), "DENS": (0.0, 1.0, 1.0)},
+                        bpts,
+                        _flatten_points(ms[2]),
+                        _flatten_points(ms[7]),
+                        _flatten_points(ms[8]),
+                    ),
+                    gl,
+                    iup_tol,
                 )
                 if tv_int is not None:
                     tvs.append(tv_int)
             if with_corners and len(ms) >= 14:
-                tv_l_d = _make_tv_bilinear(
-                    {"wght": (-1.0, -1.0, 0.0), "DENS": (0.0, 1.0, 1.0)},
-                    bpts,
-                    _flatten_points(ms[1]),
-                    _flatten_points(ms[7]),
-                    _flatten_points(ms[9]),
+                tv_l_d = _maybe_iup(
+                    _make_tv_bilinear(
+                        {"wght": (-1.0, -1.0, 0.0), "DENS": (0.0, 1.0, 1.0)},
+                        bpts,
+                        _flatten_points(ms[1]),
+                        _flatten_points(ms[7]),
+                        _flatten_points(ms[9]),
+                    ),
+                    gl,
+                    iup_tol,
                 )
                 if tv_l_d is not None:
                     tvs.append(tv_l_d)
@@ -431,12 +462,16 @@ def build_varc_font(
                     ({"CWDT": (-1.0, -1.0, 0.0), "CHGT": (0.0, 1.0, 1.0)}, 3, 6, 12),
                     ({"CWDT": (0.0, 1.0, 1.0), "CHGT": (0.0, 1.0, 1.0)}, 4, 6, 13),
                 ):
-                    tv_c = _make_tv_bilinear(
-                        c_axes,
-                        bpts,
-                        _flatten_points(ms[i_cw]),
-                        _flatten_points(ms[i_ch]),
-                        _flatten_points(ms[i_ab]),
+                    tv_c = _maybe_iup(
+                        _make_tv_bilinear(
+                            c_axes,
+                            bpts,
+                            _flatten_points(ms[i_cw]),
+                            _flatten_points(ms[i_ch]),
+                            _flatten_points(ms[i_ab]),
+                        ),
+                        gl,
+                        iup_tol,
                     )
                     if tv_c is not None:
                         tvs.append(tv_c)
@@ -454,12 +489,13 @@ def build_varc_font(
         if not refs:
             m0, m1, m2 = residual[0], residual[1], residual[2]
             glyph_order.append(gn)
-            glyf_dict[gn] = _contours_to_simple_glyph(m0)
+            gl = _contours_to_simple_glyph(m0)
+            glyf_dict[gn] = gl
             bpts = _flatten_points(m0)
             tvs = []
             if bpts:
                 for axes, m in (({"wght": (-1.0, -1.0, 0.0)}, m1), ({"wght": (0.0, 1.0, 1.0)}, m2)):
-                    tv = _make_tv(axes, bpts, _flatten_points(m))
+                    tv = _maybe_iup(_make_tv(axes, bpts, _flatten_points(m)), gl, iup_tol)
                     if tv is not None:
                         tvs.append(tv)
             variations[gn] = tvs
@@ -513,12 +549,13 @@ def build_varc_font(
             rgn = f"res_{idx:04d}"
             glyph_order.append(rgn)
             m0, m1, m2 = residual[0], residual[1], residual[2]
-            glyf_dict[rgn] = _contours_to_simple_glyph(m0)
+            gl = _contours_to_simple_glyph(m0)
+            glyf_dict[rgn] = gl
             bpts = _flatten_points(m0)
             tvs = []
             if bpts:
                 for axes, m in (({"wght": (-1.0, -1.0, 0.0)}, m1), ({"wght": (0.0, 1.0, 1.0)}, m2)):
-                    tv = _make_tv(axes, bpts, _flatten_points(m))
+                    tv = _maybe_iup(_make_tv(axes, bpts, _flatten_points(m)), gl, iup_tol)
                     if tv is not None:
                         tvs.append(tv)
             variations[rgn] = tvs
@@ -564,7 +601,7 @@ def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--input", type=Path, default=Path("/tmp/moji-off5-exp/varc/kage_export.json"))
     p.add_argument("--out-dir", type=Path, default=Path("/tmp/moji-off5-exp/varc"))
-    p.add_argument("--suite", choices=("ds12", "ds3"), default="ds12")
+    p.add_argument("--suite", choices=("ds12", "ds3", "ds3_b2"), default="ds12")
     args = p.parse_args()
 
     bundle = json.loads(args.input.read_text(encoding="utf-8"))
@@ -584,6 +621,16 @@ def main() -> int:
             build_varc_font(bundle, "dataset2", "BunsenVARC DS2 DENSint", args.out_dir / "ds2-varc-dens-int-vf.ttf", mode="hidden_dens_int"),
             build_varc_font(bundle, "dataset2", "BunsenVARC DS2 Corners", args.out_dir / "ds2-varc-dens-corners-vf.ttf", mode="hidden_dens_corners"),
             build_varc_font(bundle, "dataset2", "BunsenVARC DS2 OFF5", args.out_dir / "ds2-varc-dens-off5-vf.ttf", mode="hidden_dens_corners", to_off5=True),
+        ]
+    elif args.suite == "ds3_b2":
+        reports = [
+            build_flat_font(bundle, "dataset1", "BunsenVARC DS3 FlatQ", args.out_dir / "ds3-flat-quad-off5.ttf", to_off5=True, use_cubic=False),
+            build_flat_font(bundle, "dataset1", "BunsenVARC DS3 FlatQIUP05", args.out_dir / "ds3-flat-quad-iup05-off5.ttf", to_off5=True, use_cubic=False, iup_tol=0.5),
+            build_flat_font(bundle, "dataset1", "BunsenVARC DS3 FlatCSimp", args.out_dir / "ds3-flat-cubic-simp-off5.ttf", to_off5=True, use_cubic=True),
+            build_flat_font(bundle, "dataset1", "BunsenVARC DS3 FlatCSimpIUP05", args.out_dir / "ds3-flat-cubic-simp-iup05-off5.ttf", to_off5=True, use_cubic=True, iup_tol=0.5),
+            build_flat_font(bundle, "dataset1", "BunsenVARC DS3 FlatCSimpIUP10", args.out_dir / "ds3-flat-cubic-simp-iup10-off5.ttf", to_off5=True, use_cubic=True, iup_tol=1.0),
+            build_varc_font(bundle, "dataset1", "BunsenVARC DS3 DENSCSimpIUP05", args.out_dir / "ds3-varc-dens-cubic-simp-iup05-off5.ttf", mode="hidden_dens_int", to_off5=True, use_cubic=True, iup_tol=0.5),
+            build_varc_font(bundle, "dataset1", "BunsenVARC DS3 CornersCSimpIUP05", args.out_dir / "ds3-varc-corners-cubic-simp-iup05-off5.ttf", mode="hidden_dens_corners", to_off5=True, use_cubic=True, iup_tol=0.5),
         ]
     else:
         reports = [

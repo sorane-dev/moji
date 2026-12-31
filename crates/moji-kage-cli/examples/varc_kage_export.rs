@@ -19,7 +19,7 @@ use kurbo::{Affine, BezPath, CubicBez, ParamCurve, PathEl, Point, Shape, Vec2};
 use moji_kage_engine::analyze::{DensityConfig, analyze_strokes_with_global_thin};
 use moji_kage_engine::params::MinchoParams;
 use moji_kage_engine::variable::{MinchoMasterRenderer, VariantMasterSpec, paths_are_compatible};
-use moji_kage_format::{ExpandedStroke, MemoryGlyphStore, Stroke, expand_kage, expand_strokes, parse_kage};
+use moji_kage_format::{ExpandedStroke, GlyphStore, MemoryGlyphStore, Stroke, expand_kage, expand_strokes, parse_kage};
 use serde::{Deserialize, Serialize};
 
 const UPEM: i32 = 2048;
@@ -39,6 +39,10 @@ struct Args {
     no_ds2: bool,
     #[arg(long)]
     include_cubic: bool,
+    #[arg(long)]
+    simplify_cubic: bool,
+    #[arg(long)]
+    flatten_leaves: bool,
 }
 
 #[derive(Deserialize)]
@@ -371,6 +375,7 @@ fn to_synced_quad_contours(
 fn to_synced_cubic_contours(
     master_paths: &[BezPath],
     default_idx: usize,
+    simplify: bool,
 ) -> Result<Vec<Vec<QuadContour>>, String> {
     let m_count = master_paths.len();
     if m_count == 0 {
@@ -400,6 +405,115 @@ fn to_synced_cubic_contours(
             ep
         })
         .collect();
+
+    if simplify {
+        let split_subs = |bp: &BezPath| -> Vec<BezPath> {
+            let mut subs = Vec::new();
+            let mut cur = BezPath::new();
+            let mut in_sub = false;
+            for el in bp.elements() {
+                match *el {
+                    PathEl::MoveTo(p) => {
+                        if in_sub {
+                            cur.close_path();
+                            subs.push(std::mem::take(&mut cur));
+                        }
+                        cur.move_to(p);
+                        in_sub = true;
+                    }
+                    PathEl::ClosePath => {
+                        if in_sub {
+                            cur.close_path();
+                            subs.push(std::mem::take(&mut cur));
+                            in_sub = false;
+                        }
+                    }
+                    other => {
+                        if !in_sub {
+                            cur.move_to(match other {
+                                PathEl::LineTo(p) => p,
+                                PathEl::QuadTo(_, p) => p,
+                                PathEl::CurveTo(_, _, p) => p,
+                                _ => Point::ZERO,
+                            });
+                            in_sub = true;
+                        } else {
+                            cur.push(other);
+                        }
+                    }
+                }
+            }
+            if in_sub {
+                cur.close_path();
+                subs.push(cur);
+            }
+            subs
+        };
+
+        let subs_by_m: Vec<Vec<BezPath>> = em_paths.iter().map(split_subs).collect();
+        let n_subs = subs_by_m[ref_idx].len();
+        if subs_by_m.iter().all(|s| s.len() == n_subs) {
+            let mut out = vec![Vec::<QuadContour>::new(); m_count];
+            for s_idx in 0..n_subs {
+                let aligned: Vec<BezPath> = subs_by_m.iter().map(|v| v[s_idx].clone()).collect();
+                let simp = moji_kage_font::simplify_em_subpaths_synced(&aligned, UPEM as u16);
+                if simp.len() != m_count {
+                    continue;
+                }
+                let ref_bb = simp[ref_idx].bounding_box();
+                let ref_area = simp[ref_idx].area();
+                if !ref_area.is_finite()
+                    || ref_area.abs() < 4.0
+                    || (ref_bb.width() < 0.5 && ref_bb.height() < 0.5)
+                {
+                    continue;
+                }
+                // Verify all masters stayed topology-compatible after simplification
+                let ok = simp.iter().all(|p| paths_are_compatible(&simp[ref_idx], p));
+                let use_paths = if ok { simp } else { aligned };
+                for (m, bp) in use_paths.iter().enumerate() {
+                    let mut points = Vec::new();
+                    let mut flags = Vec::new();
+                    let mut start_pt = None;
+                    for el in bp.elements() {
+                        match *el {
+                            PathEl::MoveTo(p) => {
+                                start_pt = Some(p);
+                                points.push([p.x.round() as i32, p.y.round() as i32]);
+                                flags.push(1u8);
+                            }
+                            PathEl::LineTo(p) => {
+                                points.push([p.x.round() as i32, p.y.round() as i32]);
+                                flags.push(1u8);
+                            }
+                            PathEl::QuadTo(p1, p2) => {
+                                points.push([p1.x.round() as i32, p1.y.round() as i32]);
+                                flags.push(0u8);
+                                points.push([p2.x.round() as i32, p2.y.round() as i32]);
+                                flags.push(1u8);
+                            }
+                            PathEl::CurveTo(p1, p2, p3) => {
+                                points.push([p1.x.round() as i32, p1.y.round() as i32]);
+                                flags.push(0x80u8);
+                                points.push([p2.x.round() as i32, p2.y.round() as i32]);
+                                flags.push(0x80u8);
+                                points.push([p3.x.round() as i32, p3.y.round() as i32]);
+                                flags.push(1u8);
+                            }
+                            PathEl::ClosePath => {}
+                        }
+                    }
+                    // Drop duplicate closing on-curve point only if ALL masters match start_pt?
+                    // Safer: keep exact count across masters by checking before pushing in aligned pass.
+                    let _ = start_pt;
+                    if points.len() >= 3 {
+                        out[m].push(QuadContour { points, flags });
+                    }
+                }
+            }
+            return Ok(out);
+        }
+    }
 
     let ref_len = em_paths[ref_idx].elements().len();
     let mut out = vec![Vec::<QuadContour>::new(); m_count];
@@ -613,6 +727,7 @@ fn render_w400_w300_w700(
     renderer: &MinchoMasterRenderer,
     strokes: &[ExpandedStroke],
     include_cubic: bool,
+    simplify_cubic: bool,
 ) -> Result<(MasterContours, Option<MasterContours>), String> {
     if strokes.is_empty() {
         let cubic = include_cubic.then(|| vec![Vec::new(); 3]);
@@ -623,7 +738,7 @@ fn render_w400_w300_w700(
     let paths = [mm.paths[1].clone(), mm.paths[0].clone(), mm.paths[3].clone()];
     let quad = to_synced_quad_contours(&paths, 0)?;
     let cubic = if include_cubic {
-        Some(to_synced_cubic_contours(&paths, 0)?)
+        Some(to_synced_cubic_contours(&paths, 0, simplify_cubic)?)
     } else {
         None
     };
@@ -654,6 +769,50 @@ fn is_std_comp(s: &Stroke) -> Option<(&str, f64, f64, f64, f64)> {
     }
 }
 
+fn flatten_std_leaves(
+    store: &MemoryGlyphStore,
+    strokes: &[Stroke],
+    depth: usize,
+) -> Vec<Stroke> {
+    if depth >= 4 {
+        return strokes.to_vec();
+    }
+    let mut out = Vec::new();
+    for s in strokes {
+        if let Some((name, px1, py1, px2, py2)) = is_std_comp(s)
+            && let Some(def) = store.get(name)
+        {
+            let parsed = parse_kage(def);
+            let non_comment: Vec<&Stroke> = parsed.iter().collect();
+            let all_std = !non_comment.is_empty()
+                && non_comment.iter().all(|c| is_std_comp(c).is_some_and(|(cn, ..)| store.contains(cn)));
+            if all_std {
+                let pw = px2 - px1;
+                let ph = py2 - py1;
+                let mapped: Vec<Stroke> = parsed
+                    .into_iter()
+                    .map(|mut c| {
+                        if let Stroke::ComponentRef {
+                            x1, y1, x2, y2, ..
+                        } = &mut c
+                        {
+                            *x1 = px1 + pw * (*x1 / 200.0);
+                            *y1 = py1 + ph * (*y1 / 200.0);
+                            *x2 = px1 + pw * (*x2 / 200.0);
+                            *y2 = py1 + ph * (*y2 / 200.0);
+                        }
+                        c
+                    })
+                    .collect();
+                out.extend(flatten_std_leaves(store, &mapped, depth + 1));
+                continue;
+            }
+        }
+        out.push(s.clone());
+    }
+    out
+}
+
 fn expand_part_at_size(store: &MemoryGlyphStore, name: &str, w: f64, h: f64) -> Vec<ExpandedStroke> {
     let kage = format!("99:0:0:0:0:{w:.3}:{h:.3}:{name}:0:0:0");
     expand_kage(store, &kage, 12).strokes
@@ -665,6 +824,7 @@ fn synthesize_part_14m(
     renderer: &MinchoMasterRenderer,
     density_min_scale: f64,
     include_cubic: bool,
+    simplify_cubic: bool,
     glyph_prefix: &str,
     name: &str,
     use_count: usize,
@@ -707,7 +867,7 @@ fn synthesize_part_14m(
     let mm = renderer.render_variant_masters(&specs, 0);
     let masters = to_synced_quad_contours(&mm.paths, 0)?;
     let cubic_masters = if include_cubic {
-        Some(to_synced_cubic_contours(&mm.paths, 0)?)
+        Some(to_synced_cubic_contours(&mm.paths, 0, simplify_cubic)?)
     } else {
         None
     };
@@ -762,9 +922,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if it.kage.is_empty() {
             continue;
         }
-        let parsed = parse_kage(&it.kage);
+        let mut parsed = parse_kage(&it.kage);
         if !parsed.iter().any(|s| matches!(s, Stroke::ComponentRef { .. })) {
             continue;
+        }
+        if args.flatten_leaves {
+            parsed = flatten_std_leaves(&store, &parsed, 0);
         }
         for s in &parsed {
             if let Some((name, x1, y1, x2, y2)) = is_std_comp(s)
@@ -805,6 +968,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             &part_renderer,
             density_min_scale,
             args.include_cubic,
+            args.simplify_cubic,
             "part",
             name,
             boxes.len(),
@@ -847,7 +1011,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let (_, parent_global_thin) = analyze_strokes_with_global_thin(&full_exp.strokes, &flat_cfg);
         let parent_dens = thin_to_dens(parent_global_thin);
         let Ok((flat, cubic_flat)) =
-            render_w400_w300_w700(&renderer, &full_exp.strokes, args.include_cubic)
+            render_w400_w300_w700(&renderer, &full_exp.strokes, args.include_cubic, args.simplify_cubic)
         else {
             continue;
         };
@@ -884,7 +1048,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             (None, None)
         } else {
             let res_exp = expand_strokes(&store, &residual_strokes, 12);
-            match render_w400_w300_w700(&renderer, &res_exp.strokes, args.include_cubic) {
+            match render_w400_w300_w700(&renderer, &res_exp.strokes, args.include_cubic, args.simplify_cubic) {
                 Ok((rq, rc)) => (Some(rq), rc),
                 Err(_) => {
                     refs.clear();
@@ -969,6 +1133,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             &part_renderer,
             density_min_scale,
             args.include_cubic,
+            args.simplify_cubic,
             "ds2_part",
             name,
             10,
@@ -1019,7 +1184,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let (_, parent_global_thin) = analyze_strokes_with_global_thin(&full_exp.strokes, &flat_cfg);
         let parent_dens = thin_to_dens(parent_global_thin);
         let Ok((flat, cubic_flat)) =
-            render_w400_w300_w700(&renderer, &full_exp.strokes, args.include_cubic)
+            render_w400_w300_w700(&renderer, &full_exp.strokes, args.include_cubic, args.simplify_cubic)
         else {
             continue;
         };
@@ -1082,7 +1247,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let (_, parent_global_thin) = analyze_strokes_with_global_thin(&full_exp.strokes, &flat_cfg);
         let parent_dens = thin_to_dens(parent_global_thin);
         let Ok((flat, cubic_flat)) =
-            render_w400_w300_w700(&renderer, &full_exp.strokes, args.include_cubic)
+            render_w400_w300_w700(&renderer, &full_exp.strokes, args.include_cubic, args.simplify_cubic)
         else {
             continue;
         };

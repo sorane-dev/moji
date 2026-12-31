@@ -168,3 +168,48 @@ GlyphWiki 最新ダンプ（`dump_newest_only.txt`, 2,105,516 エントリ）と
 | **Tier 2: 2 次 `GLYF` + `VARC`**（`pure_99_std`） | **~68.8 MB** | **−44.1%** | 12,746 共有部品 + 14,745 単独部品（IoU ~0.94–0.96） |
 | **Tier 1+2: 3 次 `GLYF` + `VARC` ハイブリッド** | **~57.3 MB** | **−53.5%** | 部品圧縮＋非 `99:` 外部字形（12.56 MB）も 3 次化 |
 | 理論上限（`pure_99_affine` + 2 段入れ子分解 ~6k 部品） | **~30.7 MB** | **−75.1%** | 将来検討（2 段 DAG 展開・アフィン部品 `VARC` 化） |
+
+---
+
+## 3. Track B2 & フルスケール 126,094 字形ハイブリッド実証
+
+### 3.1 `simplify_em_subpaths_synced`・`GVAR` IUP・入れ子 `VARC`（DS3 1,000 字）
+
+`moji-kage-font` の `simplify_em_subpaths_synced` を公開し、`varc_kage_export.rs` の 3 次 `GLYF` 出力と `bunsen_varc_proto.py` の `fontTools.varLib.iup.iup_delta_optimize` に組み込んで実測しました。
+
+| DS3 構成（OFF5、基準 Flat Quad = `1,748,184 B`） | 総バイト数 | 対 Flat 比 | `GLYF` / `GVAR` / `VARC` | 128px IoU (300/400/700) | min | FT 速度 |
+| :--- | ---: | ---: | ---: | :--- | ---: | ---: |
+| Flat Quad + IUP (`tol=0.5`) | 1,779,940 B | +1.8% | 796K / 967K / 0 | 0.99965 (0.999/1.000/1.000) | 0.998 | 1.04× |
+| **Flat Cubic + 簡略化（IUP なし）** | **955,580 B** | **−45.3%** | **447K / 491K / 0** | **0.99428 (0.993/0.994/0.995)** | **0.977** | **0.94×** |
+| Flat Cubic + 簡略化 + IUP (`tol=0.5`) | 1,034,824 B | −40.8% | 447K / 571K / 0 | 0.99416 (0.993/0.994/0.995) | 0.976 | 0.94× |
+| **Flat Cubic + 簡略化 + IUP (`tol=1.0`)** | **923,856 B** | **−47.2%** | **447K / 460K / 0** | **0.99335 (0.991/0.994/0.995)** | **0.975** | **0.95×** |
+| `VARC` `+ DENS+int` + 簡略 3 次 + IUP (`0.5`) | **346,640 B** | **−80.2%** | **73K / 231K / 25K** | 0.93697 (0.937/0.949/0.925) | 0.798 | 1.71× |
+| 同上（再帰リーフ展開） | **343,996 B** | **−80.3%** | **71K / 229K / 27K** | 0.93619 (0.937/0.948/0.924) | 0.798 | 1.71× |
+
+- **IUP 最適化の注意点**: `tol=0.5` では大部分の点が動くため点番号テーブルが膨張して `GVAR` が逆に +16% 増える。フルスケール実装では「28% 以上の点が省略できるときだけ IUP を採用（それ以外は dense 保持）」とする選択ルールを導入した。
+- **2 段入れ子 `VARC`**: `top -> sub -> leaf (CWDT=0.5)` のスモークテストは **FreeType 2.15.0・HarfBuzz 15.2・`skrifa 0.50`（`moji-kage verify-font`）の 3 処理系すべてで正確に軸伝播**することを確認。
+- **既結合 2 次 `GLYF` への事後 `qu2cu` 検証**: 本番 `BunsenKAGEMincho-OFF5-VF.ttf` のブール結合済み 1,000 字形に対して `fontTools.qu2cu.quadratic_to_curves` をかけても `tol=1.0` で `cubics=0`、`tol=2.0` で `cubics=11`（`GLYF +6.5%`）に留まった。3 次 `GLYF` の大幅圧縮は、**2 次細分化前の KAGE 3 次ソースから `simplify_em_subpaths_synced` 経由で直接出力した場合にのみ効く**。
+
+### 3.2 フルスケール 126,094 字形 OFF5 ハイブリッド実測（`UPEM=4096, HHEA.ascent=3605`）
+
+[off5_hybrid_export.rs](../crates/moji-kage-cli/examples/off5_hybrid_export.rs)（`rayon` 並列・約 35〜50 秒）と [bunsen_off5_hybrid.py](../scripts/glyph_lab/bunsen_off5_hybrid.py) で、MJ/GJ/EX 全 3 面・`cmap` 12+15（UVS 30,644）・`GSUB`・`GPOS`・`STAT`・`avar`・`HMTX`/`VMTX` を保持した完全な単一 OFF5 可変 TTF を生成・検証しました。
+
+| フォント（`UPEM=4096`、2-tuple `wght` 300/700、`iup_tol=3.0`） | `.ttf` 総容量 | 対基準比 | `.zip` (`-9`) | `GLYF` | `GVAR` | `VARC` | 総グリフ / 部品 / `VARC` 字形 |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 基準 `BunsenKAGEMincho-OFF5-VF.ttf`（2 次） | **123.17 MB** | 100.0% | 124.69 MB | 54.71 MB | 66.26 MB | 0 | 126,094 / 0 / 0 |
+| **`Hybrid-2w`**（トップレベル `99:`） | **70.70 MB** | **−42.6%** | **45 MB** | 28.69 MB | 37.19 MB | 3.03 MB | 138,346 / 12,252 / 82,556 |
+| **`HybridLeaves-2w`**（再帰リーフ展開） | **51.22 MB** | **−58.4%** | **33 MB** | **19.77 MB** | **25.54 MB** | 4.15 MB | 133,864 / **7,770** / **91,911** |
+
+- **Rust `moji-kage verify-font`（`read-fonts 0.47` / `skrifa 0.50`）**:
+  - `Hybrid-2w`: 138,346 字形（`cubics=4,330,799, quads=498,535, varc=82,556`）→ **`outline_draw_errors=0, hinted_draw_errors=0, non_finite_coords=0`**
+  - `HybridLeaves-2w`: 133,864 字形（`cubics=4,348,869, quads=498,535, varc=91,911`）→ **`outline_draw_errors=0, hinted_draw_errors=0, non_finite_coords=0`**
+- **FreeType 2.15.0 成層 1,000 字形（500 MJ + 100 GJ + 400 EX、`wght ∈ {300, 400, 500, 700}`）**:
+  - `Hybrid-2w`: 24px mean **`0.88193`**（`400=0.9045`）、128px mean **`0.88068`**（GJ **`1.00000`**, EX `0.88148` / `400=0.9176`, MJ `0.85618` / `400=0.8927`）、速度 2.07×〜2.87×。
+  - `HybridLeaves-2w`: 24px mean **`0.87915`**（`400=0.9000`）、128px mean **`0.87806`**（GJ **`1.00000`**, EX `0.87831` / `400=0.9113`, MJ `0.85347` / `400=0.8876`）、速度 2.39×〜2.80×。
+- **HarfBuzz 15.2**: 水平シェーピング（`jp90`, IVS, GJ/EX）は基準と**完全一致**。`hb-view`（`wght=300/400/700`）とも破綻なし。（縦書き `VMTX` の `tsb` は `VARC` 字形でも元値を保持するよう `bunsen_off5_hybrid.py` を修正済み。）
+- **Pango 1.59 + Cairo 1.18.6 (`PANGOCAIRO_BACKEND=fc`)**: `HybridLeaves-2w` 単体から PNG（24 KB）・ベクタ PDF（8.4 KB）ともトーフ 0 個で正常描画。
+- **`hb-subset` + `beyond64k lower`（16-bit OpenType 1.x 降格）**:
+  - `hb-subset` 自体は `VARC` + 3 次 `GLYF` のまま 41 KB にサブセット化成功。
+  - `beyond64k lower` は `flagCubic`（3 次曲線）を含むためそのままでは拒否されるが、`fontTools` の `getGlyphSet().draw(Cu2QuPen(TTGlyphPen))` で `VARC` 展開＋2 次変換し `VARC`/`GVAR`/`fvar`/`avar`/`STAT` を落としてから `lower_tables()` を通すことで、**21 KB の標準 16-bit OpenType 1.x TTF** へ正常変換・`hb-view` 描画を確認済み。
+- **実装上の知見（`fontTools 4.69.1`）**: 9 万件超の `VARC` を含むフォントを `font.save()` すると、`head.compile()` が全 `VARC` グリフの bbox 再計算で `ttGlyphSet` 内の `glyphName in varc.Coverage.glyphs` を反復し `O(N^2)` になる。`TTFont(..., recalcBBoxes=False)` を指定すれば保存が数十分→数秒へ短縮される。
+- **未結合出力の注意**: 本番 `BunsenKAGEMincho-OFF5-VF.ttf` はブール結合（輪郭統合）済みのため、単純に全字形を未結合の 3 次輪郭へ置き換えると（`UPEM=2048` での試算でも）`178.19 MB` と逆に膨張する。**ブール結合なしでも 51.22 MB（−58.4%、ZIP 33 MB）へ圧縮できるのは `VARC` 部品再利用の効果**であり、さらに **non-`VARC` 字形へのブール結合適用**と **非結合 `VARC` の 12〜24px 視認性検証**が製品化に向けた次の焦点となる。

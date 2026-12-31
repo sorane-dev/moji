@@ -32,6 +32,7 @@ pub use cff::{
     bezpath_to_cff_glyph_with_hinting,
 };
 pub use cff2::build_variable_otf;
+pub use cff_simplify::simplify_em_subpaths_synced;
 pub use cff_hint::{CffFdKind, CffHinting, CffPrivateHintParams, classify_glyph_fd};
 pub use collection::build_sfnt_collection;
 pub use gpos::{

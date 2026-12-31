@@ -1220,8 +1220,8 @@ fn merge_g1_cubic_chains_synced(segs_by_m: &mut [Vec<EmSeg>], curve_tol: f64, s:
 }
 
 /// Synchronously simplify closed EM-space subpaths across all masters while preserving identical
-/// segment counts and `Line`/`Curve` operator sequences for variable-font (`CFF2`) interpolation.
-pub(crate) fn simplify_em_subpaths_synced(subs: &[BezPath], upem: u16) -> Vec<BezPath> {
+/// segment counts and `Line`/`Curve` operator sequences for variable-font (`CFF2` / cubic `GLYF`) interpolation.
+pub fn simplify_em_subpaths_synced(subs: &[BezPath], upem: u16) -> Vec<BezPath> {
     if subs.is_empty() {
         return Vec::new();
     }
