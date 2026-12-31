@@ -2,8 +2,9 @@
 //! Tier 1 (simplified cubic `GLYF`) and Tier 1+2 Hybrid (`VARC` + simplified cubic `GLYF`).
 //!
 //! Writes compact JSONL files into `--out-dir`:
-//! - `parts.jsonl` (only in `hybrid` mode): 10-master synced simplified cubic component glyphs
-//!   `[def(400), w300, w500, w700, cw_min, cw_max, ch_min, ch_max, dens1(400), w700_dens1]`
+//! - `parts.jsonl` (only in `hybrid` mode): 11-master (or 15-master with `CWDT x CHGT` corners)
+//!   synced simplified cubic component glyphs:
+//!   `[def(400), w300, w500, w700, cw_min, cw_max, ch_min, ch_max, dens1(400), w700_dens1, w300_dens1, (cw-ch-, cw+ch-, cw-ch+, cw+ch+)]`
 //! - `glyphs.jsonl`: per-unified-GID records (`{"gid": ..., "kind": "flat", ...}` or
 //!   `{"gid": ..., "kind": "varc", "refs": [...]}`)
 //! - `stats.json`: summary counts and timings.
@@ -11,16 +12,20 @@
 use std::collections::{BTreeMap, HashMap};
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader, BufWriter, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use clap::{Parser, ValueEnum};
 use kurbo::{Affine, BezPath, PathEl, Point, Shape, Vec2};
 use moji_kage_engine::analyze::{DensityConfig, analyze_strokes_with_global_thin};
 use moji_kage_engine::params::MinchoParams;
-use moji_kage_engine::variable::{MinchoMasterRenderer, VariantMasterSpec, paths_are_compatible};
+use moji_kage_engine::variable::{
+    MinchoMasterRenderer, VariableFinishConfig, VariableFinishMode, VariantMasterSpec,
+    paths_are_compatible,
+};
 use moji_kage_format::{
-    ExpandedStroke, GlyphStore, MemoryGlyphStore, Stroke, expand_kage, expand_strokes, parse_kage,
+    ExpandedStroke, GlyphStore, MemoryGlyphStore, PartSubstitutionConfig, ProfiledGlyphStore,
+    Stroke, expand_kage, expand_strokes, parse_kage, populate_dump_history_for_refs,
 };
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -52,9 +57,42 @@ struct Args {
     #[arg(long)]
     flatten_leaves: bool,
     #[arg(long)]
+    keep_flat_verbatim: bool,
+    #[arg(long)]
+    skip_fallback_parts: bool,
+    #[arg(long, default_value_t = 0)]
+    corner_min_uses: usize,
+    #[arg(long)]
+    ivd: Option<PathBuf>,
+    #[arg(long)]
+    patches: Option<PathBuf>,
+    #[arg(long)]
+    parts_config: Option<PathBuf>,
+    #[arg(long)]
+    parts_profile: Option<String>,
+    #[arg(long)]
+    finish_book: bool,
+    #[arg(long)]
+    finish_feet: bool,
+    #[arg(long)]
+    finish_crossbar: bool,
+    #[arg(long)]
     no_simplify: bool,
     #[arg(long)]
     out_dir: PathBuf,
+}
+
+#[derive(Deserialize)]
+struct PatchPackFile {
+    patches: Vec<PatchEntry>,
+}
+
+#[derive(Deserialize)]
+struct PatchEntry {
+    kage_name: String,
+    #[serde(default)]
+    before_kage: String,
+    after_kage: String,
 }
 
 #[derive(Deserialize)]
@@ -265,10 +303,13 @@ fn to_synced_cubic_compact(
     Ok(out)
 }
 
-fn load_gw_dump(path: &PathBuf) -> std::io::Result<MemoryGlyphStore> {
+fn load_gw_dump(
+    path: &PathBuf,
+) -> std::io::Result<(MemoryGlyphStore, HashMap<u32, Vec<String>>)> {
     let f = File::open(path)?;
     let reader = BufReader::with_capacity(4 * 1024 * 1024, f);
     let mut store = MemoryGlyphStore::new();
+    let mut jmj_by_cp: HashMap<u32, Vec<String>> = HashMap::new();
     for (i, line_res) in reader.lines().enumerate() {
         let line = line_res?;
         if i < 2 {
@@ -276,18 +317,91 @@ fn load_gw_dump(path: &PathBuf) -> std::io::Result<MemoryGlyphStore> {
         }
         let mut it = line.splitn(3, '|');
         let Some(name_raw) = it.next() else { continue };
-        let _related = it.next();
+        let related_raw = it.next().unwrap_or("");
         let Some(data_raw) = it.next() else { continue };
         let name = name_raw.trim();
+        let related = related_raw.trim();
         let data = data_raw.trim();
         if !name.is_empty() && !data.is_empty() {
             store.insert(name.to_string(), data);
+            if name.starts_with("jmj-")
+                && related.starts_with('u')
+                && related != "u3013"
+                && !related.contains('-')
+                && let Ok(cp) = u32::from_str_radix(&related[1..], 16)
+            {
+                jmj_by_cp.entry(cp).or_default().push(name.to_string());
+            }
         }
     }
-    Ok(store)
+    Ok((store, jmj_by_cp))
 }
 
-fn resolve_alias(store: &MemoryGlyphStore, name: &str) -> Option<(String, String)> {
+fn load_ivd_moji_joho(path: &Path) -> std::io::Result<HashMap<(u32, u32), String>> {
+    let f = File::open(path)?;
+    let reader = BufReader::new(f);
+    let mut map = HashMap::new();
+    for line_res in reader.lines() {
+        let line = line_res?;
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') || !trimmed.contains("; Moji_Joho;") {
+            continue;
+        }
+        let cols: Vec<&str> = trimmed.split(';').map(str::trim).collect();
+        if cols.len() < 3 {
+            continue;
+        }
+        let mut cps = cols[0].split_whitespace();
+        let (Some(cp_hex), Some(vs_hex)) = (cps.next(), cps.next()) else {
+            continue;
+        };
+        let (Ok(cp), Ok(vs)) = (
+            u32::from_str_radix(cp_hex, 16),
+            u32::from_str_radix(vs_hex, 16),
+        ) else {
+            continue;
+        };
+        if let Some(digits) = cols[2].strip_prefix("MJ") {
+            map.insert((cp, vs), format!("jmj-{digits}"));
+        }
+    }
+    Ok(map)
+}
+
+fn apply_patches(
+    store: &mut MemoryGlyphStore,
+    path: &Path,
+) -> Result<(usize, usize), Box<dyn std::error::Error>> {
+    let pack: PatchPackFile = serde_json::from_str(&fs::read_to_string(path)?)?;
+    let mut applied = 0usize;
+    let mut skipped = 0usize;
+    for patch in pack.patches {
+        let name = patch.kage_name.trim();
+        let after = patch.after_kage.trim();
+        if name.is_empty() || after.is_empty() {
+            continue;
+        }
+        if let Some(cur) = store.get_exact(name)
+            && !patch.before_kage.trim().is_empty()
+            && cur.trim() != patch.before_kage.trim()
+        {
+            skipped += 1;
+            continue;
+        }
+        store.insert(name.to_string(), after);
+        applied += 1;
+    }
+    Ok((applied, skipped))
+}
+
+fn is_cjk_ideograph(cp: u32) -> bool {
+    matches!(
+        cp,
+        0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xF900..=0xFAFF | 0x20000..=0x323AF
+    )
+}
+
+fn resolve_alias(store: &dyn GlyphStore, name: &str) -> Option<(String, String)> {
     let mut cur = name.to_string();
     for _ in 0..8 {
         let data = store.get(&cur)?;
@@ -301,7 +415,7 @@ fn resolve_alias(store: &MemoryGlyphStore, name: &str) -> Option<(String, String
                 && cols[4] == "0"
                 && cols[5] == "200"
                 && cols[6] == "200"
-                && store.contains(cols[7])
+                && store.get(cols[7]).is_some()
             {
                 cur = cols[7].to_string();
                 continue;
@@ -331,7 +445,9 @@ fn parse_seqs(seq_field: &str) -> Vec<Vec<u32>> {
 }
 
 fn find_gw_entry(
-    store: &MemoryGlyphStore,
+    store: &dyn GlyphStore,
+    ivd_map: &HashMap<(u32, u32), String>,
+    jmj_by_cp: &HashMap<u32, Vec<String>>,
     face: &str,
     seqs: &str,
     src: &str,
@@ -341,7 +457,12 @@ fn find_gw_entry(
     }
     let parsed = parse_seqs(seqs);
     for cps in &parsed {
-        if cps.len() == 2 && (0xE0100..=0xE01EF).contains(&cps[1]) {
+        if cps.len() == 2 && is_cjk_ideograph(cps[0]) && (0xE0100..=0xE01EF).contains(&cps[1]) {
+            if let Some(jmj) = ivd_map.get(&(cps[0], cps[1]))
+                && let Some(res) = resolve_alias(store, jmj)
+            {
+                return Some(res);
+            }
             let k = format!("u{:04x}-ue01{:02x}", cps[0], cps[1] - 0xE0100);
             if let Some(res) = resolve_alias(store, &k) {
                 return Some(res);
@@ -349,7 +470,20 @@ fn find_gw_entry(
         }
     }
     for cps in &parsed {
-        if cps.len() == 1 {
+        if cps.len() == 1 && is_cjk_ideograph(cps[0]) {
+            if face == "MJ" {
+                if let Some(jmj) = ivd_map.get(&(cps[0], 0xE0100))
+                    && let Some(res) = resolve_alias(store, jmj)
+                {
+                    return Some(res);
+                }
+                if let Some(list) = jmj_by_cp.get(&cps[0])
+                    && list.len() == 1
+                    && let Some(res) = resolve_alias(store, &list[0])
+                {
+                    return Some(res);
+                }
+            }
             for k in [format!("u{:04x}-j", cps[0]), format!("u{:04x}", cps[0])] {
                 if let Some(res) = resolve_alias(store, &k) {
                     return Some(res);
@@ -384,18 +518,18 @@ fn is_std_comp(s: &Stroke) -> Option<(&str, f64, f64, f64, f64)> {
     }
 }
 
-fn is_pure_99_std(strokes: &[Stroke], store: &MemoryGlyphStore) -> bool {
+fn is_pure_99_std(strokes: &[Stroke], store: &dyn GlyphStore) -> bool {
     let mut count = 0usize;
     for s in strokes {
         match is_std_comp(s) {
-            Some((name, ..)) if store.contains(name) => count += 1,
+            Some((name, ..)) if store.get(name).is_some() => count += 1,
             _ => return false,
         }
     }
     count > 0
 }
 
-fn flatten_std_leaves(store: &MemoryGlyphStore, strokes: &[Stroke], depth: usize) -> Vec<Stroke> {
+fn flatten_std_leaves(store: &dyn GlyphStore, strokes: &[Stroke], depth: usize) -> Vec<Stroke> {
     if depth >= 4 {
         return strokes.to_vec();
     }
@@ -463,7 +597,7 @@ fn frame_pt(x: f64, y: f64, p: &MinchoParams) -> (f64, f64) {
     )
 }
 
-fn expand_part_at_size(store: &MemoryGlyphStore, name: &str, w: f64, h: f64) -> Vec<ExpandedStroke> {
+fn expand_part_at_size(store: &dyn GlyphStore, name: &str, w: f64, h: f64) -> Vec<ExpandedStroke> {
     let kage = format!("99:0:0:0:0:{w:.3}:{h:.3}:{name}:0:0:0");
     expand_kage(store, &kage, 12).strokes
 }
@@ -485,6 +619,16 @@ struct PartMeta {
     h_max: f64,
 }
 
+struct SynthPart {
+    meta: PartMeta,
+    rec: PartRecord,
+    fallback_parts: usize,
+    used_corners: bool,
+    finish_terminals: usize,
+    finish_feet: usize,
+    finish_crossbar: usize,
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let t0 = Instant::now();
     let args = Args::parse();
@@ -498,7 +642,39 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let gid_map: GidMapFile = serde_json::from_str(&fs::read_to_string(&args.gid_map)?)?;
 
     eprintln!("[1/4] Loading GlyphWiki dump...");
-    let store = load_gw_dump(&args.gw_dump)?;
+    let (mut base_store, jmj_by_cp) = load_gw_dump(&args.gw_dump)?;
+    let ivd_map = if let Some(ref ivd_path) = args.ivd {
+        let m = load_ivd_moji_joho(ivd_path)?;
+        eprintln!("  loaded {} Moji_Joho IVD mappings", m.len());
+        m
+    } else {
+        HashMap::new()
+    };
+    if let Some(ref patches_path) = args.patches {
+        let (applied, skipped) = apply_patches(&mut base_store, patches_path)?;
+        eprintln!("  applied {applied} public KAGE patches (skipped {skipped} upstream_changed)");
+    }
+    let resolved_profile = if let Some(ref cfg_path) = args.parts_config {
+        let cfg: PartSubstitutionConfig = serde_json::from_str(&fs::read_to_string(cfg_path)?)?;
+        let prof = cfg.resolve_profile(args.parts_profile.as_deref())?;
+        let extra = cfg.collect_required_history_refs(Some(&prof.name));
+        let loaded_hist = if extra.is_empty() {
+            0
+        } else {
+            populate_dump_history_for_refs(&mut base_store, &args.gw_dump, extra)?
+        };
+        eprintln!(
+            "  loaded part profile '{}' (rules={}, custom_parts={}, history={})",
+            prof.name,
+            prof.rules.len(),
+            prof.custom_parts.len(),
+            loaded_hist
+        );
+        Some(prof)
+    } else {
+        None
+    };
+    let store = ProfiledGlyphStore::new(&base_store, resolved_profile.as_ref());
     eprintln!("  loaded in {:.1}s", t0.elapsed().as_secs_f64());
 
     eprintln!("[2/4] Matching sources.tsv against GlyphWiki...");
@@ -524,7 +700,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if !seen_gids.insert(ugid) {
             continue;
         }
-        let Some((_key, data)) = find_gw_entry(&store, face, seqs, src) else {
+        let Some((_key, data)) = find_gw_entry(&store, &ivd_map, &jmj_by_cp, face, seqs, src) else {
             continue;
         };
         let mut parsed = parse_kage(&data);
@@ -556,12 +732,30 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     part_params.offset_y = 0.0;
     part_params.sparse_boost = 0.0;
 
+    let finish_cfg = VariableFinishConfig {
+        mode: if args.finish_book {
+            VariableFinishMode::Book
+        } else {
+            VariableFinishMode::None
+        },
+        feet: args.finish_feet,
+        crossbar: args.finish_crossbar,
+    };
+
     let mut part_meta_map: BTreeMap<String, PartMeta> = BTreeMap::new();
     let mut part_fallbacks = 0usize;
+    let mut skipped_fb_parts = 0usize;
     let mut parts_written = 0usize;
+    let mut corner_parts = 0usize;
+    let mut finish_terminals_changed = 0usize;
+    let mut finish_feet_changed = 0usize;
+    let mut finish_crossbar_changed = 0usize;
 
     if args.mode == Mode::Hybrid {
-        eprintln!("[3/4] Collecting & synthesizing shared VARC parts (min_uses={})...", args.min_part_uses);
+        eprintln!(
+            "[3/4] Collecting & synthesizing shared VARC parts (min_uses={}, corner_min_uses={})...",
+            args.min_part_uses, args.corner_min_uses
+        );
         let mut part_boxes: BTreeMap<String, Vec<(f64, f64)>> = BTreeMap::new();
         for row in &rows {
             if !row.is_pure_std {
@@ -585,8 +779,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .collect();
         eprintln!("  eligible parts: {}", eligible.len());
 
-        let part_renderer = MinchoMasterRenderer::new(part_params);
-        let synthesized: Vec<Option<(PartMeta, PartRecord, usize)>> = eligible
+        let part_renderer = MinchoMasterRenderer::new_with_finish(part_params, finish_cfg)?;
+        let synthesized: Vec<Option<SynthPart>> = eligible
             .par_iter()
             .enumerate()
             .map(|(p_idx, (name, boxes_orig))| {
@@ -599,6 +793,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let h_max = hs.iter().copied().fold(f64::NEG_INFINITY, f64::max);
                 let h_med = median(&mut hs);
 
+                let corner_uses = boxes_orig
+                    .iter()
+                    .filter(|&&(w, h)| {
+                        norm_axis(w, w_min, w_med, w_max).abs() > 0.35
+                            && norm_axis(h, h_min, h_med, h_max).abs() > 0.35
+                    })
+                    .count();
+                let use_corners = args.corner_min_uses > 0 && corner_uses >= args.corner_min_uses;
+
                 let s_med = expand_part_at_size(&store, name, w_med, h_med);
                 if s_med.is_empty() {
                     return None;
@@ -608,7 +811,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let s_hmin = expand_part_at_size(&store, name, w_med, h_min);
                 let s_hmax = expand_part_at_size(&store, name, w_med, h_max);
 
-                let specs = [
+                let mut specs = vec![
                     VariantMasterSpec { strokes: &s_med, weight: 400, global_thin_override: Some(1.0) },
                     VariantMasterSpec { strokes: &s_med, weight: 300, global_thin_override: Some(1.0) },
                     VariantMasterSpec { strokes: &s_med, weight: 500, global_thin_override: Some(1.0) },
@@ -619,7 +822,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     VariantMasterSpec { strokes: &s_hmax, weight: 400, global_thin_override: Some(1.0) },
                     VariantMasterSpec { strokes: &s_med, weight: 400, global_thin_override: Some(density_min_scale) },
                     VariantMasterSpec { strokes: &s_med, weight: 700, global_thin_override: Some(density_min_scale) },
+                    VariantMasterSpec { strokes: &s_med, weight: 300, global_thin_override: Some(density_min_scale) },
                 ];
+                let corner_strokes = if use_corners {
+                    Some((
+                        expand_part_at_size(&store, name, w_min, h_min),
+                        expand_part_at_size(&store, name, w_max, h_min),
+                        expand_part_at_size(&store, name, w_min, h_max),
+                        expand_part_at_size(&store, name, w_max, h_max),
+                    ))
+                } else {
+                    None
+                };
+                if let Some((ref s_mm, ref s_pm, ref s_mp, ref s_pp)) = corner_strokes {
+                    specs.push(VariantMasterSpec { strokes: s_mm, weight: 400, global_thin_override: Some(1.0) });
+                    specs.push(VariantMasterSpec { strokes: s_pm, weight: 400, global_thin_override: Some(1.0) });
+                    specs.push(VariantMasterSpec { strokes: s_mp, weight: 400, global_thin_override: Some(1.0) });
+                    specs.push(VariantMasterSpec { strokes: s_pp, weight: 400, global_thin_override: Some(1.0) });
+                }
+
                 let mm = part_renderer.render_variant_masters(&specs, 0);
                 let Ok(m) = to_synced_cubic_compact(&mm.paths, 0, simplify) else {
                     return None;
@@ -637,15 +858,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     h_med,
                     h_max,
                 };
-                Some((
+                Some(SynthPart {
                     meta,
-                    PartRecord {
+                    rec: PartRecord {
                         gn,
                         uses: boxes_orig.len(),
                         m,
                     },
-                    mm.fallback_parts,
-                ))
+                    fallback_parts: mm.fallback_parts,
+                    used_corners: use_corners,
+                    finish_terminals: mm.finish_terminals_changed,
+                    finish_feet: mm.finish_feet_changed,
+                    finish_crossbar: mm.finish_crossbar_changed,
+                })
             })
             .collect();
 
@@ -654,23 +879,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             File::create(args.out_dir.join("parts.jsonl"))?,
         );
         for (item, (name, _)) in synthesized.into_iter().zip(eligible) {
-            if let Some((meta, rec, fb)) = item {
-                serde_json::to_writer(&mut pw, &rec)?;
+            if let Some(sp) = item {
+                if args.skip_fallback_parts && sp.fallback_parts > 0 {
+                    skipped_fb_parts += 1;
+                    continue;
+                }
+                serde_json::to_writer(&mut pw, &sp.rec)?;
                 pw.write_all(b"\n")?;
-                part_meta_map.insert(name, meta);
-                part_fallbacks += fb;
+                part_meta_map.insert(name, sp.meta);
+                part_fallbacks += sp.fallback_parts;
+                finish_terminals_changed += sp.finish_terminals;
+                finish_feet_changed += sp.finish_feet;
+                finish_crossbar_changed += sp.finish_crossbar;
+                if sp.used_corners {
+                    corner_parts += 1;
+                }
                 parts_written += 1;
             }
         }
         pw.flush()?;
         eprintln!(
-            "  wrote {parts_written} parts (fallback_parts={part_fallbacks}) in {:.1}s",
+            "  wrote {parts_written} parts (corner_parts={corner_parts}, fallback_parts={part_fallbacks}, skipped_fb={skipped_fb_parts}, finish=[t={finish_terminals_changed},f={finish_feet_changed},c={finish_crossbar_changed}]) in {:.1}s",
             t0.elapsed().as_secs_f64()
         );
     }
 
     eprintln!("[4/4] Exporting {} glyphs in parallel...", rows.len());
-    let flat_renderer = MinchoMasterRenderer::new(params);
+    let flat_renderer = MinchoMasterRenderer::new_with_finish(params, finish_cfg)?;
     let thin_span = (1.0 - density_min_scale).max(1e-6);
 
     let mut gw = BufWriter::with_capacity(
@@ -693,18 +928,36 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         is_std_comp(s).is_some_and(|(n, ..)| part_meta_map.contains_key(n))
                     });
                 if can_varc {
-                    let full_exp = expand_strokes(&store, &row.parsed, 12);
-                    let (_, parent_thin) =
-                        analyze_strokes_with_global_thin(&full_exp.strokes, &flat_cfg);
-                    let dens = ((1.0 - parent_thin) / thin_span).clamp(0.0, 1.0) as f32;
-                    let mut refs = Vec::with_capacity(row.parsed.len());
+                    let mut all_strokes = Vec::new();
+                    let mut comp_ranges = Vec::with_capacity(row.parsed.len());
                     for s in &row.parsed {
+                        let start = all_strokes.len();
+                        let sub = expand_strokes(&store, std::slice::from_ref(s), 12);
+                        all_strokes.extend(sub.strokes);
+                        comp_ranges.push((start, all_strokes.len()));
+                    }
+                    let (analyzed, parent_thin) =
+                        analyze_strokes_with_global_thin(&all_strokes, &flat_cfg);
+                    let fallback_dens = ((1.0 - parent_thin) / thin_span).clamp(0.0, 1.0) as f32;
+                    let mut refs = Vec::with_capacity(row.parsed.len());
+                    for (s, &(start, end)) in row.parsed.iter().zip(&comp_ranges) {
                         let (name, x1, y1, x2, y2) = is_std_comp(s)?;
                         let pm = &part_meta_map[name];
                         let (fx1, fy1) = frame_pt(x1, y1, &params);
                         let (fx2, fy2) = frame_pt(x2, y2, &params);
                         let w = fx2 - fx1;
                         let h = fy2 - fy1;
+                        let dens = if end > start {
+                            let slice = &analyzed[start..end];
+                            let mean_scale = slice
+                                .iter()
+                                .map(|a| 0.5 * (a.scale_h + a.scale_v))
+                                .sum::<f64>()
+                                / slice.len() as f64;
+                            ((1.0 - mean_scale) / thin_span).clamp(0.0, 1.0) as f32
+                        } else {
+                            fallback_dens
+                        };
                         refs.push(VarcRefRecord {
                             gn: pm.gn.clone(),
                             tx: (fx1 * SCALE).round() as i32,
@@ -720,6 +973,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         refs,
                     };
                     return serde_json::to_string(&rec).ok().map(|s| (true, s));
+                }
+
+                if args.keep_flat_verbatim {
+                    return None;
                 }
 
                 let full_exp = expand_strokes(&store, &row.parsed, 12);
@@ -769,10 +1026,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "mode": format!("{:?}", args.mode),
         "simplify_cubic": simplify,
         "flatten_leaves": args.flatten_leaves,
+        "keep_flat_verbatim": args.keep_flat_verbatim,
+        "skip_fallback_parts": args.skip_fallback_parts,
+        "corner_min_uses": args.corner_min_uses,
+        "finish_book": args.finish_book,
+        "finish_feet": args.finish_feet,
+        "finish_crossbar": args.finish_crossbar,
+        "finish_terminals_changed": finish_terminals_changed,
+        "finish_feet_changed": finish_feet_changed,
+        "finish_crossbar_changed": finish_crossbar_changed,
         "min_part_uses": args.min_part_uses,
         "matched_rows": rows.len(),
         "parts_written": parts_written,
+        "corner_parts": corner_parts,
         "part_fallbacks": part_fallbacks,
+        "skipped_fb_parts": skipped_fb_parts,
         "varc_glyphs": varc_count,
         "flat_glyphs": flat_count,
         "skipped_or_errors": err_count,

@@ -918,6 +918,40 @@ impl MinchoMasterRenderer {
             }
         }
 
+        #[cfg(feature = "optical-weights")]
+        {
+            for m in 0..m_count {
+                let spec = &specs[m];
+                if spec.weight == 400 {
+                    continue;
+                }
+                let Some(base_m) = specs.iter().position(|b| {
+                    b.weight == 400
+                        && std::ptr::eq(b.strokes, spec.strokes)
+                        && b.global_thin_override == spec.global_thin_override
+                }) else {
+                    continue;
+                };
+                let side = usize::from(spec.weight > 400);
+                let pre = per_master_strokes[m].clone();
+                let guarded = crate::preserve::enforce_synced(
+                    &per_master_strokes[base_m],
+                    per_master_strokes[m].clone(),
+                    side,
+                );
+                let compat = guarded.len() == pre.len()
+                    && guarded
+                        .iter()
+                        .zip(&pre)
+                        .all(|(g, p)| paths_are_compatible(p, g));
+                if compat {
+                    per_master_strokes[m] = guarded;
+                } else {
+                    per_master_strokes[m] = pre;
+                }
+            }
+        }
+
         // Apply optional framing per master matching each variant's topology.
         for (m, spec) in specs.iter().enumerate() {
             let framing = if crate::geometry::is_edge_tiling_fill_glyph(spec.strokes) {
@@ -931,6 +965,51 @@ impl MinchoMasterRenderer {
                 }
             }
         }
+
+        #[cfg(feature = "ink-models")]
+        let (finish_terminals_changed, finish_feet_changed, finish_crossbar_changed) =
+            if self.finish.is_active() {
+                let pen = match self.finish.mode {
+                    VariableFinishMode::None => None,
+                    VariableFinishMode::Book => Some(crate::finish::Pen::bundled_book()),
+                    VariableFinishMode::Wide => Some(crate::finish::Pen::bundled_wide()),
+                };
+                let master_weights: Vec<i8> = specs
+                    .iter()
+                    .map(|s| {
+                        if s.weight <= 350 {
+                            -1
+                        } else if s.weight <= 450 {
+                            0
+                        } else if s.weight <= 600 {
+                            1
+                        } else {
+                            2
+                        }
+                    })
+                    .collect();
+                match crate::finish::apply_suite_synced_with_summary(
+                    pen,
+                    self.finish.feet,
+                    self.finish.crossbar,
+                    &analyzed_by_m[ref_idx].0,
+                    &mut per_master_strokes,
+                    &master_weights,
+                    ref_idx,
+                    crate::finish::Mode::Context,
+                ) {
+                    Ok(rep) => (
+                        rep.terminals_changed,
+                        rep.feet_changed,
+                        rep.crossbar_changed,
+                    ),
+                    Err(_) => (0, 0, 0),
+                }
+            } else {
+                (0, 0, 0)
+            };
+        #[cfg(not(feature = "ink-models"))]
+        let (finish_terminals_changed, finish_feet_changed, finish_crossbar_changed) = (0, 0, 0);
 
         let mut combined_paths: Vec<BezPath> = per_master_strokes
             .into_iter()
@@ -958,9 +1037,9 @@ impl MinchoMasterRenderer {
             default_index: ref_idx,
             paths: combined_paths,
             fallback_parts,
-            finish_terminals_changed: 0,
-            finish_feet_changed: 0,
-            finish_crossbar_changed: 0,
+            finish_terminals_changed,
+            finish_feet_changed,
+            finish_crossbar_changed,
         }
     }
 }
@@ -1429,5 +1508,60 @@ mod tests {
         let b_hmin = mm.paths[5].bounding_box();
         let b_hmax = mm.paths[6].bounding_box();
         assert!(b_hmax.y1 - b_hmin.y1 > 20.0, "expected bottom edge to move across CHGT");
+    }
+
+    #[cfg(all(feature = "raster", feature = "ink-models"))]
+    #[test]
+    fn render_variant_masters_with_finish_book_feet_crossbar_is_compatible() {
+        let params = MinchoParams {
+            sparse_boost: 0.0,
+            ..Default::default()
+        };
+        let renderer = MinchoMasterRenderer::new_with_finish(
+            params,
+            VariableFinishConfig {
+                mode: VariableFinishMode::Book,
+                feet: true,
+                crossbar: true,
+            },
+        )
+        .unwrap();
+        let store = MemoryGlyphStore::new();
+        let make = |x1: f64, x2: f64, y1: f64, y2: f64| {
+            let kage = format!(
+                "1:12:13:{x1}:{y1}:{x1}:{y2}$1:2:2:{x1}:{y1}:{x2}:{y1}$1:22:23:{x2}:{y1}:{x2}:{y2}$1:2:0:{x1}:{} :{x2}:{} $1:2:2:{x1}:{y2}:{x2}:{y2}",
+                0.5 * (y1 + y2),
+                0.5 * (y1 + y2)
+            );
+            expand_kage(&store, &kage.replace(' ', ""), 12).strokes
+        };
+        let s_med = make(46.0, 154.0, 32.0, 168.0);
+        let s_wmin = make(58.0, 142.0, 32.0, 168.0);
+        let s_wmax = make(32.0, 168.0, 32.0, 168.0);
+        let s_hmin = make(46.0, 154.0, 48.0, 152.0);
+        let s_hmax = make(46.0, 154.0, 20.0, 180.0);
+        let dmin = params.density_min_scale;
+        let specs = [
+            VariantMasterSpec { strokes: &s_med, weight: 400, global_thin_override: Some(1.0) },
+            VariantMasterSpec { strokes: &s_med, weight: 300, global_thin_override: Some(1.0) },
+            VariantMasterSpec { strokes: &s_med, weight: 700, global_thin_override: Some(1.0) },
+            VariantMasterSpec { strokes: &s_wmin, weight: 400, global_thin_override: Some(1.0) },
+            VariantMasterSpec { strokes: &s_wmax, weight: 400, global_thin_override: Some(1.0) },
+            VariantMasterSpec { strokes: &s_hmin, weight: 400, global_thin_override: Some(1.0) },
+            VariantMasterSpec { strokes: &s_hmax, weight: 400, global_thin_override: Some(1.0) },
+            VariantMasterSpec { strokes: &s_med, weight: 400, global_thin_override: Some(dmin) },
+            VariantMasterSpec { strokes: &s_med, weight: 700, global_thin_override: Some(dmin) },
+            VariantMasterSpec { strokes: &s_med, weight: 300, global_thin_override: Some(dmin) },
+        ];
+        let mm = renderer.render_variant_masters(&specs, 0);
+        assert_eq!(mm.fallback_parts, 0, "expected zero fallbacks with finish suite");
+        assert!(
+            mm.finish_crossbar_changed > 0 || mm.finish_feet_changed > 0 || mm.finish_terminals_changed > 0,
+            "expected finish suite to apply at least one adjustment"
+        );
+        for (i, p) in mm.paths.iter().enumerate() {
+            assert!(paths_are_compatible(&mm.paths[0], p), "master {i} incompatible");
+            assert!(p.is_finite(), "master {i} has non-finite coords");
+        }
     }
 }

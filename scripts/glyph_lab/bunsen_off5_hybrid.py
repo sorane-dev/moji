@@ -205,39 +205,77 @@ def main() -> int:
                 rec = json.loads(line)
                 gn = rec["gn"]
                 ms = rec["m"]
-                # [0:400, 1:300, 2:500, 3:700, 4:cw-, 5:cw+, 6:ch-, 7:ch+, 8:d1, 9:w700*d1]
+                # [0:400, 1:300, 2:500, 3:700, 4:cw-, 5:cw+, 6:ch-, 7:ch+, 8:d1, 9:w700*d1,
+                #  10:w300*d1, 11:cw-*ch-, 12:cw+*ch-, 13:cw-*ch+, 14:cw+*ch+]
                 gl = _contours_to_glyph(ms[0])
                 glyph_order.append(gn)
                 glyf_table.glyphs[gn] = gl
                 base = _flat_pts(ms[0])
                 tvs: list[TupleVariation] = []
                 if base:
+                    m_cw_lo = _flat_pts(ms[4])
+                    m_cw_hi = _flat_pts(ms[5])
+                    m_ch_lo = _flat_pts(ms[6])
+                    m_ch_hi = _flat_pts(ms[7])
+                    m_d1 = _flat_pts(ms[8])
+                    m_w300 = _flat_pts(ms[1])
+                    m_w700 = _flat_pts(ms[3])
                     w_specs = [
-                        ({"wght": (-1.0, -1.0, 0.0)}, 1),
-                        ({"wght": (0.0, 1.0, 1.0)}, 3),
-                        ({"CWDT": (-1.0, -1.0, 0.0)}, 4),
-                        ({"CWDT": (0.0, 1.0, 1.0)}, 5),
-                        ({"CHGT": (-1.0, -1.0, 0.0)}, 6),
-                        ({"CHGT": (0.0, 1.0, 1.0)}, 7),
-                        ({"DENS": (0.0, 1.0, 1.0)}, 8),
+                        ({"wght": (-1.0, -1.0, 0.0)}, m_w300),
+                        ({"wght": (0.0, 1.0, 1.0)}, m_w700),
+                        ({"CWDT": (-1.0, -1.0, 0.0)}, m_cw_lo),
+                        ({"CWDT": (0.0, 1.0, 1.0)}, m_cw_hi),
+                        ({"CHGT": (-1.0, -1.0, 0.0)}, m_ch_lo),
+                        ({"CHGT": (0.0, 1.0, 1.0)}, m_ch_hi),
+                        ({"DENS": (0.0, 1.0, 1.0)}, m_d1),
                     ]
                     if not args.two_weight:
-                        w_specs.insert(1, ({"wght": (0.0, WGHT_500_NORM, 1.0)}, 2))
-                    for axes, idx in w_specs:
-                        tv = _make_tv(axes, base, _flat_pts(ms[idx]), gl, iup_tol)
+                        w_specs.insert(1, ({"wght": (0.0, WGHT_500_NORM, 1.0)}, _flat_pts(ms[2])))
+                    for axes, pts in w_specs:
+                        tv = _make_tv(axes, base, pts, gl, iup_tol)
                         if tv is not None:
                             tvs.append(tv)
                     tv_int = _make_tv_bilinear(
                         {"wght": (0.0, 1.0, 1.0), "DENS": (0.0, 1.0, 1.0)},
                         base,
-                        _flat_pts(ms[3]),
-                        _flat_pts(ms[8]),
+                        m_w700,
+                        m_d1,
                         _flat_pts(ms[9]),
                         gl,
                         iup_tol,
                     )
                     if tv_int is not None:
                         tvs.append(tv_int)
+                    if len(ms) >= 11:
+                        tv_ld = _make_tv_bilinear(
+                            {"wght": (-1.0, -1.0, 0.0), "DENS": (0.0, 1.0, 1.0)},
+                            base,
+                            m_w300,
+                            m_d1,
+                            _flat_pts(ms[10]),
+                            gl,
+                            iup_tol,
+                        )
+                        if tv_ld is not None:
+                            tvs.append(tv_ld)
+                    if len(ms) >= 15:
+                        for c_axes, ma, mb, c_idx in (
+                            ({"CWDT": (-1.0, -1.0, 0.0), "CHGT": (-1.0, -1.0, 0.0)}, m_cw_lo, m_ch_lo, 11),
+                            ({"CWDT": (0.0, 1.0, 1.0), "CHGT": (-1.0, -1.0, 0.0)}, m_cw_hi, m_ch_lo, 12),
+                            ({"CWDT": (-1.0, -1.0, 0.0), "CHGT": (0.0, 1.0, 1.0)}, m_cw_lo, m_ch_hi, 13),
+                            ({"CWDT": (0.0, 1.0, 1.0), "CHGT": (0.0, 1.0, 1.0)}, m_cw_hi, m_ch_hi, 14),
+                        ):
+                            tv_c = _make_tv_bilinear(
+                                c_axes,
+                                base,
+                                ma,
+                                mb,
+                                _flat_pts(ms[c_idx]),
+                                gl,
+                                iup_tol,
+                            )
+                            if tv_c is not None:
+                                tvs.append(tv_c)
                 gvar_table.variations[gn] = tvs
                 if gl.numberOfContours > 0:
                     gl.recalcBounds(glyf_table)
@@ -284,10 +322,20 @@ def main() -> int:
             orig_aw, _ = hmtx_table[gn]
             orig_ah, orig_tsb = vmtx_table[gn]
             if rec["k"] == "varc":
+                orig_gl = glyf_table.glyphs[gn]
+                if hasattr(orig_gl, "yMax"):
+                    orig_ymax = int(orig_gl.yMax)
+                elif getattr(orig_gl, "data", b"") and len(orig_gl.data) >= 10:
+                    orig_ymax = struct.unpack(">h", orig_gl.data[8:10])[0]
+                elif hasattr(orig_gl, "numberOfContours") and orig_gl.numberOfContours != 0:
+                    orig_gl.recalcBounds(glyf_table)
+                    orig_ymax = int(orig_gl.yMax)
+                else:
+                    orig_ymax = 0
                 glyf_table.glyphs[gn] = Glyph()
                 gvar_table.variations[gn] = []
                 hmtx_table[gn] = (orig_aw, 0)
-                vmtx_table[gn] = (orig_ah, orig_tsb)
+                vmtx_table[gn] = (orig_ah, orig_tsb + orig_ymax)
                 comps = [_make_vc(r) for r in rec["refs"]]
                 varc_entries.append((gid, gn, comps))
                 replaced_varc += 1

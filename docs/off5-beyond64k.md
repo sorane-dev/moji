@@ -213,3 +213,36 @@ GlyphWiki 最新ダンプ（`dump_newest_only.txt`, 2,105,516 エントリ）と
   - `beyond64k lower` は `flagCubic`（3 次曲線）を含むためそのままでは拒否されるが、`fontTools` の `getGlyphSet().draw(Cu2QuPen(TTGlyphPen))` で `VARC` 展開＋2 次変換し `VARC`/`GVAR`/`fvar`/`avar`/`STAT` を落としてから `lower_tables()` を通すことで、**21 KB の標準 16-bit OpenType 1.x TTF** へ正常変換・`hb-view` 描画を確認済み。
 - **実装上の知見（`fontTools 4.69.1`）**: 9 万件超の `VARC` を含むフォントを `font.save()` すると、`head.compile()` が全 `VARC` グリフの bbox 再計算で `ttGlyphSet` 内の `glyphName in varc.Coverage.glyphs` を反復し `O(N^2)` になる。`TTFont(..., recalcBBoxes=False)` を指定すれば保存が数十分→数秒へ短縮される。
 - **未結合出力の注意**: 本番 `BunsenKAGEMincho-OFF5-VF.ttf` はブール結合（輪郭統合）済みのため、単純に全字形を未結合の 3 次輪郭へ置き換えると（`UPEM=2048` での試算でも）`178.19 MB` と逆に膨張する。**ブール結合なしでも 51.22 MB（−58.4%、ZIP 33 MB）へ圧縮できるのは `VARC` 部品再利用の効果**であり、さらに **non-`VARC` 字形へのブール結合適用**と **非結合 `VARC` の 12〜24px 視認性検証**が製品化に向けた次の焦点となる。
+
+### 3.3 P0 + P1 + Finish 品質改善（`HybridLeaves-v2` / `v3` / `v3-nc`）
+
+前節 `HybridLeaves-2w` の診断結果に基づき、以下を実装して再計測しました。
+
+- **P0（対象限定・キー精度・そのまま保持）**:
+  - `off5_hybrid_export.rs` に `--keep-flat-verbatim` を追加し、非 `VARC` 字形はテンプレート（既結合 2 次 `GLYF`）を無変更で保持（`IoU = 1.00000`・外れ値解消）。
+  - `VARC` 候補を CJK 統合漢字（`U+3400..=4DBF`, `U+4E00..=9FFF`, `U+F900..=FAFF`, `U+20000..=323AF`）に厳格限定（キリル文字 `gid1627` 等の誤置換を根絶）。
+  - `--ivd`（Unicode 2026-08-03 `IVD_Sequences.txt` の `Moji_Joho` 11,392 件 → `jmj-*`）、`--patches`（`data/public-kage-patches.json` 279 件適用 / 0 件スキップ）、`--parts-config` + `--parts-profile bunsen-aesthetic`（47 ルール / 47 カスタム部品）、`--skip-fallback-parts`（フォールバック発生部品 7〜8 件を除外）を導入。
+- **P1（多軸白抜き同期・局所 `DENS`・双線形コーナー・Finish）**:
+  - `MinchoMasterRenderer::render_variant_masters`（[variable.rs](../crates/moji-kage-engine/src/variable.rs)）に `crate::preserve::enforce_synced`（`#[cfg(feature = "optical-weights")]`）を追加し、非 400 ウェイトマスターの白抜き連結性を同一 `strokes`・同一 `global_thin_override` の 400 マスターと同期。
+  - 親字形解析結果の部品スライス `analyzed[start..end]` から部品単位の `DENS`（`(scale_h + scale_v)/2`）を算出。
+  - `wght=300 × DENS=1` 双線形コーナー（index 10）と、使用頻度閾値 `--corner-min-uses 15` 以上の部品向け `CWDT × CHGT` 4 隅双線形コーナー（indices 11..14、494 部品）を追加。
+  - `render_variant_masters` と `off5_hybrid_export.rs` に `VariableFinishConfig`（`--finish-book --finish-feet --finish-crossbar`）を接続（`t=10,080, f=2,348, c=4`、追加フォールバック 0）。
+- **縦書き `VMTX` 修正**:
+  - [bunsen_off5_hybrid.py](../scripts/glyph_lab/bunsen_off5_hybrid.py) で、空 `GLYF` となる `VARC` グリフの `vmtx.tsb` を `orig_tsb + orig_ymax`（例: `384 + 3221 = 3605`）に設定し、HarfBuzz の縦書き原点計算（`vertOriginY = gl.yMax + tsb`）を基準フォントと完全一致させた。
+
+| 構成（`UPEM=4096`、`iup_tol=3.0`、成層 1,000 字形 = 698 `VARC` + 302 保持） | `.ttf` | `.zip` (`-9`) | 部品 / `VARC` 字形 | 128px `ALL` IoU (`300/400/500/700`, `min`) | `VARC-only` IoU | `Verbatim` IoU | HB 横/縦 | `verify-font` | FT 速度 (`ALL`) |
+| :--- | ---: | ---: | ---: | :--- | ---: | ---: | :---: | :---: | ---: |
+| 基準 `v0.14.0` OFF5（2 次） | 123.17 MB | 124.69 MB | 0 / 0 | 1.00000 | — | 1.00000 | 基準 | 0 err | 1.00× |
+| `Hybrid-2w`（トップレベル `99:`） | 70.70 MB | 45 MB | 12,252 / 82,556 | 0.88068 (`0.8820/0.9134/0.8933/0.8341`, `0.2617`) | — | — | 横 PASS | 0 err | 2.07–2.87× |
+| `HybridLeaves-2w`（ベースライン） | 51.22 MB | 33 MB | 7,770 / 91,911 | 0.87806 (`0.8796/0.9083/0.8904/0.8338`, `0.2617`) | — | — | 横 PASS | 0 err | 2.39–2.80× |
+| `HybridLeaves-v2`（P0 + P1） | 53.20 MB | 39 MB | 7,442 (494c) / 86,831 | 0.90226 (`0.9064/0.9247/0.9116/0.8664`, `0.3703`) | 0.85997 | **1.00000** | 横 PASS / 縦 FAIL | 0 err | 1.97× (`24px: 2.37×`) |
+| **`HybridLeaves-v3`（+Finish + `VMTX`）** | **53.60 MB** | **39 MB** | 7,442 (494c) / 86,831 | **0.90707** (`0.9115/0.9300/0.9167/0.8702`, **`0.3718`**) | **0.86686** | **1.00000** | **横 PASS / 縦 PASS** | **0 err** | 2.01× (`24px: 2.39×`) |
+| `HybridLeaves-v3-nc`（コーナーなし） | 53.32 MB | 39 MB | 7,443 (0c) / 86,941 | **0.90712** (`0.9115/0.9300/0.9168/0.8703`, `0.3673`) | **0.86694** | **1.00000** | **横 PASS / 縦 PASS** | **0 err** | 1.64× (`24px: 2.94×`) |
+
+主な確認知見:
+1. **非 `VARC` 保持と CJK 厳格限定**により、非漢字の外れ値が解消され最小 IoU が `0.2617 -> 0.3718` へ改善（`gid1627` キリル文字・GJ 面・`Verbatim` 302 字形はすべて `1.00000`）。
+2. **`VariableFinishConfig`（`book + feet + crossbar`）+ `enforce_synced` + 部品別 `DENS` + `wght=300 × DENS=1`** により、`ALL` 128px 平均 IoU が `0.87806 -> 0.90707`（`400=0.9300`, `700=0.8702`）、24px が `0.90679`（`700=0.8803`）へ上昇し、1,010 字形の `d_height` 平均ドリフトが `-35.0u -> -14.2u`（**59% 削減**）へ改善。
+3. **`VMTX` の `tsb = orig_tsb + orig_ymax` 修正**で、HarfBuzz 15.2 の水平・縦書き（`--direction=ttb --features=vert`）シェーピングがともに基準と**完全一致**。Pango 1.59 + Cairo 1.18.6 (`fc`) の PNG/PDF 描画もトーフ 0 個。
+4. **巻き方向監査**: `HybridLeaves-v3` の全 7,442 `VARC` 部品（66,568 輪郭）で反転（CCW）輪郭は **0 件**。
+5. **フラット `render_masters` との整合**: `明`・`選`・`朝`・`u3552` 等で `HybridLeaves-v3` と現行 KAGE エンジンのフラット `render_masters`（2× `Cubic-VF`）は ~1〜15u 以内で一致（例: `u3552 wght=700` はフラット `(176,-342,3910,3354)` 対 `v3` `(177,-343,3911,3355)`）。`v0.14.0` OTC との残差は **`VARC` 近似劣化ではなく上流 `v0.14.0` のアウトライン/ウェイト生成差**である。
+6. **コーナーマスターのアブレーション**: 494 個の `CWDT × CHGT` 双線形コーナーの容量増分は **+0.28 MB（+0.5%）** に留まり、最小 IoU が `0.3673 -> 0.3718` と微増（`ALL` 平均は `0.90707` 対 `0.90712` でほぼ同等）。
