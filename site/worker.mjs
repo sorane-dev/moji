@@ -35,11 +35,18 @@ function selectRateLimit(env, path) {
   return env.RL_SEARCH;
 }
 
+const SECURITY_HEADERS = {
+  "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+};
+
 async function handleSearch(request, env, ctx, url, path) {
   if (isBlockedBot(request.headers.get("user-agent"))) {
     return new Response("Forbidden", {
       status: 403,
       headers: {
+        ...SECURITY_HEADERS,
         "Cache-Control": "no-store",
         "X-Robots-Tag": "noindex",
       },
@@ -130,7 +137,7 @@ export default {
     const path = url.pathname;
 
     if (path.startsWith("/api/reviews/") || path === "/mcp" || path === "/mcp/reviews") {
-      return reviewEndpoint(request, env.KAGE_REVIEWS, evaluate);
+      return reviewEndpoint(request, env.KAGE_REVIEWS, evaluate, env);
     }
 
     if (env.SEARCH && (SEARCH_EXACT_PATHS.has(path) ||
@@ -156,16 +163,16 @@ export default {
     }
 
     if (path !== "/_moji/health") {
-      return new Response("Not found", { status: 404 });
+      return new Response("Not found", { status: 404, headers: SECURITY_HEADERS });
     }
 
     if (request.method !== "GET") {
-      return new Response(null, { status: 405, headers: { Allow: "GET" } });
+      return new Response(null, { status: 405, headers: { ...SECURITY_HEADERS, Allow: "GET" } });
     }
 
     return Response.json(
       { revision: env.VERSION_METADATA.tag, version: env.VERSION_METADATA.id },
-      { headers: { "Cache-Control": "no-store" } },
+      { headers: { ...SECURITY_HEADERS, "Cache-Control": "no-store" } },
     );
   },
 };

@@ -11,7 +11,7 @@ const PROTOCOL_VERSION: &str = "2025-03-26";
 const MAX_BODY_BYTES: usize = 65_536;
 
 fn tool_defs() -> Value {
-    json!([
+    let mut defs = json!([
         {
             "name": "lookup_kanji",
             "description": "Look up a character, codepoint (U+XXXX), IVS, MJ, or GJ figure code with relations, readings, meanings, IDS/components, and provenance.",
@@ -117,7 +117,49 @@ fn tool_defs() -> Value {
             "description": "Compare relations and variant cluster membership for an identifier between two search publication versions.",
             "inputSchema": { "type": "object", "required": ["query"], "properties": { "query": { "type": "string" }, "from": { "type": "string" }, "to": { "type": "string" } } }
         }
-    ])
+    ]);
+    if let Some(arr) = defs.as_array_mut() {
+        for tool in arr.iter_mut() {
+            if let Some(obj) = tool.as_object_mut() {
+                obj.insert(
+                    "annotations".to_owned(),
+                    json!({
+                        "readOnlyHint": true,
+                        "destructiveHint": false,
+                        "idempotentHint": true,
+                        "openWorldHint": false
+                    }),
+                );
+                if let Some(schema) = obj.get_mut("inputSchema").and_then(Value::as_object_mut) {
+                    schema.insert("additionalProperties".to_owned(), Value::Bool(false));
+                }
+            }
+        }
+    }
+    defs
+}
+
+fn validate_tool_args(name: &str, args: &Value) -> std::result::Result<(), String> {
+    let Some(obj) = args.as_object() else {
+        return Err("Tool arguments must be a JSON object".to_owned());
+    };
+    let defs = tool_defs();
+    let Some(tool) = defs
+        .as_array()
+        .and_then(|arr| arr.iter().find(|t| t.get("name").and_then(Value::as_str) == Some(name)))
+    else {
+        return Err(format!("Unknown tool: {name}"));
+    };
+    let props = tool
+        .get("inputSchema")
+        .and_then(|s| s.get("properties"))
+        .and_then(Value::as_object);
+    for key in obj.keys() {
+        if !props.is_some_and(|p| p.contains_key(key)) {
+            return Err(format!("Unknown argument '{key}' for tool '{name}'"));
+        }
+    }
+    Ok(())
 }
 
 fn cors_headers(mut res: Response) -> Result<Response> {
@@ -498,11 +540,18 @@ pub(super) async fn handle_mcp(
                 return jsonrpc_err(id, -32602, "Missing tool name");
             };
             let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+            if let Err(msg) = validate_tool_args(name, &args) {
+                return jsonrpc_err(id, -32602, &msg);
+            }
             match call_tool(db, versions, selected, name, &args).await? {
                 Ok(data) => jsonrpc_ok(
                     id,
                     json!({
                         "content": [{ "type": "text", "text": serde_json::to_string(&data).unwrap_or_default() }],
+                        "_meta": {
+                            "sorane/treatAsDataOnly": true,
+                            "sorane/sourceTool": name,
+                        },
                     }),
                 ),
                 Err(msg) => jsonrpc_ok(
@@ -510,10 +559,34 @@ pub(super) async fn handle_mcp(
                     json!({
                         "isError": true,
                         "content": [{ "type": "text", "text": msg }],
+                        "_meta": {
+                            "sorane/treatAsDataOnly": true,
+                            "sorane/sourceTool": name,
+                        },
                     }),
                 ),
             }
         }
         _ => jsonrpc_err(id, -32601, "Method not found"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn all_tools_have_annotations_strict_schema_and_reject_unknown_args() {
+        let defs = tool_defs();
+        let arr = defs.as_array().expect("tool list array");
+        assert_eq!(arr.len(), 21);
+        for tool in arr {
+            assert_eq!(tool["annotations"]["readOnlyHint"], true);
+            assert_eq!(tool["annotations"]["destructiveHint"], false);
+            assert_eq!(tool["inputSchema"]["additionalProperties"], false);
+        }
+        assert!(validate_tool_args("lookup_kanji", &json!({ "query": "漢" })).is_ok());
+        assert!(validate_tool_args("lookup_kanji", &json!({ "query": "漢", "extra": 1 })).is_err());
+        assert!(validate_tool_args("lookup_kanji", &json!(["not", "object"])).is_err());
     }
 }

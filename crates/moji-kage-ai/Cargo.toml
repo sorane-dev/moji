@@ -24,3 +24,6 @@ thiserror = { workspace = true }
 kurbo = { workspace = true }
 rayon = { workspace = true, optional = true }
 burn = { workspace = true, optional = true }
+
+[lints]
+workspace = true

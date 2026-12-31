@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+title = "moji gitleaks allowlist"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Verified non-secret false positives in pre-existing commits (UI variable, font name, dataset filename)"
+commits = [
+  "de0c25be594cc57cc64c3af759341b020ccdda89",
+  "ffd683d1c9dcb56b04d6f0e4a59bc37b6b932b75",
+]
+paths = [
+  '''^scripts/glyph_lab/cut_review\.html$''',
+  '''^scripts/glyph_lab/pan_package\.py$''',
+  '''^crates/moji-search-ingest/src/hentaigana\.rs$''',
+]

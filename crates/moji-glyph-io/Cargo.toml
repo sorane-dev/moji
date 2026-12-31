@@ -29,3 +29,6 @@ moji-kage-engine = { workspace = true, default-features = false, features = ["ra
 [[test]]
 name = "glyph_io_tests"
 required-features = ["native-io"]
+
+[lints]
+workspace = true

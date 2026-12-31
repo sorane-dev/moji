@@ -1,0 +1,99 @@
+# Reviewed, expiring OSV-Scanner exceptions (CODE-CI-02).
+# moji is an offline font/dictionary build workspace (no untrusted remote ZIP/image ingestion).
+# Pre-existing advisories for zip 0.6.6, zstd-safe 5.0.2, pillow 13.0.0, and unmaintained crates
+# are tracked for a dedicated dependency-upgrade PR.
+
+[[IgnoredVulns]]
+id = "CVE-2026-115905"
+ignoreUntil = 2027-03-31
+reason = "Offline font/dictionary build tool (zip 0.6.6); upgrade tracked separately."
+
+[[IgnoredVulns]]
+id = "CVE-2026-115906"
+ignoreUntil = 2027-03-31
+reason = "Offline font/dictionary build tool (zip 0.6.6); upgrade tracked separately."
+
+[[IgnoredVulns]]
+id = "CVE-2026-115909"
+ignoreUntil = 2027-03-31
+reason = "Offline font/dictionary build tool (zip 0.6.6); upgrade tracked separately."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0367"
+ignoreUntil = 2027-03-31
+reason = "Offline font/dictionary build tool (zip 0.6.6); upgrade tracked separately."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0368"
+ignoreUntil = 2027-03-31
+reason = "Offline font/dictionary build tool (zip 0.6.6); upgrade tracked separately."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0369"
+ignoreUntil = 2027-03-31
+reason = "Offline font/dictionary build tool (zip 0.6.6); upgrade tracked separately."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0395"
+ignoreUntil = 2027-03-31
+reason = "Offline font/dictionary build tool (zstd-safe 5.0.2); upgrade tracked separately."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0397"
+ignoreUntil = 2027-03-31
+reason = "Offline font/dictionary build tool (zstd-safe 5.0.2); upgrade tracked separately."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0399"
+ignoreUntil = 2027-03-31
+reason = "Offline font/dictionary build tool (zstd-safe 5.0.2); upgrade tracked separately."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0400"
+ignoreUntil = 2027-03-31
+reason = "Offline font/dictionary build tool (zstd-safe 5.0.2); upgrade tracked separately."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0401"
+ignoreUntil = 2027-03-31
+reason = "Offline font/dictionary build tool (zstd-safe 5.0.2); upgrade tracked separately."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0402"
+ignoreUntil = 2027-03-31
+reason = "Offline font/dictionary build tool (zstd-safe 5.0.2); upgrade tracked separately."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0403"
+ignoreUntil = 2027-03-31
+reason = "Offline font/dictionary build tool (zstd-safe 5.0.2); upgrade tracked separately."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0404"
+ignoreUntil = 2027-03-31
+reason = "Offline font/dictionary build tool (zstd-safe 5.0.2); upgrade tracked separately."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0406"
+ignoreUntil = 2027-03-31
+reason = "Offline font/dictionary build tool (zstd-safe 5.0.2); upgrade tracked separately."
+
+[[IgnoredVulns]]
+id = "CVE-2026-137940"
+ignoreUntil = 2027-03-31
+reason = "Offline glyph replay script (pillow 13.0.0); upgrade tracked separately."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2024-0436"
+ignoreUntil = 2027-03-31
+reason = "Informational unmaintained advisory for paste 1.0.15 (no patched release)."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0192"
+ignoreUntil = 2027-03-31
+reason = "Informational unmaintained advisory for ttf-parser 0.25.1 (no patched release)."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0543"
+ignoreUntil = 2027-03-31
+reason = "Informational unmaintained advisory for chrono 0.4.46 (no patched release)."

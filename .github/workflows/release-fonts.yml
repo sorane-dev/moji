@@ -19,23 +19,28 @@ on:
         default: true
         type: boolean
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
   release-fonts:
     name: Build & Package Bunsen Pan-CJK OTC/WOFF2
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Setup Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
 
       - name: Rust cache
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
@@ -46,21 +51,25 @@ jobs:
         run: cargo build --release --locked -p moji-kage-cli --bin moji-kage
 
       - name: Fetch pinned upstream sources & GlyphWiki dump
+        env:
+          ALLOW_ROLLING_GLYPHWIKI: ${{ inputs.allow_rolling_glyphwiki }}
         run: |
           orig="$RUNNER_TEMP/moji-originals"
           python3 scripts/fetch_sources.py --out "$orig" \
             ipamj-reference-font gj-reference-font unicode-ucd unicode-ivd unicode-license
           rolling_flag=""
-          if [[ "${{ inputs.allow_rolling_glyphwiki }}" == "true" ]]; then
+          if [[ "$ALLOW_ROLLING_GLYPHWIKI" == "true" ]]; then
             rolling_flag="--allow-rolling"
           fi
           python3 scripts/fetch_sources.py --out "$orig" $rolling_flag glyphwiki
 
       - name: Build Static Pan-CJK OTC + WOFF2 (Mincho & Gothic)
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
           orig="$RUNNER_TEMP/moji-originals"
           stage="$RUNNER_TEMP/stage24-pancjk"
-          raw_ver="${{ inputs.version }}"
+          raw_ver="$INPUT_VERSION"
           font_ver="${raw_ver#bunsen-}"
           font_ver="${font_ver#v}"
           version_str="Version ${font_ver}"
@@ -68,10 +77,12 @@ jobs:
           scripts/build_bunsen_fonts.sh --style gothic --set pancjk --format otf --pack-otc --woff2 --version-str "$version_str" --out "$stage" --originals "$orig" --skip-build
 
       - name: Build Variable (CFF2) Pan-CJK OTC + WOFF2 (Mincho & Gothic)
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
           orig="$RUNNER_TEMP/moji-originals"
           stage="$RUNNER_TEMP/stage24-pancjk"
-          raw_ver="${{ inputs.version }}"
+          raw_ver="$INPUT_VERSION"
           font_ver="${raw_ver#bunsen-}"
           font_ver="${font_ver#v}"
           version_str="Version ${font_ver}"
@@ -104,6 +115,8 @@ jobs:
             "$stage/gothic-pancjk-vf/BunsenGothic-EX-VF.otf"
 
       - name: Run 7-axis intrinsic quality gate on Pan-CJK OTCs
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
           stage="$RUNNER_TEMP/stage24-pancjk"
           audit_dir="$stage/intrinsic-audit"
@@ -131,7 +144,7 @@ jobs:
           run_otc_audit "mincho-vf" "mincho" "$stage/mincho-pancjk-vf/BunsenMincho-PanCJK-VF.otc"
           run_otc_audit "gothic-vf" "gothic" "$stage/gothic-pancjk-vf/BunsenGothic-PanCJK-VF.otc"
 
-          python3 - "$audit_dir" "${{ inputs.version }}" <<'PY'
+          python3 - "$audit_dir" "$INPUT_VERSION" <<'PY'
           import json
           import sys
           from pathlib import Path
@@ -187,34 +200,53 @@ jobs:
           PY
 
       - name: Package & verify release bundles
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
         run: |
           orig="$RUNNER_TEMP/moji-originals"
           stage="$RUNNER_TEMP/stage24-pancjk"
           rel="$RUNNER_TEMP/release"
           python3 scripts/package_bunsen_release.py \
-            --version "${{ inputs.version }}" \
-            --prerelease "${{ inputs.prerelease }}" \
+            --version "$INPUT_VERSION" \
+            --prerelease "$INPUT_PRERELEASE" \
             --stage-dir "$stage" \
             --originals "$orig" \
             --out "$rel" \
             --repo-root . \
             --commit "$GITHUB_SHA"
-          (cd "$rel" && sha256sum -c SHA256SUMS.txt)
+          (
+            cd "$rel"
+            sha256sum -c SHA256SUMS.txt
+            sha384sum -- ./*.zip release-manifest.json > SHA384SUMS.txt
+          )
+
+      - name: Attest SLSA build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            ${{ runner.temp }}/release/*.zip
+            ${{ runner.temp }}/release/SHA256SUMS.txt
+            ${{ runner.temp }}/release/SHA384SUMS.txt
+            ${{ runner.temp }}/release/release-manifest.json
 
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
         run: |
           rel="$RUNNER_TEMP/release"
           pre_flag=""
-          if [[ "${{ inputs.prerelease }}" == "true" ]]; then
+          if [[ "$INPUT_PRERELEASE" == "true" ]]; then
             pre_flag="--prerelease"
           fi
-          gh release create "${{ inputs.version }}" \
+          gh release create "$INPUT_VERSION" \
             --target "$GITHUB_SHA" \
             $pre_flag \
-            --title "Bunsen Pan-CJK Fonts ${{ inputs.version }} (Unicode 18.0 / IVD / SVS / PUP)" \
+            --title "Bunsen Pan-CJK Fonts $INPUT_VERSION (Unicode 18.0 / IVD / SVS / PUP)" \
             --notes-file "$rel/RELEASE-NOTES.md" \
             "$rel"/*.zip \
             "$rel/SHA256SUMS.txt" \
+            "$rel/SHA384SUMS.txt" \
             "$rel/release-manifest.json"

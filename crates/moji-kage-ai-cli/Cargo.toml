@@ -34,3 +34,6 @@ thiserror = { workspace = true }
 [dev-dependencies]
 burn.workspace = true
 tower = "0.5"
+
+[lints]
+workspace = true

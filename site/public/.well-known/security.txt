@@ -1,0 +1,6 @@
+Contact: mailto:security@sorane.dev
+Contact: https://github.com/sorane-dev/moji/security/advisories/new
+Preferred-Languages: ja, en
+Canonical: https://moji.sorane.dev/.well-known/security.txt
+Policy: https://sorane.dev/security.html
+Expires: 2027-06-30T00:00:00Z

@@ -38,9 +38,9 @@ fn push_coord_2dp(out: &mut String, v: f64) {
             buf[pos] = b'0' + (n % 10) as u8;
             n /= 10;
         }
-        // SAFETY: `buf[pos..]` only contains ASCII digits `b'0'..=b'9'`.
-        let s = unsafe { std::str::from_utf8_unchecked(&buf[pos..]) };
-        out.push_str(s);
+        for &b in &buf[pos..] {
+            out.push(b as char);
+        }
     }
 
     if frac != 0 {

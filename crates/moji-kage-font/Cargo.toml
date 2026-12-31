@@ -28,3 +28,6 @@ moji-kage-format = { workspace = true, default-features = true }
 read-fonts.workspace = true
 skrifa.workspace = true
 tiny-skia.workspace = true
+
+[lints]
+workspace = true
