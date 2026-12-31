@@ -114,7 +114,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: site/public/bunsen/study/data
-          key: bunsen-study-v3-${{ hashFiles('scripts/build_bunsen_study_site.sh', 'scripts/gj_cursive.py', 'scripts/glyph_lab/noto_bunsen/*.*', 'scripts/glyph_lab/noto_bunsen/harai/*.*', 'scripts/glyph_lab/noto_bunsen/joins/*.*', 'scripts/glyph_lab/noto_parts.py', 'scripts/glyph_lab/bunsen_gothic/*.{py,cc}', 'scripts/glyph_lab/*.h', 'scripts/glyph_lab/compact_collection.py', 'scripts/glyph_lab/duo_otc.py', 'scripts/glyph_lab/pan_registry.py', 'scripts/glyph_lab/requirements-replay.txt', 'data/backward-compat-pup.json', 'data/sources.json', 'OFL.txt') }}
+          key: bunsen-study-v4-${{ hashFiles('scripts/build_bunsen_study_site.sh', 'scripts/gj_cursive.py', 'scripts/glyph_lab/noto_bunsen/*.*', 'scripts/glyph_lab/noto_bunsen/harai/*.*', 'scripts/glyph_lab/noto_bunsen/joins/*.*', 'scripts/glyph_lab/noto_bunsen/contacts/*.*', 'scripts/glyph_lab/noto_parts.py', 'scripts/glyph_lab/bunsen_gothic/*.{py,cc}', 'scripts/glyph_lab/*.h', 'scripts/glyph_lab/compact_collection.py', 'scripts/glyph_lab/duo_otc.py', 'scripts/glyph_lab/pan_registry.py', 'scripts/glyph_lab/requirements-replay.txt', 'data/backward-compat-pup.json', 'data/sources.json', 'OFL.txt') }}
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         if: steps.study-cache.outputs.cache-hit != 'true'
         with:
@@ -210,6 +210,7 @@ jobs:
               verify_page /bunsen/study/data/0.svg '<g id="r0"' &&
               verify_page /bunsen/study/data/h0.svg '<g id="r0"' &&
               verify_page /bunsen/study/data/j0.svg '<g id="r0"' &&
+              verify_page /bunsen/study/data/c0.svg '<g id="r0"' &&
               verify_static_page /bunsen/audit/ &&
               verify_static_page /bunsen/weights/ &&
               verify_static_page /bunsen/compact/ &&

@@ -3,6 +3,8 @@
 export const picks = ["MJ090002", "GJ000632", "MJ090014", "GJ000683", "MJ090003", "GJ000541"];
 export const categories = {
   picks: "選んだ6字",
+  contacts: "画の接触",
+  priority: "接触が目立った39字",
   joins: "横画と接点",
   harai: "払いの修正案",
   changes: "崩し字の引き直し",
@@ -68,7 +70,10 @@ export function createCatalog(data) {
   const byCode = new Map(), byName = new Map(), byBase = new Map();
   const combinations = new Map(), combined = new Map();
   const groups = Object.fromEntries(Object.keys(categories).map(k => [k, []]));
-  const representatives = new Map(), edits = new Map(), joins = new Map();
+  const representatives = new Map(), edits = new Map(), joins = new Map(), contacts = new Map();
+  for (const [index, [id, tips, note, flags, priority]] of (data.contacts || []).entries()) {
+    contacts.set(id, { index, tips, note, flags, priority });
+  }
   for (const [index, [id, tips, note, flags]] of (data.joins || []).entries()) {
     joins.set(id, { index, tips, note, flags });
   }
@@ -105,7 +110,7 @@ export function createCatalog(data) {
     }
     representatives.set(id, row);
     if (flags & 3) groups.cursive.push(row);
-    if ((joins.get(id)?.flags ?? flags) & 28) groups.check.push(row);
+    if (reviewFlags(flags, "", joins.get(id), contacts.get(id)) & 28) groups.check.push(row);
     if (methods[sans] === "gj-cursive") groups.changes.push(row);
     if (methods[sans] === "hentaigana") groups.kana.push(row);
     if (methods[sans] === "kana-mark") groups.marks.push(row);
@@ -115,6 +120,8 @@ export function createCatalog(data) {
   for (const group of [groups.gj, groups.check, groups.cursive, groups.changes]) {
     group.sort((a, b) => proofs[a[2]][0].localeCompare(proofs[b[2]][0]));
   }
+  groups.contacts = Array.from(contacts.keys(), id => representatives.get(id));
+  groups.priority = groups.contacts.filter(row => contacts.get(row[2]).priority);
   groups.joins = Array.from(joins.keys(), id => representatives.get(id));
   groups.picks = picks.map(name => byName.get(name)?.row).filter(Boolean);
   // Different originals can share the exact same Sans outline. List each
@@ -151,7 +158,7 @@ export function createCatalog(data) {
     const [cp] = row;
     return [byCode.get(pairKey(cp, 0)), ...(byBase.get(cp) || [])].filter(Boolean);
   }
-  return { data, groups, edits, joins, combined, search, siblings };
+  return { data, groups, edits, joins, contacts, combined, search, siblings };
 }
 
 // BBoxes include the transforms into the common 4096-unit em square.
@@ -167,20 +174,29 @@ export function inkMargins(bounds) {
 export const revisions = {
   harai: ["0.004", "0.005"],
   joins: ["0.005", "0.006"],
+  contacts: ["0.006", "0.007"],
 };
 
 export function defaultTrial(group) {
+  if (group === "priority") return "contacts";
   return Object.hasOwn(revisions, group) ? group : "";
+}
+
+export function reviewFlags(initial, trial, joint, contact) {
+  if (trial === "harai") return initial;
+  const v6 = joint?.flags ?? initial;
+  return trial === "joins" ? v6 : (contact?.flags ?? v6);
 }
 
 // Unchanged cells inherit the preceding revision. Use the chosen reference
 // for both kinds of comparison, including differing IPAmj defaults.
-export function specimens(base, ref, trial, sweep, joint) {
+export function specimens(base, ref, trial, sweep, joint, contact) {
   const sans = base[2];
-  const v5 = sweep ?? sans, v6 = joint ?? v5;
+  const v5 = sweep ?? sans, v6 = joint ?? v5, v7 = contact ?? v6;
   if (trial === "harai") return [base[ref], sans, v5];
   if (trial === "joins") return [base[ref], v5, v6];
-  return [base[ref], base[1], v6];
+  if (trial === "contacts") return [base[ref], v6, v7];
+  return [base[ref], base[1], v7];
 }
 
 export function readState(hash) {

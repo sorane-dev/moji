@@ -24,13 +24,17 @@ FONT_SHA = "11f6d6e3a7c006cc10fd7bc6357613da6c22364447dcfca773cb953804f53bd0"
 
 
 def build(folder, admin, out):
-    before, after = folder / FILENAME, out / FILENAME
-    check(sha(before) == BASE_SHA, "Expected Study Sans 0.005")
     check(sha(folder / "DATA/sweeps.tsv") == SWEEPS_SHA, "Unexpected 0.005 ledger")
+    return patch(folder, admin, out, recipes(), "0.005", BASE_SHA, VERSION, FONT_SHA)
+
+
+def patch(folder, admin, out, edits, base_version, base_sha, version, expected_sha):
+    """Apply a pinned revision, then reopen both faces and check every glyph."""
+    before, after = folder / FILENAME, out / FILENAME
+    check(sha(before) == base_sha, f"Expected Study Sans {base_version}")
     check(sha(admin) == DIGESTS[ADMIN], "Expected the 20260818 administrative face")
     with TTFont(admin, lazy=True) as ref:
         names = identities(ref)
-    edits = recipes()
     sources = {
         int(row["gid"]): row
         for row in tsv(folder / "DATA/base-0.004.tsv")
@@ -62,12 +66,12 @@ def build(folder, admin, out):
                             q = trim(g, entry["ends"])
                         verify_geometry(q)
                         replace(font, name, q)
-                font["head"].fontRevision = float(VERSION)
+                font["head"].fontRevision = float(version)
                 for record in font["name"].names:
                     if record.nameID in (3, 5):
                         text = record.toUnicode()
-                        check("0.005" in text, "Expected a 0.005 version record")
-                        record.string = text.replace("0.005", VERSION).encode(
+                        check(base_version in text, "Unexpected version record")
+                        record.string = text.replace(base_version, version).encode(
                             record.getEncoding()
                         )
                 files.append(Path(tmp) / (face + ".ttf"))
@@ -80,6 +84,6 @@ def build(folder, admin, out):
         opts = {"fontNumber": index, "lazy": True, "checkChecksums": 2}
         with TTFont(before, **opts) as a, TTFont(after, **opts) as b:
             verify_face(a, b, changes)
-    print(sha(after), "Study Sans", VERSION, len(ids), "GJ corrections", flush=True)
-    check(sha(after) == FONT_SHA, "Unexpected 0.006 output")
+    print(sha(after), "Study Sans", version, len(ids), "GJ corrections", flush=True)
+    check(sha(after) == expected_sha, f"Unexpected {version} output")
     return edits

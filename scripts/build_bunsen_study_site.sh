@@ -70,9 +70,12 @@ cp "$tmp/masters/NotoSansHentaigana-Regular.ttf" "$extra/"
     "$tmp" "$tmp" "$tmp/build" --jobs 2 --sheets "$tmp/sheets"
   "$bin/python" -m noto_bunsen.joins "$tmp/build/BunsenStudySans-v0.005" \
     "$extra/acgjm.ttf" "$tmp/build" --sheets "$tmp/sheets"
+  "$bin/python" -m noto_bunsen.contacts "$tmp/build/BunsenStudySans-v0.006" \
+    "$extra/acgjm.ttf" "$tmp/build" --sheets "$tmp/sheets"
 )
 mkdir -p "$dest"
 cp "$tmp/sheets/"* "$dest/"
 cp -R "$tmp/build/BunsenStudy-v0.004/"{NOTICE.txt,OFL.txt,UPSTREAM} "$dest/"
 cp "$tmp/build/BunsenStudySans-v0.005/NOTICE.txt" "$dest/NOTICE-0.005.txt"
 cp "$tmp/build/BunsenStudySans-v0.006/NOTICE.txt" "$dest/NOTICE-0.006.txt"
+cp "$tmp/build/BunsenStudySans-v0.007/NOTICE.txt" "$dest/NOTICE-0.007.txt"
