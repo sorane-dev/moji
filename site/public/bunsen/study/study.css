@@ -25,10 +25,10 @@ button:active { transform: translateY(1px); }
 .text-button, #hint button { color: var(--jade); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #98b4aa; }
 #hint button { font: 12px/1.7 ui-monospace, monospace; }
 #hint button:hover, .text-button:enabled:hover, .groups button:enabled:hover { background: transparent; color: var(--accent); }
-.groups { align-items: stretch; gap: 0 clamp(12px, 1.3vw, 16px); border-bottom: 1px solid var(--ink); }
-.groups button { border-bottom: 3px solid transparent; padding: 7px 0 10px; font-size: 15px; font-weight: 600; }
+.groups { align-items: stretch; gap: 0 clamp(10px, 1.05vw, 13px); border-bottom: 1px solid var(--ink); }
+.groups button { border-bottom: 3px solid transparent; padding: 7px 0 10px; font-size: 14px; font-weight: 600; }
 .groups button[aria-pressed=true] { color: var(--accent); border-color: var(--accent); }
-.groups select { max-width: 238px; margin: 0 0 8px auto; font-size: 13px; padding: 5px 9px; background: var(--sheet); }
+.groups select { max-width: 200px; margin: 0 0 8px auto; font-size: 13px; padding: 5px 9px; background: var(--sheet); }
 .tools { justify-content: space-between; gap: 12px 26px; padding: 15px 0; font-size: 14px; }
 .switch { flex-wrap: nowrap; }
 .switch button { border-radius: 0 3px 3px 0; }
@@ -111,6 +111,24 @@ dialog::backdrop { background: #0f2425af; }
 dialog header, .modal-tools { justify-content: space-between; padding: 13px 16px; gap: 10px; }
 dialog h2 { font-size: 21px; margin: 0; }
 dialog .caption { text-align: center; margin: 10px 15px 0; }
+#pixels { margin-left: auto; color: var(--jade); }
+.pixel-controls, .pixel-controls label { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; }
+.pixel-controls { gap: 10px 22px; padding: 10px; font: 14px/1.5 var(--sans); }
+.pixel-controls label { gap: 5px; }
+.pixel-status { text-align: center; padding: 18px 0; }
+.pixel-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); background: white; }
+.pixel-grid figure { padding: 12px 5px; text-align: center; margin: 0; }
+.pixel-grid figcaption { font: 500 16px/1.5 var(--sans); text-wrap: balance; }
+.pixel-grid figure + figure { border-left: 1px solid var(--rule-soft); }
+.pixel-grid canvas { display: block; width: auto; margin: auto; image-rendering: pixelated; }
+.pixel-grid canvas:first-of-type { width: min(100%, 36dvh, 360px); margin-block: 8px; }
+@media (max-width: 550px) {
+  #zoom #detail-title { font-size: 16px; }
+  #zoom header button { padding-inline: 8px; }
+  .pixel-controls { gap: 8px 14px; font-size: 13px; }
+  .pixel-controls select { padding: 5px; }
+  .pixel-grid figcaption { font-size: 12px; }
+}
 .scale-row { padding: 15px 0 4px; display: flex; align-items: end; justify-content: center; gap: 8px; }
 @media(max-width: 920px) {
   .title p:last-child { font-size: 14px; }

@@ -35,22 +35,23 @@ def warnings(admin, file, edits):
     return result
 
 
-def append_sheets(file, sheets, edits, flags, kind, version):
+def append_sheets(file, sheets, edits, flags, kind, version, *, pixels=None):
     index = json.loads((sheets / "index.json").read_text(encoding="utf8"))
-    check(
-        index.get("haraiVersion") == "0.005" and index.get("harai"),
-        "Missing 0.005 comparison",
+    history = (
+        ("harai", "0.005"),
+        ("joins", "0.006"),
+        ("contacts", "0.007"),
+        ("spacing", "0.008"),
     )
-    if kind in ("contacts", "spacing"):
+    for previous, revision in history:
+        if previous == kind:
+            break
         check(
-            index.get("joinsVersion") == "0.006" and index.get("joins"),
-            "Missing 0.006 comparison",
+            index.get(previous + "Version") == revision and index.get(previous),
+            f"Missing {revision} comparison",
         )
-    if kind == "spacing":
-        check(
-            index.get("contactsVersion") == "0.007" and index.get("contacts"),
-            "Missing 0.007 comparison",
-        )
+    # Spacing already occupies s*.svg. Never overwrite an earlier sheet.
+    prefix = {"joins": "j", "contacts": "c", "spacing": "s", "strokes": "p"}[kind]
     cells = {cp: i for cp, vs, i, *_ in index["rows"] if not vs}
     rows = []
     with TTFont(file, fontNumber=1, lazy=True) as f:
@@ -65,9 +66,7 @@ def append_sheets(file, sheets, edits, flags, kind, version):
                     name == label
                     and index["methods"][method] == "gj-proof"
                     and not previous & 3
-                    and (
-                        kind in ("contacts", "spacing") or not flags[label] & ~previous
-                    ),
+                    and (kind != "joins" or not flags[label] & ~previous),
                     f"Unrecognised or regressed specimen {label}",
                 )
                 d, width = path(glyphs, f["glyf"], f.getGlyphName(entry["gid"]))
@@ -76,11 +75,13 @@ def append_sheets(file, sheets, edits, flags, kind, version):
                 rows.append([i, entry["marks"], entry["note"], flags[label]])
                 if kind == "contacts":
                     rows[-1].append(entry["priority"])
-                elif kind == "spacing":
+                elif kind in ("spacing", "strokes"):
                     rows[-1].append(entry["group"])
-            write_revision(sheets / f"{kind[0]}{start // size}.svg", paths)
+            write_revision(sheets / f"{prefix}{start // size}.svg", paths)
     index[kind + "Version"] = version
     index[kind] = rows
+    if pixels is not None:
+        index[kind + "Pixels"] = pixels
     save(sheets, "index.json", index)
 
 
