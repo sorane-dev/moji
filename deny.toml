@@ -11,6 +11,7 @@ yanked = "deny"
 # Any temporary ignore MUST include `(expires: YYYY-MM-DD)` <= 90 days from review in `reason`.
 ignore = [
   { id = "RUSTSEC-2026-0192", reason = "Informational unmaintained advisory for ttf-parser 0.25.1 (no patched release) (expires: 2027-03-31)" },
+  { id = "RUSTSEC-2026-0543", reason = "Informational unmaintained advisory for chrono 0.4.46 (no patched release) (expires: 2027-03-31)" },
 ]
 
 [licenses]
