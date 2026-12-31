@@ -102,9 +102,9 @@ def reference_for(face, gid, label, entry):
     return reference
 
 
-def screen(old, new, entries, previous):
+def screen(old, new, entries, previous, *, required=REQUIRED, small=SMALL, probe=None):
     matches = Counter()
-    smaller = {size: Counter() for size in SMALL}
+    smaller = {size: Counter() for size in small}
     before = {size: Counter() for size in range(24, 27)}
     for label, entry in entries.items():
         gid = entry["gid"]
@@ -112,7 +112,7 @@ def screen(old, new, entries, previous):
         expected = entry["regions"]
         for phase in GRID:
             offset((old, new), phase)
-            for size in (*SMALL, *REQUIRED):
+            for size in (*small, *required):
                 opts = {"pad": PAD, "baseline": round(0.88 * size)}
                 if (
                     size in before
@@ -121,7 +121,7 @@ def screen(old, new, entries, previous):
                 ):
                     before[size][label] += 1
                 mask = render(new, gid, size, **opts)
-                if size in SMALL:
+                if size in small:
                     if components(mask) != expected:
                         smaller[size][label] += 1
                         continue
@@ -129,12 +129,15 @@ def screen(old, new, entries, previous):
                     raise ValueError(
                         f"Displaced or lost region in {label} {size}px {phase}"
                     )
-                if label == "GJ003537" and size in REQUIRED:
-                    check_bar(mask, size, phase)
+                if size in required:
+                    if label == "GJ003537":
+                        check_bar(mask, size, phase)
+                    if probe is not None:
+                        probe(label, mask, size, phase)
                 matches[size] += 1
     return {
         "positions": len(GRID),
-        "required_sizes": list(REQUIRED),
+        "required_sizes": list(required),
         "samples_per_size": len(entries) * len(GRID),
         "matches": matches,
         "smaller_count_mismatches": smaller,

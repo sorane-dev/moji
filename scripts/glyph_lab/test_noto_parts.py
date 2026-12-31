@@ -30,6 +30,7 @@ from noto_bunsen import (
     repertoire,
     spacing,
     static,
+    strokes,
     supplements,
 )
 from noto_bunsen.contacts import audit as contact_audit
@@ -43,6 +44,8 @@ from noto_bunsen.routes import TABLE_SHA
 from noto_bunsen.spacing import audit as spacing_audit
 from noto_bunsen.spacing import checks as spacing_checks
 from noto_bunsen.spacing import screen
+from noto_bunsen.strokes import checks as stroke_checks
+from noto_bunsen.strokes import pixels
 
 
 def square(x):
@@ -52,6 +55,75 @@ def square(x):
         *(("lineTo", (p,)) for p in pts[1:]),
         ("closePath", ()),
     ]
+
+
+class StrokeProof(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.edits = strokes.recipes()
+        cls.glyphs = [
+            outline(SimpleNamespace(numberOfContours=1), row["drawing"])
+            for row in cls.edits.values()
+        ]
+
+    def test_reviewed_drawings(self):
+        self.assertEqual(len(self.edits), 33)
+        self.assertTrue(self.edits.keys().isdisjoint(contacts.recipes()))
+        self.assertTrue(self.edits.keys().isdisjoint(spacing.recipes()))
+        self.assertLessEqual(stroke_checks.DETAILS.keys(), self.edits.keys())
+        font = geometry.tiny_face(self.glyphs)
+        for gid, (label, row) in enumerate(self.edits.items(), 1):
+            with self.subTest(label=label):
+                self.assertEqual(gj_check.sample(label), "other")
+                verify_geometry(self.glyphs[gid - 1])
+                first = 28 if label == stroke_checks.CAR else 24
+                for size in (first, 32, 64, 128, 256):
+                    image = contact_checks.render(
+                        font, gid, size, pad=screen.PAD, baseline=round(0.88 * size)
+                    )
+                    self.assertEqual(sweeps.components(image), row["regions"])
+                    stroke_checks.check_anchor(label, image, size, (0, 0))
+                    if size >= 32:
+                        mask = image[screen.PAD : -screen.PAD, screen.PAD : -screen.PAD]
+                        contact_checks.check_details(
+                            label, mask, label, stroke_checks.DETAILS
+                        )
+                        self.assertEqual(
+                            contact_checks.runs(mask, row["probes"]),
+                            [p[2] for p in row["probes"]],
+                        )
+
+    def test_missing_horizontal_and_protrusion_detected_after_translation(self):
+        font = geometry.tiny_face(self.glyphs[:2])
+        phase = (48, 32)
+        contact_checks.offset((font,), phase)
+        xs, ys = screen.grid(256, phase, 1)
+        for gid, label in enumerate(strokes.ANCHORS, 1):
+            image = contact_checks.render(font, gid, 256, pad=screen.PAD, baseline=225)
+            stroke_checks.check_anchor(label, image, 256, phase)
+            if label == stroke_checks.CAR:
+                tip = np.ix_((ys >= 433) & (ys < 440), (xs >= 510) & (xs < 540))
+                image[tip] = 48
+                with self.assertRaisesRegex(ValueError, "Uneven coverage"):
+                    stroke_checks.check_anchor(label, image, 256, phase)
+                image[tip] = 255
+                error = "Uneven stem"
+            else:
+                image[np.ix_((ys >= 190) & (ys < 252), (xs >= 300) & (xs < 345))] = 0
+                error = "Wrong stroke count"
+            with self.assertRaisesRegex(ValueError, error):
+                stroke_checks.check_anchor(label, image, 256, phase)
+
+    def test_pixel_sheet_has_one_unscaled_mask_per_face_size_and_position(self):
+        faces = [geometry.tiny_face([g]) for g in self.glyphs[:3]]
+        sheet = pixels.specimen(faces, 65)
+        self.assertEqual(sheet.shape, (1728, 576))
+        for i, face in enumerate(faces):
+            # Third horizontal shift, second vertical shift, third size (24 px).
+            contact_checks.offset((face,), (32, 16))
+            raw = contact_checks.render(face, 1, 24, pad=4, baseline=21)
+            x, y = (6 + i) * 48, 9 * 48
+            np.testing.assert_array_equal(sheet[y : y + 32, x : x + 32], 255 - raw)
 
 
 class StrokeSpacing(unittest.TestCase):

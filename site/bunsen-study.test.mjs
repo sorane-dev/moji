@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { pixelCell } from "./public/bunsen/study/pixels.mjs";
 import {
   code, createCatalog, inkMargins, origins, picks, readState, reviewFlags, specimens, writeState,
 } from "./public/bunsen/study/catalog.mjs";
@@ -156,6 +157,35 @@ test("spacing uses the previous outline and preserves historical comparisons", (
   assert.equal(reviewFlags(16, "", null, null, { flags: 8 }), 8);
 });
 
+test("stroke corrections inherit the last drawing and preserve historical views", () => {
+  const cells = ["original", "serif", "v4", "default"];
+  const series = ["v5", "v6", null, null, "v9"];
+  assert.deepEqual(specimens(cells, 0, "", ...series), ["original", "serif", "v9"]);
+  assert.deepEqual(specimens(cells, 0, "strokes", ...series), ["original", "v6", "v9"]);
+  assert.deepEqual(specimens(cells, 0, "joins", ...series), ["original", "v5", "v6"]);
+  assert.deepEqual(specimens(cells, 0, "spacing", ...series), ["original", "v6", "v6"]);
+  assert.deepEqual(specimens(cells, 3, "strokes", null, null, "v7", "v8"), ["default", "v8", "v8"]);
+  assert.equal(reviewFlags(4, "spacing", null, null, null, { flags: 0 }), 4);
+  assert.equal(reviewFlags(4, "strokes", null, null, null, { flags: 0 }), 0);
+  assert.equal(reviewFlags(4, "", null, null, null, { flags: 8 }), 8);
+  for (const group of ["strokes", "anchors", "ink", "counter"]) {
+    assert.equal(readState("#" + group).trial, "strokes");
+    for (const suffix of ["", "&mark=1", "&strokes=0", "&spacing=1", "&joins=1"]) {
+      const state = readState("#" + group + suffix);
+      assert.deepEqual(readState(writeState(state)), state);
+    }
+  }
+  assert.equal(readState("#q=GJ000255+GJ000407&strokes=1&mark=1").trial, "strokes");
+});
+
+test("pixel samples separate the three faces, sizes and both shift directions", () => {
+  const samples = { sizes: [24, 40], pad: 4, shifts: [0, 16, 32, 48] };
+  assert.deepEqual(pixelCell(samples, { size: 24, x: 0, y: 0 }, 0), { left: 0, top: 0, side: 32 });
+  const view = { size: 40, x: 32, y: 16 };
+  assert.deepEqual(pixelCell(samples, view, 1), { left: 336, top: 240, side: 48 });
+  assert.deepEqual(pixelCell(samples, view, 2), { left: 384, top: 240, side: 48 });
+});
+
 test("page runs without local fonts, inline scripting or local HTML injection", () => {
   const html = read("index.html");
   assert.match(read("../index.html"), /href="study\/index.html"/);
@@ -163,7 +193,7 @@ test("page runs without local fonts, inline scripting or local HTML injection", 
   assert.match(html, /IPAmj明朝/);
   assert.match(html, /GJ追加明朝/);
   assert.doesNotMatch(html, /<style| on\w+=| style=|<script[^>]*>\s*\S[^<]+<\/script>/i);
-  assert.doesNotMatch(read("study.mjs"), /innerHTML|insertAdjacentHTML|document\.write\(/);
+  assert.doesNotMatch(read("study.mjs") + read("pixels.mjs"), /innerHTML|insertAdjacentHTML|document\.write\(/);
   assert.doesNotMatch(read("study.css"), /@font-face/);
 });
 
@@ -173,9 +203,10 @@ if (process.env.TEST_STUDY_DATA === "1") {
   const first = createCatalog(JSON.parse(read("data/first.json")));
   test("complete search index and first page agree", () => {
     assert.deepEqual(Object.fromEntries(Object.entries(full.groups).map(([k,v]) => [k, v.length])), {
-      picks: 6, spacing: 113, crowded: 55, dense: 20, smalltype: 5, weight: 37, fine: 16,
+      picks: 6, strokes: 33, anchors: 2, ink: 18, counter: 13,
+      spacing: 113, crowded: 55, dense: 20, smalltype: 5, weight: 37, fine: 16,
       contacts: 61, priority: 39, joins: 170, harai: 20528, changes: 9, kana: 286, cursive: 161, marks: 177, sans: 489, serif: 549,
-      check: 88, gj: 9420, mj: 64992, variants: 11482, defaults: 122,
+      check: 58, gj: 9420, mj: 64992, variants: 11482, defaults: 122,
     });
     assert.equal(data.rows.length, 85894);
     assert.deepEqual(first.groups.picks, full.groups.picks);
@@ -226,6 +257,40 @@ if (process.env.TEST_STUDY_DATA === "1") {
         assert.doesNotMatch(group, /NaN|Infinity/);
       }
     }
+  });
+  test("the 33 saved 0.009 revisions have matching SVG and pixel samples", () => {
+    assert.equal(data.strokesVersion, "0.009");
+    assert.ok(read("data/NOTICE-0.009.txt").includes("Study Sans 0.009"));
+    const labels = full.groups.strokes.map(r => data.proofs[r[2]][0]);
+    assert.equal(new Set(labels).size, 33);
+    assert.deepEqual(labels.slice(0, 4), ["GJ000255", "GJ000407", "GJ006342", "GJ005501"]);
+    assert.deepEqual(full.groups.strokes, [...full.groups.anchors, ...full.groups.ink, ...full.groups.counter]);
+    const { sizes, shifts, pad } = data.strokesPixels;
+    assert.deepEqual(sizes, [16, 20, 24, 25, 26, 27, 28, 32, 40]);
+    assert.deepEqual(shifts, [0, 16, 32, 48]);
+    const height = (Math.max(...sizes) + 2 * pad) * shifts.length;
+    const flagged = new Set(full.groups.check.map(r => r[2]));
+    const warnings = {};
+    const svg = read("data/p0.svg").split('<g id="r').slice(1);
+    assert.equal(svg.length, 33);
+    for (const [index, [id, tips, note, flags, group]] of data.strokes.entries()) {
+      const label = labels[index];
+      assert.equal(full.search(label).results[0][2], id);
+      assert.equal(data.methods[data.proofs[id][2]], "gj-proof");
+      assert.equal(full.spacing.has(id) || full.contacts.has(id), false);
+      assert.deepEqual(full.strokes.get(id), { index, tips, note, flags, group });
+      assert.ok(note && tips.length && tips.every(p => p.length === 2 && p.every(Number.isInteger)));
+      assert.equal(flagged.has(id), !!flags);
+      if (flags) warnings[label] = flags;
+      assert.ok(svg[index].startsWith(index + '" '));
+      assert.match(svg[index], /<path transform="translate\(0 3605\) scale\(1 -1\)" d="M/);
+      assert.doesNotMatch(svg[index], /NaN|Infinity/);
+      const png = readFileSync(new URL("data/" + label + ".png", base));
+      assert.equal(png.subarray(1, 4).toString(), "PNG");
+      assert.equal(png.readUInt32BE(16), height * 3);
+      assert.equal(png.readUInt32BE(20), height * sizes.length);
+    }
+    assert.deepEqual(warnings, { GJ000407: 8, GJ004515: 8 });
   });
   test("0.008 has 55 new drawings and 58 revisions to the preceding contact proof", () => {
     assert.equal(data.spacingVersion, "0.008");
@@ -291,7 +356,7 @@ if (process.env.TEST_STUDY_DATA === "1") {
           priorityIDs.push(id);
         }
         if (flags) warnings[labels[index]] = flags;
-        assert.equal(flagged.has(id), !!(full.spacing.get(id)?.flags ?? flags));
+        assert.equal(flagged.has(id), !!(full.strokes.get(id)?.flags ?? full.spacing.get(id)?.flags ?? flags));
         assert.ok(tips.length && tips.every(t => t.length === 2 &&
           t.every(x => Number.isInteger(x) && x >= 0 && x <= 1000)));
         assert.ok(note && group.startsWith(offset + '" '));
@@ -326,7 +391,7 @@ if (process.env.TEST_STUDY_DATA === "1") {
         assert.equal(data.methods[data.proofs[id][2]], "gj-proof");
         assert.equal(data.proofs[id][3] & 3, 0);
         assert.equal(flags & ~data.proofs[id][3], 0);
-        assert.equal(flagged.has(id), !!(full.spacing.get(id)?.flags ?? full.contacts.get(id)?.flags ?? flags));
+        assert.equal(flagged.has(id), !!(full.strokes.get(id)?.flags ?? full.spacing.get(id)?.flags ?? full.contacts.get(id)?.flags ?? flags));
         assert.deepEqual(full.joins.get(id), { index, tips, note, flags });
         assert.ok(tips.length && tips.every(t => t.length === 2 &&
           t.every(x => Number.isInteger(x) && x >= 0 && x <= 1000)));

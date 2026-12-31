@@ -49,6 +49,12 @@ def run(folder, admin, parent, sheets=None):
         )
     if sheets is not None:
         append_sheets(file, sheets, edits, flags, "spacing", VERSION)
+        # The next proof reads the original GIDs and verifies the 0.008 drawings.
+        data = out / "DATA"
+        data.mkdir()
+        shutil.copyfile(folder / "DATA/base-0.004.tsv", data / "base-0.004.tsv")
+        for name in ("spacing.tsv", "spacing.json"):
+            shutil.copyfile(ROOT / name, data / name)
     else:
         save_proof(
             folder,

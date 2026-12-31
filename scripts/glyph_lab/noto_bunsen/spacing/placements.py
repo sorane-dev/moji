@@ -25,20 +25,22 @@ from .screen import PAD, REFERENCE, REQUIRED, check_bar, corresponds, reference_
 POSITIONS = tuple(product(range(64), repeat=2))
 
 
-def verify_one(task):
+def verify_one(task, *, sizes=REQUIRED, probe=None):
     path, label, entry = task
     cv2.setNumThreads(1)
     face = ft.Face(str(path), index=1)
     gid = face.get_char_index(entry["cp"])
     check(gid > 0, f"Missing {label}")
     reference = reference_for(face, gid, label, entry)
-    for size in REQUIRED:
+    for size in sizes:
         baseline = round(0.88 * size)
         for phase in POSITIONS:
             offset((face,), phase)
             mask = render(face, gid, size, pad=PAD, baseline=baseline)
             if label == "GJ003537":
                 check_bar(mask, size, phase)
+            if probe is not None:
+                probe(label, mask, size, phase)
             if not corresponds(reference, mask, size, phase):
                 raise ValueError(
                     f"Displaced or lost region in {label} {size}px {phase}"
