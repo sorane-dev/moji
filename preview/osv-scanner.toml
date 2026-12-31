@@ -1,0 +1,5 @@
+# Reviewed, expiring OSV-Scanner exception for preview tool (CODE-CI-02).
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0543"
+ignoreUntil = 2027-03-31
+reason = "Informational unmaintained advisory for chrono 0.4.46 (no patched release)."

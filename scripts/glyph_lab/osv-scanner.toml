@@ -1,0 +1,5 @@
+# Reviewed, expiring OSV-Scanner exception for offline glyph replay script (CODE-CI-02).
+[[IgnoredVulns]]
+id = "CVE-2026-137940"
+ignoreUntil = 2027-03-31
+reason = "Offline glyph replay script (pillow 13.0.0); upgrade tracked separately."
