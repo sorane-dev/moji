@@ -52,11 +52,11 @@ pub struct CffHintingReport {
     pub fd_private_dicts: Vec<CffFdPrivateSummary>,
 }
 
-/// Structural diagnostics for vertical writing tables (`vhea`, `vmtx`, `VORG`, `GSUB` `vert`).
+/// Structural diagnostics for vertical writing tables (`vhea`/`VHEA`, `vmtx`/`VMTX`, `VORG`, `GSUB` `vert`).
 #[derive(Debug, Clone, Serialize)]
 pub struct VerticalTableReport {
     pub has_vhea: bool,
-    pub vhea_num_long_ver_metrics: u16,
+    pub vhea_num_long_ver_metrics: u32,
     pub has_vmtx: bool,
     pub has_vorg: bool,
     pub vorg_default_y: Option<i16>,
@@ -80,6 +80,10 @@ pub struct VariableFontReport {
     pub has_hvar: bool,
     pub has_vvar: bool,
     pub has_gvar: bool,
+    #[serde(default)]
+    pub has_varc: bool,
+    #[serde(default)]
+    pub varc_glyph_count: usize,
     pub has_cff2: bool,
     #[serde(default)]
     pub cff2_global_subrs: usize,
@@ -94,7 +98,7 @@ pub struct VariableFontReport {
 #[derive(Debug, Clone, Serialize)]
 pub struct FontVerificationReport {
     pub outline_format: String,
-    pub num_glyphs: u16,
+    pub num_glyphs: u32,
     pub non_empty_glyphs: usize,
     pub empty_glyphs: usize,
     pub cmap_mappings: usize,
@@ -203,9 +207,9 @@ struct GlyphInspectStats {
 fn inspect_glyph(
     outlines: &skrifa::outline::OutlineGlyphCollection<'_>,
     hinter: Option<&HintingInstance>,
-    gid_u16: u16,
+    gid_u32: u32,
 ) -> GlyphInspectStats {
-    let gid = skrifa::GlyphId::new(u32::from(gid_u16));
+    let gid = skrifa::GlyphId::new(gid_u32);
     let Some(og) = outlines.get(gid) else {
         return GlyphInspectStats {
             non_empty: false,
@@ -326,7 +330,7 @@ pub fn verify_collection(bytes: &[u8]) -> Result<CollectionVerificationReport, F
             .map_err(|e| FontBuildError::Build(format!("Collection face {idx}: {e}")))?;
         let rep = verify_font_ref_basic(&face, bytes.len())
             .map_err(|e| FontBuildError::Build(format!("Collection face {idx}: {e}")))?;
-        total_glyphs += usize::from(rep.num_glyphs);
+        total_glyphs += rep.num_glyphs as usize;
         faces.push(rep);
     }
     Ok(CollectionVerificationReport {
@@ -346,23 +350,35 @@ fn verify_font_ref(
         .head()
         .map_err(|e| FontBuildError::Build(format!("head table: {e}")))?;
     let _hhea = font
-        .hhea()
-        .map_err(|e| FontBuildError::Build(format!("hhea table: {e}")))?;
+        .selected_hhea()
+        .map_err(|e| FontBuildError::Build(format!("hhea/HHEA table: {e}")))?;
     let maxp = font
-        .maxp()
-        .map_err(|e| FontBuildError::Build(format!("maxp table: {e}")))?;
+        .selected_maxp()
+        .map_err(|e| FontBuildError::Build(format!("maxp/MAXP table: {e}")))?;
     let os2 = font
         .os2()
         .map_err(|e| FontBuildError::Build(format!("OS/2 table: {e}")))?;
-    let _hmtx = font
-        .hmtx()
-        .map_err(|e| FontBuildError::Build(format!("hmtx table: {e}")))?;
+    if font.data_for_tag(Tag::new(b"HMTX")).is_some() {
+        font.hmtx_extended()
+            .map(|_| ())
+            .map_err(|e| FontBuildError::Build(format!("HMTX table: {e}")))?;
+    } else {
+        font.hmtx()
+            .map(|_| ())
+            .map_err(|e| FontBuildError::Build(format!("hmtx table: {e}")))?;
+    }
     let _vhea = font
-        .vhea()
-        .map_err(|e| FontBuildError::Build(format!("vhea table: {e}")))?;
-    let _vmtx = font
-        .vmtx()
-        .map_err(|e| FontBuildError::Build(format!("vmtx table: {e}")))?;
+        .selected_vhea()
+        .map_err(|e| FontBuildError::Build(format!("vhea/VHEA table: {e}")))?;
+    if font.data_for_tag(Tag::new(b"VMTX")).is_some() {
+        font.vmtx_extended()
+            .map(|_| ())
+            .map_err(|e| FontBuildError::Build(format!("VMTX table: {e}")))?;
+    } else {
+        font.vmtx()
+            .map(|_| ())
+            .map_err(|e| FontBuildError::Build(format!("vmtx table: {e}")))?;
+    }
     let post = font
         .post()
         .map_err(|e| FontBuildError::Build(format!("post table: {e}")))?;
@@ -392,13 +408,14 @@ fn verify_font_ref(
             "cff".to_string()
         }
     } else {
-        let _glyf = font
-            .glyf()
-            .map_err(|e| FontBuildError::Build(format!("glyf table: {e}")))?;
-        let _loca = font
-            .loca(None)
-            .map_err(|e| FontBuildError::Build(format!("loca table: {e}")))?;
-        "glyf".to_string()
+        let (_glyf, _loca) = font
+            .selected_glyf_loca(None)
+            .map_err(|e| FontBuildError::Build(format!("glyf/GLYF+loca/LOCA table: {e}")))?;
+        if font.data_for_tag(Tag::new(b"GLYF")).is_some() {
+            "GLYF".to_string()
+        } else {
+            "glyf".to_string()
+        }
     };
 
     let num_glyphs = maxp.num_glyphs();
@@ -457,7 +474,7 @@ fn verify_font_ref(
                 if let Some(gid) = charmap.map(ch) {
                     let ok = if no_glyph_names {
                         let _ = expected_name;
-                        gid != skrifa::GlyphId::NOTDEF && gid.to_u32() < u32::from(num_glyphs)
+                        gid != skrifa::GlyphId::NOTDEF && gid.to_u32() < num_glyphs
                     } else {
                         glyph_names
                             .get(gid)
@@ -481,7 +498,7 @@ fn verify_font_ref(
                 };
                 if let Some(gid) = resolved {
                     let ok = if no_glyph_names {
-                        gid != skrifa::GlyphId::NOTDEF && gid.to_u32() < u32::from(num_glyphs)
+                        gid != skrifa::GlyphId::NOTDEF && gid.to_u32() < num_glyphs
                     } else {
                         glyph_names
                             .get(gid)
@@ -534,9 +551,9 @@ fn verify_font_ref(
     let mut other_width_glyphs = 0usize;
     let hw_cap = f32::from(units_per_em / 2);
     let fw_target = f32::from(units_per_em);
-    for gid_u16 in 1..num_glyphs {
+    for gid_u32 in 1..num_glyphs {
         let adv = glyph_metrics
-            .advance_width(skrifa::GlyphId::new(u32::from(gid_u16)))
+            .advance_width(skrifa::GlyphId::new(gid_u32))
             .unwrap_or(fw_target);
         if adv > 0.0 && (adv - hw_cap).abs() <= 1.0 {
             halfwidth_glyphs += 1;
@@ -608,7 +625,10 @@ fn verify_font_ref(
     }
 
     let cff_hinting = if is_cff1 {
-        Some(inspect_cff_hinting(font, num_glyphs, units_per_em)?)
+        let ng16 = u16::try_from(num_glyphs).map_err(|_| {
+            FontBuildError::Build(format!("CFF1 font exceeds 65535 glyphs: {num_glyphs}"))
+        })?;
+        Some(inspect_cff_hinting(font, ng16, units_per_em)?)
     } else {
         None
     };
@@ -655,7 +675,7 @@ fn verify_font_ref(
 fn inspect_variable_tables(
     font: &FontRef<'_>,
     outlines: &skrifa::outline::OutlineGlyphCollection<'_>,
-    num_glyphs: u16,
+    num_glyphs: u32,
     units_per_em: u16,
 ) -> Result<Option<VariableFontReport>, FontBuildError> {
     let Ok(fvar) = font.fvar() else {
@@ -701,12 +721,28 @@ fn inspect_variable_tables(
     } else {
         false
     };
-    let has_gvar = if font.data_for_tag(Tag::new(b"gvar")).is_some() {
-        font.gvar()
-            .map_err(|e| FontBuildError::Build(format!("gvar table: {e}")))?;
-        true
+    let has_gvar =
+        if font.data_for_tag(Tag::new(b"GVAR")).is_some()
+            || font.data_for_tag(Tag::new(b"gvar")).is_some()
+        {
+            font.selected_gvar()
+                .map_err(|e| FontBuildError::Build(format!("gvar/GVAR table: {e}")))?;
+            true
+        } else {
+            false
+        };
+    let (has_varc, varc_glyph_count) = if font.data_for_tag(Tag::new(b"VARC")).is_some() {
+        let varc = font
+            .varc()
+            .map_err(|e| FontBuildError::Build(format!("VARC table: {e}")))?;
+        let count = varc
+            .coverage()
+            .map_err(|e| FontBuildError::Build(format!("VARC coverage: {e}")))?
+            .iter()
+            .count();
+        (true, count)
     } else {
-        false
+        (false, 0)
     };
     let (has_cff2, cff2_global_subrs, cff2_local_subrs_total) =
         if let Some(cff2_data) = font.data_for_tag(Tag::new(b"CFF2")) {
@@ -745,16 +781,17 @@ fn inspect_variable_tables(
         };
 
     let sampled_weights: Vec<f32> = vec![300.0, 350.0, 400.0, 500.0, 600.0, 700.0];
-    let sample_limit = usize::from(num_glyphs).min(512);
-    let step = if usize::from(num_glyphs) <= sample_limit || sample_limit == 0 {
+    let ng_usize = num_glyphs as usize;
+    let sample_limit = ng_usize.min(512);
+    let step = if ng_usize <= sample_limit || sample_limit == 0 {
         1
     } else {
-        usize::from(num_glyphs) / sample_limit
+        ng_usize / sample_limit
     };
-    let sampled_gids: Vec<u16> = (0..usize::from(num_glyphs))
+    let sampled_gids: Vec<u32> = (0..ng_usize)
         .step_by(step.max(1))
         .take(512)
-        .map(|g| g as u16)
+        .map(|g| g as u32)
         .collect();
 
     let axis_collection = font.axes();
@@ -764,8 +801,8 @@ fn inspect_variable_tables(
     for &weight in &sampled_weights {
         let loc = axis_collection.location([(Tag::new(b"wght"), weight)]);
         let loc_ref = LocationRef::from(&loc);
-        for &gid_u16 in &sampled_gids {
-            let gid = skrifa::GlyphId::new(u32::from(gid_u16));
+        for &gid_u32 in &sampled_gids {
+            let gid = skrifa::GlyphId::new(gid_u32);
             let Some(og) = outlines.get(gid) else {
                 continue;
             };
@@ -788,6 +825,8 @@ fn inspect_variable_tables(
         has_hvar,
         has_vvar,
         has_gvar,
+        has_varc,
+        varc_glyph_count,
         has_cff2,
         cff2_global_subrs,
         cff2_local_subrs_total,
@@ -800,14 +839,18 @@ fn inspect_variable_tables(
 fn inspect_vertical_tables(
     font: &FontRef<'_>,
     is_cff: bool,
-    num_glyphs: u16,
+    num_glyphs: u32,
 ) -> Result<VerticalTableReport, FontBuildError> {
-    let vhea_res = font.vhea();
+    let vhea_res = font.selected_vhea();
     let has_vhea = vhea_res.is_ok();
     let vhea_num_long_ver_metrics = vhea_res
         .as_ref()
         .map_or(0, |v| v.number_of_long_ver_metrics());
-    let has_vmtx = font.vmtx().is_ok();
+    let has_vmtx = if font.data_for_tag(Tag::new(b"VMTX")).is_some() {
+        font.vmtx_extended().is_ok()
+    } else {
+        font.vmtx().is_ok()
+    };
 
     let has_raw_vorg = font.data_for_tag(Tag::new(b"VORG")).is_some();
     if !is_cff && (has_raw_vorg || font.vorg().is_ok()) {
@@ -829,9 +872,9 @@ fn inspect_vertical_tables(
         let metrics = vorg.vert_origin_y_metrics();
         let expected_count = usize::from(vorg.num_vert_origin_y_metrics());
         let mut sorted_ok = metrics.len() == expected_count;
-        let mut prev_gid: Option<u16> = None;
+        let mut prev_gid: Option<u32> = None;
         for rec in metrics {
-            let gid = rec.glyph_index().to_u16();
+            let gid = rec.glyph_index().to_u32();
             if gid >= num_glyphs || prev_gid.is_some_and(|p| gid <= p) {
                 sorted_ok = false;
                 break;
@@ -935,13 +978,13 @@ fn inspect_vertical_tables(
                                     let delta = i32::from(f1.delta_glyph_id());
                                     for src in cov.iter() {
                                         let src_u32 = src.to_u32();
-                                        let dst = src_u32 as i32 + delta;
-                                        if src_u32 < u32::from(num_glyphs) {
+                                        let dst = src_u32 as i64 + i64::from(delta);
+                                        if src_u32 < num_glyphs {
                                             src_gids.insert(src_u32);
                                         }
-                                        if src_u32 >= u32::from(num_glyphs)
+                                        if src_u32 >= num_glyphs
                                             || dst <= 0
-                                            || dst >= i32::from(num_glyphs)
+                                            || dst >= i64::from(num_glyphs)
                                         {
                                             *invalid += 1;
                                         }
@@ -954,24 +997,63 @@ fn inspect_vertical_tables(
                                     let subs_ids = f2.substitute_glyph_ids();
                                     for (idx, src) in cov.iter().enumerate() {
                                         let src_u32 = src.to_u32();
-                                        if src_u32 < u32::from(num_glyphs) {
+                                        if src_u32 < num_glyphs {
                                             src_gids.insert(src_u32);
                                         }
                                         let Some(dst_be) = subs_ids.get(idx) else {
                                             *invalid += 1;
                                             continue;
                                         };
-                                        let dst_u16 = dst_be.get().to_u16();
-                                        if src_u32 >= u32::from(num_glyphs)
-                                            || dst_u16 == 0
-                                            || dst_u16 >= num_glyphs
+                                        let dst_u32 = dst_be.get().to_u32();
+                                        if src_u32 >= num_glyphs
+                                            || dst_u32 == 0
+                                            || dst_u32 >= num_glyphs
                                         {
                                             *invalid += 1;
                                         }
                                     }
                                 }
-                                _ => {
-                                    *invalid += 1;
+                                SingleSubst::Format3(f3) => {
+                                    let cov = f3.coverage().map_err(|e| {
+                                        FontBuildError::Build(format!("GSUB Format3 coverage: {e}"))
+                                    })?;
+                                    let delta = i64::from(f3.delta_glyph_id().to_i32());
+                                    for src in cov.iter() {
+                                        let src_u32 = src.to_u32();
+                                        let dst = i64::from(src_u32) + delta;
+                                        if src_u32 < num_glyphs {
+                                            src_gids.insert(src_u32);
+                                        }
+                                        if src_u32 >= num_glyphs
+                                            || dst <= 0
+                                            || dst >= i64::from(num_glyphs)
+                                        {
+                                            *invalid += 1;
+                                        }
+                                    }
+                                }
+                                SingleSubst::Format4(f4) => {
+                                    let cov = f4.coverage().map_err(|e| {
+                                        FontBuildError::Build(format!("GSUB Format4 coverage: {e}"))
+                                    })?;
+                                    let subs_ids = f4.substitute_glyph_ids();
+                                    for (idx, src) in cov.iter().enumerate() {
+                                        let src_u32 = src.to_u32();
+                                        if src_u32 < num_glyphs {
+                                            src_gids.insert(src_u32);
+                                        }
+                                        let Some(dst_be) = subs_ids.get(idx) else {
+                                            *invalid += 1;
+                                            continue;
+                                        };
+                                        let dst_u32 = dst_be.get().to_u32();
+                                        if src_u32 >= num_glyphs
+                                            || dst_u32 == 0
+                                            || dst_u32 >= num_glyphs
+                                        {
+                                            *invalid += 1;
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1253,7 +1335,7 @@ pub struct GposTableReport {
 
 fn inspect_gpos_table(
     font: &FontRef<'_>,
-    num_glyphs: u16,
+    num_glyphs: u32,
     os2_max_context: Option<u16>,
 ) -> Result<GposTableReport, FontBuildError> {
     use read_fonts::tables::gpos::{
@@ -1315,7 +1397,7 @@ fn inspect_gpos_table(
     let mut pair_pos_format1_subtables = 0usize;
     let mut pair_pos_format2_subtables = 0usize;
     let mut invalid_gids = 0usize;
-    let max_gid = u32::from(num_glyphs);
+    let max_gid = num_glyphs;
 
     for lookup_res in lookup_list.lookups().iter() {
         let lookup = lookup_res
@@ -1350,7 +1432,26 @@ fn inspect_gpos_table(
                                 }
                             }
                         }
-                        _ => {}
+                        ReadSinglePos::Format3(f3) => {
+                            let cov = f3.coverage().map_err(|e| {
+                                FontBuildError::Build(format!("GPOS SinglePos3 coverage: {e}"))
+                            })?;
+                            for gid in cov.iter() {
+                                if gid.to_u32() >= max_gid {
+                                    invalid_gids += 1;
+                                }
+                            }
+                        }
+                        ReadSinglePos::Format4(f4) => {
+                            let cov = f4.coverage().map_err(|e| {
+                                FontBuildError::Build(format!("GPOS SinglePos4 coverage: {e}"))
+                            })?;
+                            for gid in cov.iter() {
+                                if gid.to_u32() >= max_gid {
+                                    invalid_gids += 1;
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1419,7 +1520,66 @@ fn inspect_gpos_table(
                                 )));
                             }
                         }
-                        _ => {}
+                        ReadPairPos::Format3(f3) => {
+                            pair_pos_format1_subtables += 1;
+                            let cov = f3.coverage().map_err(|e| {
+                                FontBuildError::Build(format!("GPOS PairPos3 coverage: {e}"))
+                            })?;
+                            for gid in cov.iter() {
+                                if gid.to_u32() >= max_gid {
+                                    invalid_gids += 1;
+                                }
+                            }
+                            for ps_res in f3.pair_sets().iter() {
+                                let ps = ps_res.map_err(|e| {
+                                    FontBuildError::Build(format!("GPOS PairSet2: {e}"))
+                                })?;
+                                for pvr_res in ps.pair_value_records().iter() {
+                                    let pvr = pvr_res.map_err(|e| {
+                                        FontBuildError::Build(format!("GPOS PairValueRecord2: {e}"))
+                                    })?;
+                                    if pvr.second_glyph().to_u32() >= max_gid {
+                                        invalid_gids += 1;
+                                    }
+                                }
+                            }
+                        }
+                        ReadPairPos::Format4(f4) => {
+                            pair_pos_format2_subtables += 1;
+                            let cov = f4.coverage().map_err(|e| {
+                                FontBuildError::Build(format!("GPOS PairPos4 coverage: {e}"))
+                            })?;
+                            for gid in cov.iter() {
+                                if gid.to_u32() >= max_gid {
+                                    invalid_gids += 1;
+                                }
+                            }
+                            let cd1 = f4.class_def1().map_err(|e| {
+                                FontBuildError::Build(format!("GPOS PairPos4 ClassDef1: {e}"))
+                            })?;
+                            let c1_cnt = f4.class1_count();
+                            for (gid, cls) in cd1.iter() {
+                                if gid.to_u32() >= max_gid || cls >= u32::from(c1_cnt) {
+                                    invalid_gids += 1;
+                                }
+                            }
+                            let cd2 = f4.class_def2().map_err(|e| {
+                                FontBuildError::Build(format!("GPOS PairPos4 ClassDef2: {e}"))
+                            })?;
+                            let c2_cnt = f4.class2_count();
+                            for (gid, cls) in cd2.iter() {
+                                if gid.to_u32() >= max_gid || cls >= u32::from(c2_cnt) {
+                                    invalid_gids += 1;
+                                }
+                            }
+                            if f4.class1_records().len() != usize::from(c1_cnt) {
+                                return Err(FontBuildError::Build(format!(
+                                    "GPOS PairPos4 class1_records length {} != class1_count {}",
+                                    f4.class1_records().len(),
+                                    c1_cnt
+                                )));
+                            }
+                        }
                     }
                 }
             }
@@ -1547,11 +1707,10 @@ pub fn verify_font_raster_parity(
     let font =
         FontRef::new(font_bytes).map_err(|e| FontBuildError::Build(format!("FontRef: {e}")))?;
     let maxp = font
-        .maxp()
-        .map_err(|e| FontBuildError::Build(format!("maxp table: {e}")))?;
+        .selected_maxp()
+        .map_err(|e| FontBuildError::Build(format!("maxp/MAXP table: {e}")))?;
     let glyph_names = font.glyph_names();
-    let mut post_to_gid: HashMap<String, u16> =
-        HashMap::with_capacity(usize::from(maxp.num_glyphs()));
+    let mut post_to_gid: HashMap<String, u16> = HashMap::with_capacity(maxp.num_glyphs() as usize);
     for (gid, nm) in glyph_names.iter() {
         post_to_gid.insert(nm.as_str().to_string(), gid.to_u32() as u16);
     }
@@ -1594,8 +1753,8 @@ fn verify_font_raster_parity_ref(
         .head()
         .map_err(|e| FontBuildError::Build(format!("head table: {e}")))?;
     let hhea = font
-        .hhea()
-        .map_err(|e| FontBuildError::Build(format!("hhea table: {e}")))?;
+        .selected_hhea()
+        .map_err(|e| FontBuildError::Build(format!("hhea/HHEA table: {e}")))?;
 
     let upem = f32::from(head.units_per_em());
     let ascender = f32::from(

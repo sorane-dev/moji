@@ -256,7 +256,7 @@ fn build_font_table_summary(bytes: &[u8], face_index: u32) -> Result<FontTableSu
     Ok(FontTableSummary {
         version_str,
         font_revision,
-        glyph_count: usize::from(face_rep.num_glyphs),
+        glyph_count: face_rep.num_glyphs as usize,
         draw_errors: face_rep.outline_draw_errors,
         hinted_errors: face_rep.hinted_draw_errors,
         is_cid: face_rep.cff_hinting.as_ref().is_some_and(|c| c.is_cid),

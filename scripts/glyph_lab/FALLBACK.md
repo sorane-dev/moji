@@ -12,8 +12,8 @@
    - `.otc` に同じファミリー名とスタイル名（`Regular`, `wght 300..700`）の面を複数入れても、Windows（DirectWrite / GDI）や macOS（Core Text）は `cmap` を統合したり自動フォールバックしたりせず、**衝突・隠蔽**が起きます。
 3. **文選明朝（Duo）のライセンス分離**
    - 文選明朝の MJ 面は [IPAフォントライセンスv1.0](https://moji.or.jp/ipafont/license/)、GJ 面は [SIL Open Font License 1.1](https://openfontlicense.org/open-font-license-official-text/) です。配布ファイルでは各面を独立したフォントとして分離し、それぞれのライセンスを維持しています。
-4. **次世代規格 OpenType「Beyond 64K」（24-bit GID）について**
-   - 1 フェイス最大 1,677 万グリフを収容する拡張仕様の標準化が進んでいますが、現行の Windows / macOS 標準描画、Office、PDF ビューア全般でそのまま実用配布できる段階にはまだ達していません（また Duo のライセンス分離制約は別途残ります）。
+4. **次世代規格 OpenType「Beyond 64K」（ISO/IEC 14496-22:2026 / 24-bit GID）について**
+   - 2026年7月に第5版が発行され、HarfBuzz 15.0+ / FreeType 2.15.0+ / fontTools 4.69.0+ / Fontations (`read-fonts 0.47+` / `skrifa 0.50+`) は対応済みです。一方、Windows / macOS 標準描画、Skia、ブラウザ（OTS / WOFF2）はまだ非対応のため、一般配布は従来の `.otc` を維持します。文選KAGE 3面の実験的単一フォント化と `hb-subset` 降格レシピ、および `VARC` 圧縮実験の結果は [docs/off5-beyond64k.md](../../docs/off5-beyond64k.md) を参照してください（Duo のライセンス分離制約は別途残ります）。
 
 ## v0.14.0 全4書体・10面の書体名と符号範囲
 

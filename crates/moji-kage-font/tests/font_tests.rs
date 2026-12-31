@@ -966,7 +966,7 @@ fn truetype_stem_grid_hinting_emits_valid_tables_and_executes_cleanly() {
             )
             .unwrap();
             for gid in 0..h_rep.num_glyphs {
-                let og = outlines.get(skrifa::GlyphId::new(u32::from(gid))).unwrap();
+                let og = outlines.get(skrifa::GlyphId::new(gid)).unwrap();
                 let mut pen = NoopPen;
                 og.draw(DrawSettings::hinted(&hinter, true), &mut pen)
                     .unwrap();
@@ -1179,7 +1179,7 @@ fn cff_hinting_emits_valid_private_dict_stems_masks_and_hints_cleanly() {
                 .unwrap();
                 for gid in 0..h_rep.num_glyphs {
                     let og = h_outlines
-                        .get(skrifa::GlyphId::new(u32::from(gid)))
+                        .get(skrifa::GlyphId::new(gid))
                         .unwrap();
                     let mut p = CollectY::default();
                     og.draw(DrawSettings::hinted(&hinter, false), &mut p)
@@ -3272,4 +3272,144 @@ fn gsub_jp90_and_vert_are_ascii_sorted_and_verified() {
         .map(|r| r.feature_tag().to_string())
         .collect();
     assert_eq!(tags, vec!["jp90".to_string(), "vert".to_string()]);
+}
+
+#[cfg(feature = "verify")]
+#[test]
+fn verify_font_accepts_off5_uppercase_tables() {
+    use moji_kage_engine::MinchoParams;
+    use moji_kage_engine::variable::MinchoMasterRenderer;
+    use moji_kage_font::{
+        FontFormat, FontMetrics, VariableFontSpec, VariableGlyphEntry, build_variable_font,
+        verify_font,
+    };
+    use moji_kage_format::expand_kage;
+
+    let store = MemoryGlyphStore::new();
+    let renderer = MinchoMasterRenderer::new(MinchoParams::default());
+    let mut entries = Vec::new();
+    for (name, ch, kage) in [
+        ("u4e00", '一', "1:0:0:15:100:185:100"),
+        (
+            "u53e3",
+            '口',
+            "1:0:0:40:40:40:160$1:0:2:40:40:160:40$1:0:2:160:40:160:160$1:0:0:40:160:160:160",
+        ),
+    ] {
+        let strokes = expand_kage(&store, kage, 12).strokes;
+        let mm = renderer.render_masters(&strokes);
+        let def_idx = mm.default_index;
+        entries.push(VariableGlyphEntry {
+            default_entry: GlyphEntry {
+                name: name.to_string(),
+                path: mm.paths[def_idx].clone(),
+                codepoints: vec![ch],
+                advance_width: Some(2048),
+                advance_height: Some(2048),
+                has_overlaps: Some(true),
+            },
+            master_paths: mm.paths,
+            master_advances: vec![2048; 4],
+        });
+    }
+    let opts = FontBuildOptions {
+        metrics: FontMetrics::default(),
+        ..Default::default()
+    };
+    let spec = VariableFontSpec::default_wght_300_700();
+    let base = build_variable_font(&entries, &[], &opts, &spec, FontFormat::Ttf).unwrap();
+
+    // Repack SFNT tables with ISO/IEC 14496-22:2026 uppercase companion tables.
+    let num_tables = u16::from_be_bytes([base[4], base[5]]) as usize;
+    let mut tables: Vec<([u8; 4], Vec<u8>)> = Vec::with_capacity(num_tables);
+    for i in 0..num_tables {
+        let rec = 12 + i * 16;
+        let tag: [u8; 4] = base[rec..rec + 4].try_into().unwrap();
+        let off = u32::from_be_bytes(base[rec + 8..rec + 12].try_into().unwrap()) as usize;
+        let len = u32::from_be_bytes(base[rec + 12..rec + 16].try_into().unwrap()) as usize;
+        let data = &base[off..off + len];
+        let (new_tag, new_data) = match &tag {
+            b"glyf" => (*b"GLYF", data.to_vec()),
+            b"loca" => (*b"LOCA", data.to_vec()),
+            b"hmtx" => (*b"HMTX", data.to_vec()),
+            b"vmtx" => (*b"VMTX", data.to_vec()),
+            b"maxp" => {
+                let ng = u16::from_be_bytes([data[4], data[5]]) as u32;
+                let mut out = Vec::with_capacity(data.len() + 1);
+                out.extend_from_slice(&data[0..4]);
+                out.extend_from_slice(&ng.to_be_bytes()[1..4]);
+                out.extend_from_slice(&data[6..]);
+                (*b"MAXP", out)
+            }
+            b"hhea" => {
+                let n = u16::from_be_bytes([data[34], data[35]]) as u32;
+                let mut out = Vec::with_capacity(38);
+                out.extend_from_slice(&data[0..34]);
+                out.extend_from_slice(&n.to_be_bytes());
+                (*b"HHEA", out)
+            }
+            b"vhea" => {
+                let n = u16::from_be_bytes([data[34], data[35]]) as u32;
+                let mut out = Vec::with_capacity(38);
+                out.extend_from_slice(&data[0..34]);
+                out.extend_from_slice(&n.to_be_bytes());
+                (*b"VHEA", out)
+            }
+            b"gvar" => {
+                let shared_off = u32::from_be_bytes(data[8..12].try_into().unwrap());
+                let gc = u16::from_be_bytes([data[12], data[13]]) as u32;
+                let arr_off = u32::from_be_bytes(data[16..20].try_into().unwrap());
+                let mut out = Vec::with_capacity(data.len() + 1);
+                out.extend_from_slice(&data[0..8]);
+                out.extend_from_slice(&(shared_off + 1).to_be_bytes());
+                out.extend_from_slice(&gc.to_be_bytes()[1..4]);
+                out.extend_from_slice(&data[14..16]);
+                out.extend_from_slice(&(arr_off + 1).to_be_bytes());
+                out.extend_from_slice(&data[20..]);
+                (*b"GVAR", out)
+            }
+            _ => (tag, data.to_vec()),
+        };
+        tables.push((new_tag, new_data));
+    }
+    tables.sort_by_key(|(t, _)| *t);
+
+    let nt = tables.len() as u16;
+    let entry_selector = nt.ilog2() as u16;
+    let search_range = (1u16 << entry_selector) * 16;
+    let range_shift = nt * 16 - search_range;
+
+    let mut off5 = Vec::new();
+    off5.extend_from_slice(&base[0..4]); // sfntVersion
+    off5.extend_from_slice(&nt.to_be_bytes());
+    off5.extend_from_slice(&search_range.to_be_bytes());
+    off5.extend_from_slice(&entry_selector.to_be_bytes());
+    off5.extend_from_slice(&range_shift.to_be_bytes());
+
+    let mut cursor = 12 + tables.len() * 16;
+    let mut dir = Vec::with_capacity(tables.len() * 16);
+    let mut body = Vec::new();
+    for (tag, data) in &tables {
+        dir.extend_from_slice(tag);
+        dir.extend_from_slice(&0u32.to_be_bytes()); // checksum unused by verify_font
+        dir.extend_from_slice(&(cursor as u32).to_be_bytes());
+        dir.extend_from_slice(&(data.len() as u32).to_be_bytes());
+        body.extend_from_slice(data);
+        while !body.len().is_multiple_of(4) {
+            body.push(0);
+        }
+        cursor = 12 + tables.len() * 16 + body.len();
+    }
+    off5.extend_from_slice(&dir);
+    off5.extend_from_slice(&body);
+
+    let rep = verify_font(&off5, &[('一', "u4e00"), ('口', "u53e3")], &[]).unwrap();
+    assert_eq!(rep.outline_format, "GLYF");
+    assert_eq!(rep.num_glyphs, 3);
+    assert_eq!(rep.outline_draw_errors, 0);
+    assert_eq!(rep.non_finite_coords, 0);
+    let vr = rep.variable.as_ref().unwrap();
+    assert!(vr.has_gvar);
+    assert!(!vr.has_varc);
+    assert_eq!(vr.sampled_draw_errors, 0);
 }

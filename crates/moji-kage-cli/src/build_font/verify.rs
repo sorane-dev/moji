@@ -233,7 +233,7 @@ pub fn run_verify_font(
     }
     if let Some(ref vr) = report.variable {
         println!(
-            "  variable: axes={:?}, instances={}, avar={}, STAT={}, HVAR={}, VVAR={}, gvar={}, cff2={} (gsubrs={}, lsubrs={}), sampled_draw_err={}, sampled_non_finite={}",
+            "  variable: axes={:?}, instances={}, avar={}, STAT={}, HVAR={}, VVAR={}, gvar={}, varc={} (glyphs={}), cff2={} (gsubrs={}, lsubrs={}), sampled_draw_err={}, sampled_non_finite={}",
             vr.axes,
             vr.instance_count,
             vr.has_avar,
@@ -241,6 +241,8 @@ pub fn run_verify_font(
             vr.has_hvar,
             vr.has_vvar,
             vr.has_gvar,
+            vr.has_varc,
+            vr.varc_glyph_count,
             vr.has_cff2,
             vr.cff2_global_subrs,
             vr.cff2_local_subrs_total,
