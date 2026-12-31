@@ -37,6 +37,24 @@ fn run() -> CliResult<()> {
             println!("handwriting build-cjk OUTPUT GLYPHWIKI_DUMP UNICODE_DATA [KANJIVG_XML]");
         }
         Some("build") if args.len() >= 4 => build(&args[1], &args[2..])?,
+        Some("train-whitening") if (2..=4).contains(&args.len()) => {
+            let lambda: f64 = args.get(2).map(|s| s.parse()).transpose()?.unwrap_or(1e-3);
+            let glyphs: usize = args
+                .get(3)
+                .map(|s| s.parse())
+                .transpose()?
+                .unwrap_or(40_000);
+            let t0 = Instant::now();
+            let moments = moji_handwriting::ridge::Moments::from_synthetic(glyphs, 0x5EED_CAFE);
+            let a_f64 = moments.invert_ridge(lambda)?;
+            let bytes = moji_handwriting::ridge::save_sym_i16(&a_f64, &args[1])?;
+            eprintln!(
+                "saved synthetic ridge matrix ({} samples, lambda={lambda}, {bytes} bytes, {:.1}s) to {}",
+                moments.count,
+                t0.elapsed().as_secs_f64(),
+                args[1]
+            );
+        }
         #[cfg(feature = "handwriting-kage")]
         Some("build-cjk") if (4..=5).contains(&args.len()) => build_cjk(&args[1..])?,
         Some("search") if (2..=5).contains(&args.len()) => {
@@ -205,6 +223,7 @@ fn evaluate(index: &Index, path: &str, max_distance: Option<f32>) -> CliResult<s
         max_distance,
     };
     let mut covered = 0;
+    let mut shortlist_hits = 0;
     let mut hits = [0; 3];
     let mut wrong_first = 0;
     let mut empty = 0;
@@ -216,6 +235,7 @@ fn evaluate(index: &Index, path: &str, max_distance: Option<f32>) -> CliResult<s
         let started = Instant::now();
         let results = index.search(&strokes, options)?;
         times.push(started.elapsed().as_secs_f64() * 1000.0);
+        shortlist_hits += usize::from(index.shortlist_contains(&strokes, &id)?);
         if let Some(rank) = results
             .iter()
             .position(|result| result.id == id)
@@ -246,6 +266,7 @@ fn evaluate(index: &Index, path: &str, max_distance: Option<f32>) -> CliResult<s
     Ok(json!({
         "glyph_ids": index.len(), "templates": index.template_count(),
         "samples": count, "covered_samples": covered, "max_distance": max_distance,
+        "shortlist_recall": shortlist_hits,
         "top1": hits[0], "top5": hits[1], "top20": hits[2], "mrr_at_20": mrr / count as f64,
         "wrong_first": wrong_first, "no_candidates": empty,
         "changed_by_reversing_stroke_order_and_direction": changed,

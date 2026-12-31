@@ -3,19 +3,22 @@
 //! A drawing is a list of strokes in canvas coordinates (x right, y down).
 //! Stroke order and drawing direction have no effect on the representation.
 
+#[cfg(feature = "handwriting-cli")]
+pub mod ridge;
 mod shape;
 #[cfg(feature = "handwriting-fonts")]
 pub mod sources;
 #[cfg(all(feature = "handwriting-web", target_arch = "wasm32"))]
 mod web;
 
-use std::collections::{BTreeMap, BinaryHeap};
+use std::collections::BTreeMap;
 use std::io::{self, Read, Write};
 
-use shape::{FEATURE_SIZE, Mask, SIDE, feature_distance};
+use shape::{Feature, Mask, SIDE, WhitenedQuery};
 
 const MAGIC: &[u8; 8] = b"MOJIHW\x01\0";
 const MAX_TEMPLATES: usize = 300_000;
+const STAGE1_PREFILTER: usize = 512;
 const SHORTLIST: usize = 128;
 const MAX_RESULTS: usize = 100;
 
@@ -132,7 +135,7 @@ impl IndexBuilder {
 
 struct Template {
     mask: Mask,
-    feature: [u8; FEATURE_SIZE],
+    feature: Feature,
 }
 
 impl Template {
@@ -173,7 +176,9 @@ impl Index {
             .is_ok()
     }
 
-    /// Shortlist by ink distribution, then rank by the distances between ink pixels.
+    /// Shortlist via two-stage ridge-whitened directional features (top-512 fast integer
+    /// projection → exact Mahalanobis cosine top-128), then rank by 4-orientation bidirectional
+    /// chamfer distance fused equally with Mahalanobis cosine distance.
     pub fn search(
         &self,
         strokes: &[impl AsRef<[Point]>],
@@ -192,43 +197,37 @@ impl Index {
         }
 
         let feature = query.feature();
-        let limit = SHORTLIST.min(self.len());
-        let mut shortlist = BinaryHeap::with_capacity(limit);
-        for (i, glyph) in self.glyphs.iter().enumerate() {
-            let coarse = glyph
-                .templates
-                .iter()
-                .map(|template| feature_distance(&feature, &template.feature))
-                .min()
-                .expect("every glyph has at least one template");
-            let candidate = (coarse, i);
-            if shortlist.len() < limit {
-                shortlist.push(candidate);
-            } else if let Some(mut worst) = shortlist.peek_mut()
-                && candidate < *worst
-            {
-                *worst = candidate;
-            }
-        }
+        let wq = WhitenedQuery::from_feature(&feature);
+        let shortlist = self.shortlist(&wq, SHORTLIST.min(self.len()));
 
-        let field = query.distance_field();
+        let q_planes = query.orientation_masks();
+        let q_fields = std::array::from_fn(|p| q_planes[p].distance_field());
+        let max_distance = options.max_distance.unwrap_or(1.0);
         let mut matches = Vec::with_capacity(shortlist.len());
-        for (_, i) in shortlist {
-            let glyph = &self.glyphs[i];
+        for (best_mcos, glyph_idx, best_ti) in shortlist {
+            let glyph = &self.glyphs[glyph_idx];
             let distance = glyph
                 .templates
                 .iter()
-                .map(|template| {
-                    let forward = template.mask.distance_to(&field);
-                    let reverse = query.distance_to(&template.mask.distance_field());
-                    let coarse = feature_distance(&feature, &template.feature) as f32;
-                    // Retain orientation and coarse layout in the final ranking.
-                    let distribution = coarse / (coarse + 20_000.0);
-                    0.4 * forward + 0.4 * reverse + 0.2 * distribution
+                .enumerate()
+                .map(|(ti, template)| {
+                    if template.mask == query {
+                        return 0.0;
+                    }
+                    let mcos = if ti == best_ti {
+                        best_mcos
+                    } else {
+                        let raw = wq.ridge_score(&template.feature);
+                        wq.to_mahalanobis_cosine(raw, &template.feature)
+                    };
+                    let feat_dist = (1.0 - mcos).clamp(0.0, 1.0);
+                    let t_planes = template.mask.orientation_masks();
+                    let oriented = Mask::oriented_chamfer(&q_planes, &q_fields, &t_planes);
+                    (0.5 * oriented + 0.5 * feat_dist).clamp(0.0, 1.0)
                 })
                 .reduce(f32::min)
                 .expect("every glyph has at least one template");
-            if distance <= options.max_distance.unwrap_or(1.0) {
+            if distance <= max_distance {
                 matches.push(Match {
                     id: &glyph.id,
                     distance,
@@ -238,6 +237,70 @@ impl Index {
         matches.sort_unstable_by(|a, b| a.distance.total_cmp(&b.distance).then(a.id.cmp(b.id)));
         matches.truncate(options.limit);
         Ok(matches)
+    }
+
+    fn shortlist(&self, wq: &WhitenedQuery, limit: usize) -> Vec<(f32, usize, usize)> {
+        let prefilter = STAGE1_PREFILTER.min(self.len()).max(limit);
+        let mut top: Vec<(f32, usize, usize)> = Vec::with_capacity(prefilter + 1);
+        for (gi, glyph) in self.glyphs.iter().enumerate() {
+            let mut best = f32::NEG_INFINITY;
+            let mut best_ti = 0;
+            for (ti, template) in glyph.templates.iter().enumerate() {
+                let s = wq.ridge_score(&template.feature);
+                if s > best {
+                    best = s;
+                    best_ti = ti;
+                }
+            }
+            if top.len() < prefilter {
+                top.push((best, gi, best_ti));
+                if top.len() == prefilter {
+                    top.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
+                }
+            } else if best > top[0].0 {
+                top[0] = (best, gi, best_ti);
+                let mut pos = 0;
+                while pos + 1 < prefilter
+                    && top[pos]
+                        .0
+                        .total_cmp(&top[pos + 1].0)
+                        .then(top[pos + 1].1.cmp(&top[pos].1))
+                        .is_gt()
+                {
+                    top.swap(pos, pos + 1);
+                    pos += 1;
+                }
+            }
+        }
+
+        // Refine prefiltered candidates with exact Mahalanobis cosine (zero index-load overhead).
+        for item in &mut top {
+            let template = &self.glyphs[item.1].templates[item.2];
+            item.0 = wq.to_mahalanobis_cosine(item.0, &template.feature);
+        }
+        top.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
+        if top.len() > limit {
+            top.drain(..top.len() - limit);
+        }
+        top
+    }
+
+    #[cfg(feature = "handwriting-cli")]
+    pub fn shortlist_contains(
+        &self,
+        strokes: &[impl AsRef<[Point]>],
+        id: &str,
+    ) -> Result<bool, Error> {
+        let query = Mask::from_strokes(strokes)?;
+        if query.is_empty() || self.is_empty() {
+            return Ok(false);
+        }
+        let feature = query.feature();
+        let wq = WhitenedQuery::from_feature(&feature);
+        Ok(self
+            .shortlist(&wq, SHORTLIST.min(self.len()))
+            .into_iter()
+            .any(|(_, i, _)| self.glyphs[i].id == id))
     }
 
     /// Write a versioned index in deterministic glyph-ID and template order.
