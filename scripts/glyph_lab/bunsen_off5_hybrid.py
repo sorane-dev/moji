@@ -700,6 +700,7 @@ def assemble_retrofit(
     print(f"[3/4] Replacing glyphs from {glyphs_path}...", flush=True)
     replaced_flat = 0
     replaced_varc = 0
+    residuals_added = 0
     skipped_protected = 0
     with glyphs_path.open(encoding="utf-8") as f:
         for line in f:
@@ -727,6 +728,19 @@ def assemble_retrofit(
                 hmtx_table[gn] = (orig_aw, 0)
                 vmtx_table[gn] = (orig_ah, orig_tsb + orig_ymax)
                 comps = [_make_vc(r) for r in rec["refs"]]
+                res_m = rec.get("res_m")
+                if res_m:
+                    res_gl = _contours_to_glyph(res_m[0])
+                    if res_gl.numberOfContours > 0:
+                        res_gn = f"vr{gid:06d}"
+                        glyph_order.append(res_gn)
+                        glyf_table.glyphs[res_gn] = res_gl
+                        gvar_table.variations[res_gn] = _build_flat_tvs(res_m, res_gl, iup_tol, two_weight)
+                        res_gl.recalcBounds(glyf_table)
+                        hmtx_table[res_gn] = (upem, int(res_gl.xMin))
+                        vmtx_table[res_gn] = (upem, int(ascender - res_gl.yMax))
+                        comps.append(_make_vc({"gn": res_gn, "tx": 0, "ty": 0, "cw": 0.0, "ch": 0.0, "d": 0.0}))
+                        residuals_added += 1
                 varc_entries.append((gid, gn, comps))
                 replaced_varc += 1
             else:
@@ -767,6 +781,7 @@ def assemble_retrofit(
         "orig_glyphs": orig_count,
         "total_glyphs": len(glyph_order),
         "parts_added": parts_added,
+        "residuals_added": residuals_added,
         "replaced_flat": replaced_flat,
         "replaced_varc": replaced_varc,
         "skipped_protected_composites": skipped_protected,
@@ -910,6 +925,7 @@ def assemble_native(
     varc_entries: list[tuple[int, str, list[otTables.VarComponent]]] = []
     flat_count = 0
     varc_count = 0
+    residuals_added = 0
     bbox_x0, bbox_y0, bbox_x1, bbox_y1 = 0, descent, upem, ascender
 
     with glyphs_path.open(encoding="utf-8") as f:
@@ -923,7 +939,27 @@ def assemble_native(
                 hmtx[gn] = (upem, 0)
                 # Empty-GLYF VARC glyph: vertOriginY = 0 + tsb => set tsb = ascender
                 vmtx[gn] = (upem, ascender)
-                varc_entries.append((gid, gn, [_make_vc(r) for r in rec["refs"]]))
+                comps = [_make_vc(r) for r in rec["refs"]]
+                res_m = rec.get("res_m")
+                if res_m:
+                    res_gl = _contours_to_glyph(res_m[0])
+                    if res_gl.numberOfContours > 0:
+                        res_gn = f"vr{gid:06d}"
+                        glyph_order.append(res_gn)
+                        glyf_tbl.glyphs[res_gn] = res_gl
+                        gvar_vars[res_gn] = _build_flat_tvs(res_m, res_gl, iup_tol, two_weight)
+                        res_gl.recalcBounds(glyf_tbl)
+                        max_points = max(max_points, len(res_gl.coordinates))
+                        max_contours = max(max_contours, res_gl.numberOfContours)
+                        hmtx[res_gn] = (upem, int(res_gl.xMin))
+                        vmtx[res_gn] = (upem, int(ascender - res_gl.yMax))
+                        bbox_x0 = min(bbox_x0, int(res_gl.xMin))
+                        bbox_y0 = min(bbox_y0, int(res_gl.yMin))
+                        bbox_x1 = max(bbox_x1, int(res_gl.xMax))
+                        bbox_y1 = max(bbox_y1, int(res_gl.yMax))
+                        comps.append(_make_vc({"gn": res_gn, "tx": 0, "ty": 0, "cw": 0.0, "ch": 0.0, "d": 0.0}))
+                        residuals_added += 1
+                varc_entries.append((gid, gn, comps))
                 varc_count += 1
             else:
                 ms = rec["m"]
@@ -1150,6 +1186,7 @@ def assemble_native(
         "bytes": total_bytes,
         "total_glyphs": len(glyph_order),
         "parts_added": parts_added,
+        "residuals_added": residuals_added,
         "flat_glyphs": flat_count,
         "varc_glyphs": varc_count,
         "cmap12_count": len(cmap12),

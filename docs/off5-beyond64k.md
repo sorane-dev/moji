@@ -382,6 +382,52 @@ python scripts/glyph_lab/bunsen_off5_hybrid.py \
 - **HarfBuzz 15 動作検証**: 両書体とも `vert`・`jp90` 置換有効、`chws`（`」「`: `4096 → 2048`）、`halt`（`「`: `2048`）、`kern`（明朝 `AV`: `2327 → 1827`、ゴシック `AV`: `2776 → 2196`）、可変文字幅 `aw_m`（ゴシック `A`: `400=2776 → 700=2955`、`bunsen_off5_lower.py` の `gs[gn].width` 反映も確認済み）。
 - **構造安全性**: `OS/2 v4`（`usMaxContext=2`）、`broken GLYF->VARC composites = 0`、`invalid_gids = 0`、`invalid_targets = 0`、`sampled_draw_err = 0`。
 
+### 4.4 高圧縮 `VARC` 最適化（部分 `VARC` + 1 軸残差・Plane-16 PUP 解禁・`--axis-min-span`）
+
+Step 2（NativePanCJK 明朝 `61.50 MB`）の内訳で、`gj_pup_flat`（19,831 字形 / `20.93 MB`）・`cjk_flat`（15,475 字形 / `16.22 MB`）・使用回数 2 回の低頻度 `VARC` 部品（2,129 部品 / `2.89 MB`, `1,356 B/part`）が容量の上位を占めていたことを受け、以下 3 点を [off5_hybrid.rs](../crates/moji-kage-cli/src/off5_hybrid.rs) と [bunsen_off5_hybrid.py](../scripts/glyph_lab/bunsen_off5_hybrid.py) に実装しました。
+
+- **対象範囲拡大（`is_varc_eligible_codepoint`）**: CJK 部首・IDC（`U+2E80..=2FDF`, `U+2FF0..=2FFF`）と Plane-16 PUP（`U+100000..=10FFFD`）を `VARC` 候補に解禁。ただし変体仮名＋合成濁点・半濁点の `combining_pup`（`U+10022A..=1002F3` / `provenance == "combining_pup"`, 202 字形）はゴシックの `kana_voiced_offset` を保持するため明示的にフラット維持（初期検証で見つかった `pup_1002ee@300` IoU `0.4510` 外れ値を解消 → 修正後 `min=0.8991`）。
+- **部分 `VARC` + 1 軸残差（`--partial-varc`, `--partial-min-shared-strokes 2`）**: 共有部品を `flatten_partial_leaves` で抽出し、1 回の親 `analyze_strokes_with_global_thin` で共有部品の `DENS` と残差グリフ（`vr{gid:06d}`、`wght` 1 軸のみ、明朝は過太化防止のため `residual_renderer` で `sparse_boost=0.0`）を同期生成。
+- **狭小軸の畳み込み（`--axis-min-span 4.0`）**: `synthesize_varc_parts` で `CWDT`/`CHGT` の変動幅が閾値未満の軸を中央値へ丸め、不要なマスターおよびコーナー差分を削除。
+
+推奨フラグ:
+
+```bash
+--partial-varc --partial-min-shared-strokes 2 --axis-min-span 4.0 --min-part-uses 3
+```
+
+#### 単一ソース 10,000 漢字 パレート検証（`UPEM=4096`, `iup_tol=6.0`, `span=4.0`）
+
+| 構成 | `.ttf` | `.zip` (`-9`) | 部品 / `VARC`（うち部分） / Flat | 24px IoU (`min`) | 128px IoU (`min`) | FT 速度 (`128px / 24px`) |
+| :--- | ---: | ---: | :--- | :---: | :---: | :---: |
+| `native-10k-flat.ttf`（基準） | 9.59 MB | 5.9 MB | 0 / 0 / 10,000 | 基準 | 基準 | 1.00× |
+| Step 2 `native-10k-varc.ttf` | 5.05 MB | 3.3 MB | 2,007 / 7,587 (0) / 2,413 | 0.94360 (`0.8027`) | 0.94117 (`0.7950`) | 1.89× / 1.92× |
+| `pvarc-mpu2-span4` | 4.40 MB | 3.04 MB | 2,048 / 9,523 (1,906) / 477 | 0.93047 (`0.8027`) | 0.92733 (`0.7950`) | 1.81× / 2.08× |
+| **`pvarc-mpu3-span4`（推奨）** | **4.34 MB** | **2.99 MB** | **1,452 / 9,446 (2,882) / 554** | **0.93297 (`0.8027`)** | **0.92999 (`0.7950`)** | **1.79× / 2.03×** |
+| `pvarc-mpu4-span4` | 4.48 MB | 3.09 MB | 1,121 / 9,363 (3,660) / 637 | 0.93498 (`0.8027`) | 0.93208 (`0.7950`) | 1.78× / 2.01× |
+
+使用回数 2 回の部品は 4 軸 `GLYF`+`GVAR` で約 `1,356 B/part` を消費するため、`--partial-varc` 併用時は `min_part_uses=3` として高頻度部品＋ 1 軸残差へ寄せる方が、**容量・IoU の双方で `min_part_uses=2` を上回ります**。
+
+#### フルスケール ~126K NativePanCJK Step 3 実測（`preview.1` → `preview.2` → Step 2 → Step 3）
+
+| 書体・段階 | `.ttf` 総容量 | `.zip` (`-9`) | `.zst` (`-19`) | `.woff2` | `GLYF` / `GVAR` / `VARC` | 総グリフ（`VARC` [部分] / Flat / 部品 [角]） |
+| :--- | ---: | ---: | ---: | ---: | :--- | :--- |
+| 明朝 `preview.1`（平文 OFF5） | 123.17 MB | 124.69 MB | — | — | 54.71 / 66.26 / 0 MB | 126,094（0 / 126,094 / 0） |
+| 明朝 `preview.2`（Hybrid OTC） | 52.24 MB | 41.81 MB | 37.71 MB | 35.75 MB | — | —（86,209 / — / 7,442） |
+| 明朝 Step 2（NativePanCJK） | 61.50 MB | 40.21 MB | — | — | 29.80 / 26.10 / 3.77 MB | 134,689（83,921 [0] / 42,170 / 8,594） |
+| **明朝 Step 3（+最適化）** | **49.44 MB** (`−59.9%` vs p1, `−19.6%` vs S2) | **32.38 MB** | **27.29 MB** | **26.04 MB** (`−78.9%` vs p1) | **22.43 / 19.61 / 5.18 MB** | **183,640**（114,706 [52,300] / 11,385 / 5,245 [591c]） |
+| ゴシック `preview.1`（平文 OFF5） | 117.35 MB | 118.91 MB | — | — | 49.55 / 66.00 / 0 MB | 126,094（0 / 126,094 / 0） |
+| ゴシック `preview.2`（Hybrid OTC） | 70.65 MB | 59.41 MB | 53.85 MB | 52.04 MB | — | —（60,015 / — / 6,849） |
+| ゴシック Step 2（NativePanCJK） | 58.76 MB | 37.45 MB | — | — | 25.47 / 27.87 / 3.59 MB | 134,569（79,863 [0] / 46,228 / 8,474） |
+| **ゴシック Step 3（+最適化）** | **46.25 MB** (`−60.6%` vs p1, `−34.6%` vs p2, `−21.3%` vs S2) | **29.73 MB** | **24.89 MB** | **23.69 MB** (`−79.8%` vs p1) | **18.62 / 20.27 / 5.11 MB** | **186,733**（114,452 [55,491] / 11,639 / 5,147 [572c]） |
+
+- **Step 3 構造・互換 QA（両書体とも `combining_pup` ガード適用済み）**:
+  - 明朝: `49,444,932 B`（ZIP `32,379,440 B` / zst `27,294,398 B` / WOFF2 `26,037,740 B`）、`verify-font` **0 err**、`broken_glyf_varc_composites=0`、`cmap12=125,235 / uvs=30,644`、`GSUB/GPOS v0x10002`（`jp90`, `vert`, 7 lookups）、`blank=2`（`U+2002`/`U+2003`）、16-bit 降格往復 `400`/`700` H+V PASS（`9.4–9.5 KB`, WOFF2 `5.7–5.9 KB`）、Pango PNG `12.9 KB` / PDF `6.9 KB`。
+  - ゴシック: `46,250,428 B`（ZIP `29,731,920 B` / zst `24,892,042 B` / WOFF2 `23,693,996 B`）、`verify-font` **0 err**、`broken_glyf_varc_composites=0`、`cmap12=125,235 / uvs=30,644`、`GSUB/GPOS v0x10002`（`jp90`, `vert`, 7 lookups）、`blank=2`（`U+2002`/`U+2003`）、16-bit 降格往復 `400`/`700` H+V PASS（`7.9–8.0 KB`, WOFF2 `4.6–4.7 KB`）、Pango PNG `12.5 KB` / PDF `6.3 KB`。
+- **FreeType 2.15.0 IoU 監査（Step 3 対 Step 2）**:
+  - 明朝: `PARTIAL`（400g）**24px `0.94697`（`min=0.8229`） / 128px `0.94468`（`min=0.8188`）**、`NEW_FULL`（300g）24px `0.92207` / 128px `0.91961`、`FLAT_SAME` **`1.00000`**。
+  - ゴシック: `PARTIAL`（400g）**24px `0.97077`（`min=0.9086`） / 128px `0.97072`（`min=0.8991`）**、`NEW_FULL`（300g）24px `0.93570` / 128px `0.93486`、`FLAT_SAME` **`1.00000`**。
+
 ---
 
 ## 5. 実運用ツール・QA スイート・再現リリース自動化

@@ -113,6 +113,17 @@ pub struct ExportOff5HybridArgs {
     /// Native Pan-CJK mode: cap targets per face (`mj`/`gj`/`ex`) for fast testing.
     #[arg(long)]
     pub native_limit: Option<usize>,
+    /// Allow partial VARC decomposition + 1-axis (`wght`-only) residual contours for glyphs
+    /// combining shared `99:0:0` components with singleton/raw/`99:sx:sy` strokes.
+    #[arg(long)]
+    pub partial_varc: bool,
+    /// Minimum expanded strokes contributed by shared VARC component(s) before emitting a
+    /// partial VARC + residual record.
+    #[arg(long, default_value_t = 2)]
+    pub partial_min_shared_strokes: usize,
+    /// Collapse a part's `CWDT` or `CHGT` axis when `(max - min) < axis_min_span` (in KAGE 0..200 units).
+    #[arg(long, default_value_t = 0.0)]
+    pub axis_min_span: f64,
     /// Native mode: English family name recorded in `manifest.json`.
     #[arg(long)]
     pub family_en: Option<String>,
@@ -237,6 +248,9 @@ struct GlyphVarcRecord {
     gid: u32,
     k: &'static str,
     refs: Vec<VarcRefRecord>,
+    /// Optional 1-axis (`wght`-only) residual contours `[400, 300, 500, 700]` for partial VARC.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    res_m: Option<Vec<Vec<CompactContour>>>,
 }
 
 #[derive(Serialize)]
@@ -462,6 +476,7 @@ struct StyleConfig {
     density_min_scale: f64,
     flat_cfg: DensityConfig,
     part_renderer: StyleRenderer,
+    residual_renderer: StyleRenderer,
     flat_renderer: StyleRenderer,
 }
 
@@ -829,6 +844,124 @@ fn is_pure_99_std(strokes: &[Stroke], store: &dyn GlyphStore) -> bool {
     count > 0
 }
 
+fn map_pt_to_box(
+    p: moji_kage_format::Point2,
+    px1: f64,
+    py1: f64,
+    pw: f64,
+    ph: f64,
+) -> moji_kage_format::Point2 {
+    moji_kage_format::Point2::new(px1 + pw * (p.x / 200.0), py1 + ph * (p.y / 200.0))
+}
+
+fn transform_stroke_to_box(stroke: &Stroke, px1: f64, py1: f64, px2: f64, py2: f64) -> Stroke {
+    let pw = px2 - px1;
+    let ph = py2 - py1;
+    match stroke {
+        Stroke::Straight { modifier, head, tail, p1, p2 } => Stroke::Straight {
+            modifier: *modifier,
+            head: *head,
+            tail: *tail,
+            p1: map_pt_to_box(*p1, px1, py1, pw, ph),
+            p2: map_pt_to_box(*p2, px1, py1, pw, ph),
+        },
+        Stroke::QuadCurve { modifier, head, tail, p1, p2, p3 } => Stroke::QuadCurve {
+            modifier: *modifier,
+            head: *head,
+            tail: *tail,
+            p1: map_pt_to_box(*p1, px1, py1, pw, ph),
+            p2: map_pt_to_box(*p2, px1, py1, pw, ph),
+            p3: map_pt_to_box(*p3, px1, py1, pw, ph),
+        },
+        Stroke::Bend { modifier, head, tail, p1, p2, p3 } => Stroke::Bend {
+            modifier: *modifier,
+            head: *head,
+            tail: *tail,
+            p1: map_pt_to_box(*p1, px1, py1, pw, ph),
+            p2: map_pt_to_box(*p2, px1, py1, pw, ph),
+            p3: map_pt_to_box(*p3, px1, py1, pw, ph),
+        },
+        Stroke::OtsuCurve { modifier, head, tail, p1, p2, p3 } => Stroke::OtsuCurve {
+            modifier: *modifier,
+            head: *head,
+            tail: *tail,
+            p1: map_pt_to_box(*p1, px1, py1, pw, ph),
+            p2: map_pt_to_box(*p2, px1, py1, pw, ph),
+            p3: map_pt_to_box(*p3, px1, py1, pw, ph),
+        },
+        Stroke::CubicCurve { modifier, head, tail, p1, p2, p3, p4 } => Stroke::CubicCurve {
+            modifier: *modifier,
+            head: *head,
+            tail: *tail,
+            p1: map_pt_to_box(*p1, px1, py1, pw, ph),
+            p2: map_pt_to_box(*p2, px1, py1, pw, ph),
+            p3: map_pt_to_box(*p3, px1, py1, pw, ph),
+            p4: map_pt_to_box(*p4, px1, py1, pw, ph),
+        },
+        Stroke::VertSweep { modifier, head, tail, p1, p2, p3, p4 } => Stroke::VertSweep {
+            modifier: *modifier,
+            head: *head,
+            tail: *tail,
+            p1: map_pt_to_box(*p1, px1, py1, pw, ph),
+            p2: map_pt_to_box(*p2, px1, py1, pw, ph),
+            p3: map_pt_to_box(*p3, px1, py1, pw, ph),
+            p4: map_pt_to_box(*p4, px1, py1, pw, ph),
+        },
+        Stroke::ComponentRef { sx, sy, x1, y1, x2, y2, name, sx2, sy2, opt } => Stroke::ComponentRef {
+            sx: *sx,
+            sy: *sy,
+            x1: px1 + pw * (*x1 / 200.0),
+            y1: py1 + ph * (*y1 / 200.0),
+            x2: px1 + pw * (*x2 / 200.0),
+            y2: py1 + ph * (*y2 / 200.0),
+            name: name.clone(),
+            sx2: *sx2,
+            sy2: *sy2,
+            opt: *opt,
+        },
+        Stroke::Transform { kind, x1, y1, x2, y2 } => Stroke::Transform {
+            kind: *kind,
+            x1: px1 + pw * (*x1 / 200.0),
+            y1: py1 + ph * (*y1 / 200.0),
+            x2: px1 + pw * (*x2 / 200.0),
+            y2: py1 + ph * (*y2 / 200.0),
+        },
+        Stroke::FillShape { kind, points, cutout } => Stroke::FillShape {
+            kind: *kind,
+            points: points.iter().map(|&p| map_pt_to_box(p, px1, py1, pw, ph)).collect(),
+            cutout: *cutout,
+        },
+    }
+}
+
+fn flatten_partial_leaves(store: &dyn GlyphStore, strokes: &[Stroke], depth: usize) -> Vec<Stroke> {
+    if depth >= 6 {
+        return strokes.to_vec();
+    }
+    let mut out = Vec::new();
+    for s in strokes {
+        if let Some((name, px1, py1, px2, py2)) = is_std_comp(s)
+            && let Some(def) = store.get(name)
+        {
+            let parsed = parse_kage(def);
+            if !parsed.is_empty()
+                && parsed
+                    .iter()
+                    .any(|c| is_std_comp(c).is_some_and(|(n, ..)| store.get(n).is_some()))
+            {
+                let mapped: Vec<Stroke> = parsed
+                    .iter()
+                    .map(|c| transform_stroke_to_box(c, px1, py1, px2, py2))
+                    .collect();
+                out.extend(flatten_partial_leaves(store, &mapped, depth + 1));
+                continue;
+            }
+        }
+        out.push(s.clone());
+    }
+    out
+}
+
 fn flatten_std_leaves(store: &dyn GlyphStore, strokes: &[Stroke], depth: usize) -> Vec<Stroke> {
     if depth >= 4 {
         return strokes.to_vec();
@@ -1093,6 +1226,8 @@ fn build_style_config(args: &ExportOff5HybridArgs) -> Result<StyleConfig, Box<dy
             part_params.offset_x = 0.0;
             part_params.offset_y = 0.0;
             part_params.sparse_boost = 0.0;
+            let mut res_params = params;
+            res_params.sparse_boost = 0.0;
             Ok(StyleConfig {
                 scale_x: params.scale_x,
                 scale_y: params.scale_y,
@@ -1102,6 +1237,9 @@ fn build_style_config(args: &ExportOff5HybridArgs) -> Result<StyleConfig, Box<dy
                 flat_cfg: DensityConfig::from_mincho(&params),
                 part_renderer: StyleRenderer::Mincho(Box::new(
                     MinchoMasterRenderer::new_with_finish(part_params, finish_cfg)?,
+                )),
+                residual_renderer: StyleRenderer::Mincho(Box::new(
+                    MinchoMasterRenderer::new_with_finish(res_params, finish_cfg)?,
                 )),
                 flat_renderer: StyleRenderer::Mincho(Box::new(
                     MinchoMasterRenderer::new_with_finish(params, finish_cfg)?,
@@ -1126,6 +1264,9 @@ fn build_style_config(args: &ExportOff5HybridArgs) -> Result<StyleConfig, Box<dy
                 flat_cfg: DensityConfig::from_gothic(&params),
                 part_renderer: StyleRenderer::Gothic(Box::new(GothicMasterRenderer::new(
                     part_params,
+                ))),
+                residual_renderer: StyleRenderer::Gothic(Box::new(GothicMasterRenderer::new(
+                    params,
                 ))),
                 flat_renderer: StyleRenderer::Gothic(Box::new(GothicMasterRenderer::new(params))),
             })
@@ -1199,12 +1340,22 @@ fn synthesize_varc_parts(
         .map(|(p_idx, (name, boxes_orig))| {
             let mut ws: Vec<f64> = boxes_orig.iter().map(|b| b.0).collect();
             let mut hs: Vec<f64> = boxes_orig.iter().map(|b| b.1).collect();
-            let w_min = ws.iter().copied().fold(f64::INFINITY, f64::min);
-            let w_max = ws.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+            let mut w_min = ws.iter().copied().fold(f64::INFINITY, f64::min);
+            let mut w_max = ws.iter().copied().fold(f64::NEG_INFINITY, f64::max);
             let w_med = median(&mut ws);
-            let h_min = hs.iter().copied().fold(f64::INFINITY, f64::min);
-            let h_max = hs.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+            let mut h_min = hs.iter().copied().fold(f64::INFINITY, f64::min);
+            let mut h_max = hs.iter().copied().fold(f64::NEG_INFINITY, f64::max);
             let h_med = median(&mut hs);
+            if args.axis_min_span > 0.0 {
+                if (w_max - w_min) < args.axis_min_span {
+                    w_min = w_med;
+                    w_max = w_med;
+                }
+                if (h_max - h_min) < args.axis_min_span {
+                    h_min = h_med;
+                    h_max = h_med;
+                }
+            }
 
             let corner_uses = boxes_orig
                 .iter()
@@ -1213,7 +1364,10 @@ fn synthesize_varc_parts(
                         && norm_axis(h, h_min, h_med, h_max).abs() > 0.35
                 })
                 .count();
-            let use_corners = args.corner_min_uses > 0 && corner_uses >= args.corner_min_uses;
+            let use_corners = (w_max > w_min)
+                && (h_max > h_min)
+                && args.corner_min_uses > 0
+                && corner_uses >= args.corner_min_uses;
 
             let s_med = expand_part_at_size(store, name, w_med, h_med);
             if s_med.is_empty() {
@@ -1389,6 +1543,164 @@ fn build_varc_refs(
     Some(refs)
 }
 
+#[allow(clippy::too_many_arguments)]
+fn try_build_varc_record(
+    gid: u32,
+    parsed: &[Stroke],
+    args: &ExportOff5HybridArgs,
+    store: &(dyn GlyphStore + Sync),
+    style_cfg: &StyleConfig,
+    part_meta_map: &BTreeMap<String, PartMeta>,
+    thin_span: f64,
+    simplify: bool,
+) -> Option<(GlyphVarcRecord, bool)> {
+    let mut shared_comps: Vec<&Stroke> = Vec::new();
+    let mut residual_raw: Vec<Stroke> = Vec::new();
+    for s in parsed {
+        if is_std_comp(s).is_some_and(|(n, ..)| part_meta_map.contains_key(n)) {
+            shared_comps.push(s);
+        } else {
+            residual_raw.push(s.clone());
+        }
+    }
+    if shared_comps.is_empty() {
+        return None;
+    }
+    if residual_raw.is_empty() {
+        let refs = build_varc_refs(parsed, store, style_cfg, part_meta_map, thin_span)?;
+        return Some((
+            GlyphVarcRecord {
+                gid,
+                k: "varc",
+                refs,
+                res_m: None,
+            },
+            false,
+        ));
+    }
+    if !args.partial_varc {
+        return None;
+    }
+
+    let mut all_strokes = Vec::new();
+    let mut comp_ranges = Vec::with_capacity(shared_comps.len());
+    for s in &shared_comps {
+        let start = all_strokes.len();
+        let sub = expand_strokes(store, std::slice::from_ref(*s), 12);
+        all_strokes.extend(sub.strokes);
+        comp_ranges.push((start, all_strokes.len()));
+    }
+    let shared_stroke_count = all_strokes.len();
+    if shared_stroke_count < args.partial_min_shared_strokes {
+        return None;
+    }
+    let res_exp = expand_strokes(store, &residual_raw, 12);
+    if res_exp.strokes.is_empty() {
+        let owned: Vec<Stroke> = shared_comps.into_iter().cloned().collect();
+        let refs = build_varc_refs(&owned, store, style_cfg, part_meta_map, thin_span)?;
+        return Some((
+            GlyphVarcRecord {
+                gid,
+                k: "varc",
+                refs,
+                res_m: None,
+            },
+            false,
+        ));
+    }
+    let res_start = all_strokes.len();
+    all_strokes.extend(res_exp.strokes);
+
+    let (analyzed, parent_thin) =
+        analyze_strokes_with_global_thin(&all_strokes, &style_cfg.flat_cfg);
+    let fallback_dens = ((1.0 - parent_thin) / thin_span).clamp(0.0, 1.0) as f32;
+    let mut refs = Vec::with_capacity(shared_comps.len());
+    for (s, &(start, end)) in shared_comps.iter().zip(&comp_ranges) {
+        let (name, x1, y1, x2, y2) = is_std_comp(s)?;
+        let pm = &part_meta_map[name];
+        let (fx1, fy1) = frame_pt(
+            x1,
+            y1,
+            style_cfg.scale_x,
+            style_cfg.scale_y,
+            style_cfg.offset_x,
+            style_cfg.offset_y,
+        );
+        let (fx2, fy2) = frame_pt(
+            x2,
+            y2,
+            style_cfg.scale_x,
+            style_cfg.scale_y,
+            style_cfg.offset_x,
+            style_cfg.offset_y,
+        );
+        let w = fx2 - fx1;
+        let h = fy2 - fy1;
+        let dens = if end > start {
+            let slice = &analyzed[start..end];
+            let mean_scale = slice
+                .iter()
+                .map(|a| 0.5 * (a.scale_h + a.scale_v))
+                .sum::<f64>()
+                / slice.len() as f64;
+            ((1.0 - mean_scale) / thin_span).clamp(0.0, 1.0) as f32
+        } else {
+            fallback_dens
+        };
+        refs.push(VarcRefRecord {
+            gn: pm.gn.clone(),
+            tx: (fx1 * SCALE).round() as i32,
+            ty: (-fy1 * SCALE).round() as i32,
+            cw: norm_axis(w, pm.w_min, pm.w_med, pm.w_max) as f32,
+            ch: norm_axis(h, pm.h_min, pm.h_med, pm.h_max) as f32,
+            d: dens,
+        });
+    }
+
+    let res_strokes = &all_strokes[res_start..];
+    let res_specs = [
+        VariantMasterSpec {
+            strokes: res_strokes,
+            weight: 400,
+            global_thin_override: Some(parent_thin),
+        },
+        VariantMasterSpec {
+            strokes: res_strokes,
+            weight: 300,
+            global_thin_override: Some(parent_thin),
+        },
+        VariantMasterSpec {
+            strokes: res_strokes,
+            weight: 500,
+            global_thin_override: Some(parent_thin),
+        },
+        VariantMasterSpec {
+            strokes: res_strokes,
+            weight: 700,
+            global_thin_override: Some(parent_thin),
+        },
+    ];
+    let mm = style_cfg
+        .residual_renderer
+        .render_variant_masters(&res_specs, 0);
+    if args.skip_fallback_parts && mm.fallback_parts > 0 {
+        return None;
+    }
+    let res_m = to_synced_cubic_compact(&mm.paths, 0, simplify).ok()?;
+    if res_m[0].is_empty() {
+        return None;
+    }
+    Some((
+        GlyphVarcRecord {
+            gid,
+            k: "varc",
+            refs,
+            res_m: Some(res_m),
+        },
+        true,
+    ))
+}
+
 fn export_with_store(
     args: &ExportOff5HybridArgs,
     style_cfg: &StyleConfig,
@@ -1402,7 +1714,7 @@ fn export_with_store(
 
     let part_sources: Vec<&Vec<Stroke>> = rows
         .iter()
-        .filter(|r| r.is_pure_std)
+        .filter(|r| args.partial_varc || r.is_pure_std)
         .map(|r| &r.parsed)
         .collect();
     let (part_meta_map, ps) = synthesize_varc_parts(args, style_cfg, store, &part_sources, t0)?;
@@ -1415,28 +1727,30 @@ fn export_with_store(
         File::create(args.out_dir.join("glyphs.jsonl"))?,
     );
     let mut varc_count = 0usize;
+    let mut partial_varc_count = 0usize;
     let mut flat_count = 0usize;
     let mut err_count = 0usize;
 
     let chunk_size = 4096usize;
     for chunk in rows.chunks(chunk_size) {
-        let lines: Vec<Option<(bool, String)>> = chunk
+        let lines: Vec<Option<(u8, String)>> = chunk
             .par_iter()
             .map(|row| {
-                let can_varc = args.mode == Mode::Hybrid
-                    && row.is_pure_std
-                    && row.parsed.iter().all(|s| {
-                        is_std_comp(s).is_some_and(|(n, ..)| part_meta_map.contains_key(n))
-                    });
-                if can_varc {
-                    let refs =
-                        build_varc_refs(&row.parsed, store, style_cfg, &part_meta_map, thin_span)?;
-                    let rec = GlyphVarcRecord {
-                        gid: row.gid,
-                        k: "varc",
-                        refs,
-                    };
-                    return serde_json::to_string(&rec).ok().map(|s| (true, s));
+                if args.mode == Mode::Hybrid
+                    && (args.partial_varc || row.is_pure_std)
+                    && let Some((rec, is_partial)) = try_build_varc_record(
+                        row.gid,
+                        &row.parsed,
+                        args,
+                        store,
+                        style_cfg,
+                        &part_meta_map,
+                        thin_span,
+                        simplify,
+                    )
+                {
+                    let kind = if is_partial { 2u8 } else { 1u8 };
+                    return serde_json::to_string(&rec).ok().map(|s| (kind, s));
                 }
 
                 if keep_flat_verbatim {
@@ -1465,18 +1779,24 @@ fn export_with_store(
                     m,
                     aw_m: None,
                 };
-                serde_json::to_string(&rec).ok().map(|s| (false, s))
+                serde_json::to_string(&rec).ok().map(|s| (0u8, s))
             })
             .collect();
 
         for item in lines {
             match item {
-                Some((true, s)) => {
+                Some((1, s)) => {
                     gw.write_all(s.as_bytes())?;
                     gw.write_all(b"\n")?;
                     varc_count += 1;
                 }
-                Some((false, s)) => {
+                Some((2, s)) => {
+                    gw.write_all(s.as_bytes())?;
+                    gw.write_all(b"\n")?;
+                    varc_count += 1;
+                    partial_varc_count += 1;
+                }
+                Some((_, s)) => {
                     gw.write_all(s.as_bytes())?;
                     gw.write_all(b"\n")?;
                     flat_count += 1;
@@ -1493,6 +1813,9 @@ fn export_with_store(
         "native": is_native,
         "simplify_cubic": simplify,
         "flatten_leaves": args.flatten_leaves,
+        "partial_varc": args.partial_varc,
+        "partial_min_shared_strokes": args.partial_min_shared_strokes,
+        "axis_min_span": args.axis_min_span,
         "keep_flat_verbatim": keep_flat_verbatim,
         "skip_fallback_parts": args.skip_fallback_parts,
         "corner_min_uses": args.corner_min_uses,
@@ -1509,6 +1832,7 @@ fn export_with_store(
         "part_fallbacks": ps.part_fallbacks,
         "skipped_fb_parts": ps.skipped_fb_parts,
         "varc_glyphs": varc_count,
+        "partial_varc_glyphs": partial_varc_count,
         "flat_glyphs": flat_count,
         "skipped_or_errors": err_count,
         "elapsed_sec": (t0.elapsed().as_secs_f64() * 100.0).round() / 100.0,
@@ -1520,11 +1844,21 @@ fn export_with_store(
     Ok(stats)
 }
 
+fn is_varc_eligible_codepoint(cp: u32) -> bool {
+    is_cjk_ideograph(cp)
+        || (0x2E80..=0x2FDF).contains(&cp)
+        || (0x2FF0..=0x2FFF).contains(&cp)
+        || ((0x100000..=0x10FFFD).contains(&cp) && !(0x10022A..=0x1002F3).contains(&cp))
+}
+
 fn target_is_varc_eligible_cp(t: &GlyphTarget) -> bool {
     if !t.base_cps.is_empty() {
-        return t.base_cps.iter().all(|&c| is_cjk_ideograph(c as u32));
+        return t.base_cps.iter().all(|&c| is_varc_eligible_codepoint(c as u32));
     }
-    !t.ivs_pairs.is_empty() && t.ivs_pairs.iter().all(|&(b, _)| is_cjk_ideograph(b as u32))
+    !t.ivs_pairs.is_empty()
+        && t.ivs_pairs
+            .iter()
+            .all(|&(b, _)| is_varc_eligible_codepoint(b as u32))
 }
 
 fn run_native_pancjk(
@@ -1716,17 +2050,28 @@ fn run_native_pancjk(
                 && ai_frozen
                     .as_ref()
                     .is_some_and(|f| f.get(&t.kage_name).is_some());
-            let is_varc_eligible_cp = !use_ai_frozen && target_is_varc_eligible_cp(&t);
+            let is_varc_eligible_cp = !use_ai_frozen
+                && t.provenance != "combining_pup"
+                && target_is_varc_eligible_cp(&t);
             let parsed_for_varc = if args.mode == Mode::Hybrid && is_varc_eligible_cp {
                 store.get(&t.kage_name).and_then(|raw| {
                     let mut p = parse_kage(raw);
                     if p.is_empty() {
                         return None;
                     }
-                    if args.flatten_leaves && is_pure_99_std(&p, &store) {
-                        p = flatten_std_leaves(&store, &p, 0);
+                    if args.partial_varc {
+                        if args.flatten_leaves {
+                            p = flatten_partial_leaves(&store, &p, 0);
+                        }
+                        p.iter()
+                            .any(|s| is_std_comp(s).is_some_and(|(n, ..)| store.get(n).is_some()))
+                            .then_some(p)
+                    } else {
+                        if args.flatten_leaves && is_pure_99_std(&p, &store) {
+                            p = flatten_std_leaves(&store, &p, 0);
+                        }
+                        is_pure_99_std(&p, &store).then_some(p)
                     }
-                    is_pure_99_std(&p, &store).then_some(p)
                 })
             } else {
                 None
@@ -1766,6 +2111,7 @@ fn run_native_pancjk(
     let mut gpos_entries: Vec<GlyphEntry> = Vec::with_capacity(4096);
     let mut rot90_bases: HashMap<char, (String, Vec<BezPath>, bool)> = HashMap::new();
     let mut varc_count = 0usize;
+    let mut partial_varc_count = 0usize;
     let mut flat_count = 0usize;
     let mut empty_count = 0usize;
 
@@ -1780,6 +2126,7 @@ fn run_native_pancjk(
             ivs: Vec<[u32; 2]>,
             aw: u16,
             is_varc: bool,
+            is_partial_varc: bool,
             line: Option<String>,
             gpos_entry: Option<GlyphEntry>,
             rot_source: Option<(Vec<char>, Vec<BezPath>, bool)>,
@@ -1796,36 +2143,33 @@ fn run_native_pancjk(
                     .map(|&(b, v)| [b as u32, v as u32])
                     .collect();
 
-                let can_varc = args.mode == Mode::Hybrid
+                if args.mode == Mode::Hybrid
                     && u.is_varc_eligible_cp
-                    && u.parsed_for_varc.as_ref().is_some_and(|p| {
-                        p.iter()
-                            .all(|s| is_std_comp(s).is_some_and(|(n, ..)| part_meta_map.contains_key(n)))
-                    });
-
-                if can_varc
                     && let Some(ref parsed) = u.parsed_for_varc
-                    && let Some(refs) =
-                        build_varc_refs(parsed, &store, style_cfg, &part_meta_map, thin_span)
+                    && let Some((rec, is_partial)) = try_build_varc_record(
+                        u.gid,
+                        parsed,
+                        args,
+                        &store,
+                        style_cfg,
+                        &part_meta_map,
+                        thin_span,
+                        simplify,
+                    )
+                    && let Ok(line) = serde_json::to_string(&rec)
                 {
-                    let rec = GlyphVarcRecord {
+                    return ExportedItem {
                         gid: u.gid,
-                        k: "varc",
-                        refs,
+                        gn: u.target.post_name.clone(),
+                        cps: cps_u32,
+                        ivs: ivs_u32,
+                        aw: UPEM as u16,
+                        is_varc: true,
+                        is_partial_varc: is_partial,
+                        line: Some(line),
+                        gpos_entry: None,
+                        rot_source: None,
                     };
-                    if let Ok(line) = serde_json::to_string(&rec) {
-                        return ExportedItem {
-                            gid: u.gid,
-                            gn: u.target.post_name.clone(),
-                            cps: cps_u32,
-                            ivs: ivs_u32,
-                            aw: UPEM as u16,
-                            is_varc: true,
-                            line: Some(line),
-                            gpos_entry: None,
-                            rot_source: None,
-                        };
-                    }
                 }
 
                 // Render flat cubic masters (using ai_frozen when applicable)
@@ -1912,6 +2256,7 @@ fn run_native_pancjk(
                     ivs: ivs_u32,
                     aw: aw_def,
                     is_varc: false,
+                    is_partial_varc: false,
                     line,
                     gpos_entry,
                     rot_source,
@@ -1945,6 +2290,9 @@ fn run_native_pancjk(
                 gw.write_all(b"\n")?;
                 if it.is_varc {
                     varc_count += 1;
+                    if it.is_partial_varc {
+                        partial_varc_count += 1;
+                    }
                 } else {
                     flat_count += 1;
                 }
@@ -2183,6 +2531,9 @@ fn run_native_pancjk(
         "native_pancjk": true,
         "simplify_cubic": simplify,
         "flatten_leaves": args.flatten_leaves,
+        "partial_varc": args.partial_varc,
+        "partial_min_shared_strokes": args.partial_min_shared_strokes,
+        "axis_min_span": args.axis_min_span,
         "skip_fallback_parts": args.skip_fallback_parts,
         "corner_min_uses": args.corner_min_uses,
         "finish_book": args.finish_book,
@@ -2198,6 +2549,7 @@ fn run_native_pancjk(
         "part_fallbacks": ps.part_fallbacks,
         "skipped_fb_parts": ps.skipped_fb_parts,
         "varc_glyphs": varc_count,
+        "partial_varc_glyphs": partial_varc_count,
         "flat_glyphs": flat_count,
         "empty_glyphs": empty_count,
         "vert_glyphs_added": vert_added,
@@ -2417,6 +2769,9 @@ mod tests {
             no_vertical: false,
             no_gpos: false,
             native_limit: None,
+            partial_varc: false,
+            partial_min_shared_strokes: 2,
+            axis_min_span: 0.0,
             family_en: Some("Test OFF5".into()),
             family_ja: Some("試験OFF5".into()),
             gw_dump: PathBuf::from("unused"),
@@ -2455,6 +2810,9 @@ mod tests {
             density_min_scale: params.density_min_scale,
             flat_cfg: DensityConfig::from_mincho(&params),
             part_renderer: StyleRenderer::Mincho(Box::new(MinchoMasterRenderer::new(part_params))),
+            residual_renderer: StyleRenderer::Mincho(Box::new(MinchoMasterRenderer::new(
+                part_params,
+            ))),
             flat_renderer: StyleRenderer::Mincho(Box::new(MinchoMasterRenderer::new(params))),
         }
     }
@@ -2543,5 +2901,83 @@ mod tests {
         assert_eq!(mv["gsub"]["vert"][0][1], "u300c.vert");
         assert_eq!(mv["gpos_file"], "gpos.json");
         assert_eq!(mv["glyphs"][0]["aw"], 1147);
+    }
+
+    #[test]
+    fn transform_stroke_to_box_preserves_expanded_geometry() {
+        let mut s = MemoryGlyphStore::new();
+        s.insert(
+            "child",
+            "1:0:0:20:40:180:40$2:0:0:100:20:90:100:40:180",
+        );
+        s.insert("parent", "99:0:0:10:20:110:180:child");
+        let orig = expand_strokes(&s, &parse_kage(s.get("parent").unwrap()), 12).strokes;
+        let unpacked: Vec<Stroke> = parse_kage(s.get("child").unwrap())
+            .iter()
+            .map(|c| transform_stroke_to_box(c, 10.0, 20.0, 110.0, 180.0))
+            .collect();
+        let got = expand_strokes(&s, &unpacked, 12).strokes;
+        assert_eq!(orig.len(), got.len());
+        match (&orig[0], &got[0]) {
+            (ExpandedStroke::Straight { p1: a1, p2: a2, .. }, ExpandedStroke::Straight { p1: b1, p2: b2, .. }) => {
+                assert!((a1.x - b1.x).abs() < 1e-6 && (a1.y - b1.y).abs() < 1e-6);
+                assert!((a2.x - b2.x).abs() < 1e-6 && (a2.y - b2.y).abs() < 1e-6);
+            }
+            _ => panic!("expected Straight"),
+        }
+        match (&orig[1], &got[1]) {
+            (
+                ExpandedStroke::QuadCurve { p1: a1, p2: a2, p3: a3, .. },
+                ExpandedStroke::QuadCurve { p1: b1, p2: b2, p3: b3, .. },
+            ) => {
+                assert!((a1.x - b1.x).abs() < 1e-6 && (a1.y - b1.y).abs() < 1e-6);
+                assert!((a2.x - b2.x).abs() < 1e-6 && (a2.y - b2.y).abs() < 1e-6);
+                assert!((a3.x - b3.x).abs() < 1e-6 && (a3.y - b3.y).abs() < 1e-6);
+            }
+            _ => panic!("expected QuadCurve"),
+        }
+    }
+
+    #[test]
+    fn partial_varc_and_axis_min_span_export_cleanly() {
+        let mut s = synthetic_store();
+        // Mixed kanji: shared part_box + unique raw stroke
+        s.insert(
+            "u4e03",
+            "99:0:0:10:10:95:190:part_box$1:0:0:115:100:185:100",
+        );
+        // Nested kanji with a shared leaf inside a single-use wrapper
+        s.insert(
+            "wrap_once",
+            "99:0:0:0:0:100:200:part_box$1:0:0:120:40:190:40",
+        );
+        s.insert("u4e04", "99:0:0:10:10:190:190:wrap_once");
+
+        let out = make_temp_dir("partial_varc");
+        let mut args = default_args(out.clone(), Mode::Hybrid);
+        args.native_chars = Some("一丁七丄".into());
+        args.partial_varc = true;
+        args.partial_min_shared_strokes = 2;
+        args.axis_min_span = 4.0;
+        let style_cfg = mincho_style_cfg();
+        let (manifest_glyphs, rows) = build_native_catalog(&args, &s, &s, &HashMap::new()).unwrap();
+        assert_eq!(manifest_glyphs.len(), 4);
+        // Unpack partial leaves on matched rows just like run_native_pancjk
+        let unpacked_rows: Vec<MatchedRow> = rows
+            .into_iter()
+            .map(|mut r| {
+                r.parsed = flatten_partial_leaves(&s, &r.parsed, 0);
+                r
+            })
+            .collect();
+        let stats = export_with_store(&args, &style_cfg, &s, &unpacked_rows, true, Instant::now()).unwrap();
+        assert_eq!(stats["part_fallbacks"], 0);
+        assert_eq!(stats["varc_glyphs"], 4);
+        assert_eq!(stats["partial_varc_glyphs"], 2);
+        let glyphs_txt = fs::read_to_string(out.join("glyphs.jsonl")).unwrap();
+        assert!(glyphs_txt.contains("\"res_m\""));
+        assert!(is_varc_eligible_codepoint(0x100000));
+        assert!(!is_varc_eligible_codepoint(0x1002EE));
+        let _ = fs::remove_dir_all(&out);
     }
 }

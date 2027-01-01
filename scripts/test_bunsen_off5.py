@@ -797,6 +797,78 @@ class TestOff5MergeIntegration(unittest.TestCase):
                     [x[1:] for x in shape(low_ttf, sample_text, {"vert": True}, None, True)],
                 )
 
+    def test_native_off5_partial_varc_residual_and_lower(self):
+        import json
+        import uharfbuzz as hb
+        from fontTools.ttLib import TTFont
+        import bunsen_off5_hybrid as hyb
+        import bunsen_off5_lower as lower
+
+        with TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            exp = d / "partial_exp"
+            exp.mkdir()
+            c400 = [{"p": [100, 100, 100, 900, 900, 900, 900, 100], "f": [1, 1, 1, 1]}]
+            c700 = [{"p": [80, 80, 80, 920, 920, 920, 920, 80], "f": [1, 1, 1, 1]}]
+            r400 = [{"p": [1200, 100, 1200, 900, 1800, 900, 1800, 100], "f": [1, 1, 1, 1]}]
+            r700 = [{"p": [1180, 80, 1180, 920, 1820, 920, 1820, 80], "f": [1, 1, 1, 1]}]
+            ms_part = [c400, c400, c400, c700, c400, c400, c400, c400, c400, c700, c400]
+            (exp / "parts.jsonl").write_text(
+                json.dumps({"gn": "vp00000", "uses": 2, "m": ms_part}) + "\n",
+                encoding="utf-8",
+            )
+            (exp / "glyphs.jsonl").write_text(
+                json.dumps(
+                    {
+                        "gid": 2,
+                        "k": "varc",
+                        "refs": [{"gn": "vp00000", "tx": 0, "ty": 0, "cw": 0.0, "ch": 0.0, "d": 0.0}],
+                        "res_m": [r400, r400, r400, r700],
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            (exp / "manifest.json").write_text(
+                json.dumps(
+                    {
+                        "upem": 4096,
+                        "ascender": 3605,
+                        "descent": -491,
+                        "style": "Mincho",
+                        "family_en": "Partial Test",
+                        "family_ja": "部分試験",
+                        "glyphs": [{"gid": 2, "gn": "u4E03", "cp": 0x4E03}],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (exp / "stats.json").write_text(json.dumps({"mode": "Hybrid"}), encoding="utf-8")
+
+            out_ttf = d / "partial.ttf"
+            rep = hyb.assemble_native(exp, out_ttf, iup_tol=6.0, two_weight=True)
+            self.assertEqual(rep["parts_added"], 1)
+            self.assertEqual(rep["residuals_added"], 1)
+            self.assertEqual(rep["varc_glyphs"], 1)
+
+            # Verify non-empty drawing via HarfBuzz at wght=400 and 700 (both part and residual)
+            hbf = hb.Font(hb.Face(hb.Blob.from_file_path(str(out_ttf)), 0))
+            for w in (400.0, 700.0):
+                hbf.set_variations({"wght": w})
+                moves = [0]
+                df = hb.DrawFuncs()
+                df.set_move_to_func(lambda *_: moves.__setitem__(0, moves[0] + 1))
+                hbf.draw_glyph(2, df, None)
+                self.assertEqual(moves[0], 2, f"expected 2 contours (part+residual) at wght={w}")
+
+            # Verify lowering flattens both part+residual and prunes vp00000 & vr000002
+            low_ttf = d / "partial-low.ttf"
+            lrep = lower.lower_off5_font(out_ttf, low_ttf, text="\u4E03", wght=700.0)
+            self.assertEqual(lrep["num_glyphs"], 2)  # .notdef + u4E03
+            lf = TTFont(low_ttf)
+            g_name = lf.getBestCmap()[0x4E03]
+            self.assertEqual(lf["glyf"][g_name].numberOfContours, 2)
+
 
 if __name__ == "__main__":
     unittest.main()
