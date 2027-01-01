@@ -69,13 +69,13 @@ image = { version = "0.25.10", default-features = false, features = ["png", "jpe
 burn = { version = "0.22.1", default-features = false, features = ["std", "flex", "simd", "optim", "store"] }
 zip = { version = "9.9", default-features = false, features = ["deflate-flate2"] }
 axum = "0.8.9"
-tower-http = { version = "0.6", features = ["fs", "cors"] }
+tower-http = { version = "0.7", features = ["fs", "cors"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net"] }
 leptos = { version = "0.8.23", features = ["csr"] }
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
 web-sys = "0.3"
 js-sys = "0.3"
-gloo-net = "0.6"
+gloo-net = "0.8"
 console_error_panic_hook = "0.1.7"
-base64 = "0.22"
+base64 = "0.23"
