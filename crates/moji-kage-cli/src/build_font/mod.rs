@@ -1,13 +1,13 @@
-mod jis_pup;
-mod latin;
+pub(crate) mod jis_pup;
+pub(crate) mod latin;
 mod shards;
 mod static_volume;
-mod targets;
+pub(crate) mod targets;
 #[cfg(test)]
 mod tests;
 mod variable_volume;
 mod verify;
-mod vertical;
+pub(crate) mod vertical;
 
 pub(crate) use targets::{collect_gj_kage_names, collect_mj_kage_names};
 pub use shards::run_build_glyph_shards;

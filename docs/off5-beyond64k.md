@@ -347,6 +347,41 @@ python scripts/glyph_lab/bunsen_off5_hybrid.py \
 - **純粋な `VARC` 再現精度の確定**: 上流 `v0.14.0` との生成差を含まない単一 KAGE ソース比較では、`ALL` 平均 IoU **`0.94117`**（`24px: 0.94360`）・最小 **`0.79504`**・ウェイト差わずか `0.011`（`400=0.9459` 対 `700=0.9348`）で、かつファイルサイズ **−47.3%**（`9.59 MB → 5.05 MB`）を達成。
 - Pango 1.59 + Cairo 1.18.6 (`fc`) の PNG（17 KB）/ PDF（7.0 KB）および `hb-view`（`wght=400/700`）ともトーフ 0 個で正常描画。
 
+### 4.3 完全ネイティブ単一ソース ~126K Pan-CJK OFF5 VF（OTC テンプレート不使用）
+
+`--native-pancjk` により、既存の `build_font` ターゲット計画・JIS X 0213 既定字形/`jp90`・後方互換 Plane-16 PUP・AI カタログ・プロポーショナル欧文メトリクス（`aw_m` ファントム点デルタ対応）・縦書き異体字（`uXXXX-vert` + 90°回転）・`GPOS` 生成（`chws`/`halt`/`kern`/`palt`/`vchw`/`vhal`/`vpal`）をそのまま再利用し、OTC テンプレートなしで **126,095 基本字形（`cmap` 12: 125,235 / IVS・SVS `cmap` 15: 30,644）** の単一 OFF5 可変 TTF を直接生成しました。
+
+```bash
+target/release/moji-kage export-off5-hybrid \
+  --native-pancjk --style mincho \
+  --gw-dump dump_newest_only.txt \
+  --ipamj ipamjm00601.zip --acgjm acgjm-20260818.zip \
+  --unicode-data UnicodeData.txt --ivd IVD_Sequences.txt --svs StandardizedVariants.txt \
+  --ai-catalog crates/moji-kage-editor/public/gj-catalog.json \
+  --patches data/public-kage-patches.json \
+  --jisx0213-overrides data/jisx0213-default-overrides.json \
+  --backward-compat-pup data/backward-compat-pup.json \
+  --parts-config data/part-substitution-profiles.json --parts-profile bunsen-aesthetic \
+  --params presets/mincho-v10-bunsen.json \
+  --mode hybrid --flatten-leaves --min-part-uses 2 --skip-fallback-parts --corner-min-uses 15 \
+  --finish-book --finish-feet --finish-crossbar \
+  --out-dir out_native_mincho
+
+python scripts/glyph_lab/bunsen_off5_hybrid.py \
+  --native --two-weight --iup-tol 6.0 \
+  --export-dir out_native_mincho \
+  --out BunsenKAGEMincho-NativePanCJK-OFF5-VF.ttf
+```
+
+| 書体（`UPEM=4096`、`iup_tol=6.0`、`quads=0`） | `.ttf` 総容量 | `.zip` (`-9`) | 総グリフ（`VARC` / Flat / 部品） | `GLYF` / `GVAR` / `VARC` | `cmap` 12 / 15 | `GSUB` / `GPOS` (`v0x10002`) | `verify-font` | 空白字形 | 16-bit 降格往復 (`400`/`700`) | Pango PNG / PDF |
+| :--- | ---: | ---: | :--- | :--- | :---: | :--- | :---: | :---: | :---: | :---: |
+| **文選KAGE明朝 NativePanCJK** | **61.50 MB** | **40.21 MB** | 134,689（83,921 / 42,170 / 8,594） | 29.80 / 26.10 / 3.77 MB | 125,235 / 30,644 | `jp90`(160), `vert`(189) / 7 lookups | **0 err** | 2（`U+2002`/`U+2003`） | `H=PASS, V=PASS` (`9.1–9.2 KB`, WOFF2 `5.3–5.5 KB`) | 12.6 KB / 6.7 KB |
+| **文選KAGEゴシック NativePanCJK** | **58.76 MB** | **37.45 MB** | 134,569（79,863 / 46,228 / 8,474） | 25.47 / 27.87 / 3.59 MB | 125,235 / 30,644 | `jp90`(160), `vert`(189) / 7 lookups | **0 err** | 2（`U+2002`/`U+2003`） | `H=PASS, V=PASS` (`7.7–7.8 KB`, WOFF2 `4.4–4.5 KB`) | 11.7 KB / 6.3 KB |
+
+- **ゴシック版の大幅軽量化**: テンプレート方式（`preview.2`: TTF `70.65 MB` / ZIP `59.41 MB`）で 32,500 字形を占めていた `NotoSansCJKjp` verbatim 字形をすべて KAGE + `VARC` へ統一したため、**TTF −11.89 MB（−16.8%）/ ZIP −21.96 MB（−37.0%）** を達成（エクスポートも `14.05s` と高速）。
+- **HarfBuzz 15 動作検証**: 両書体とも `vert`・`jp90` 置換有効、`chws`（`」「`: `4096 → 2048`）、`halt`（`「`: `2048`）、`kern`（明朝 `AV`: `2327 → 1827`、ゴシック `AV`: `2776 → 2196`）、可変文字幅 `aw_m`（ゴシック `A`: `400=2776 → 700=2955`、`bunsen_off5_lower.py` の `gs[gn].width` 反映も確認済み）。
+- **構造安全性**: `OS/2 v4`（`usMaxContext=2`）、`broken GLYF->VARC composites = 0`、`invalid_gids = 0`、`invalid_targets = 0`、`sampled_draw_err = 0`。
+
 ---
 
 ## 5. 実運用ツール・QA スイート・再現リリース自動化

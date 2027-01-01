@@ -660,6 +660,143 @@ class TestOff5MergeIntegration(unittest.TestCase):
                     actual_sha = hashlib.sha256(z.read(f"{root}{rel}")).hexdigest()
                     self.assertEqual(actual_sha, expected_sha, f"SHA mismatch for {rel}")
 
+    def test_native_off5_full_gsub_gpos_ivs_and_lower(self):
+        import json
+        import uharfbuzz as hb
+        from fontTools.ttLib import TTFont
+        import bunsen_off5_hybrid as hyb
+        import bunsen_off5_lower as lower
+
+        with TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            exp = d / "pancjk_exp"
+            exp.mkdir()
+            c400 = [{"p": [100, 100, 100, 900, 900, 900, 900, 100], "f": [1, 1, 1, 1]}]
+            c700 = [{"p": [80, 80, 80, 920, 920, 920, 920, 80], "f": [1, 1, 1, 1]}]
+            ms_part = [c400, c400, c400, c700, c400, c400, c400, c400, c400, c700, c400]
+            (exp / "parts.jsonl").write_text(
+                json.dumps({"gn": "vp00000", "uses": 2, "m": ms_part}) + "\n",
+                encoding="utf-8",
+            )
+            (exp / "glyphs.jsonl").write_text(
+                "\n".join(
+                    [
+                        json.dumps({"gid": 2, "k": "flat", "m": [c400, c400, c400, c700], "aw_m": [2400, 2300, 2450, 2600]}),
+                        json.dumps({"gid": 3, "k": "flat", "m": [c400, c400, c400, c700]}),
+                        json.dumps({"gid": 4, "k": "flat", "m": [c400, c400, c400, c700]}),
+                        json.dumps({"gid": 5, "k": "flat", "m": [c400, c400, c400, c700]}),
+                        json.dumps({"gid": 6, "k": "varc", "refs": [{"gn": "vp00000", "tx": 0, "ty": 0, "cw": 0.0, "ch": 0.0, "d": 0.0}]}),
+                        json.dumps({"gid": 7, "k": "flat", "m": [c400, c400, c400, c700]}),
+                        json.dumps({"gid": 8, "k": "flat", "m": [c400, c400, c400, c700]}),
+                        json.dumps({"gid": 9, "k": "flat", "m": [c400, c400, c400, c700]}),
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            (exp / "gpos.json").write_text(
+                json.dumps(
+                    {
+                        "chws_pairs": [],
+                        "chws_classes": {
+                            "class1_glyphs": [["u300d", 2]],
+                            "class2_glyphs": [["u300c", 1]],
+                            "rules": [{"class1": 2, "class2": 1, "first_value": {"x_advance": -2048}}],
+                        },
+                        "halt": [{"glyph": "u300c", "value": {"x_placement": -2048, "x_advance": -2048}}],
+                        "kern_pairs": [{"first": "A", "second": "V", "first_value": {"x_advance": -200}}],
+                        "kern_classes": None,
+                        "palt": [],
+                        "vchw_pairs": [],
+                        "vchw_classes": None,
+                        "vhal": [],
+                        "vkrn_pairs": [],
+                        "vkrn_classes": None,
+                        "vpal": [],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (exp / "manifest.json").write_text(
+                json.dumps(
+                    {
+                        "upem": 4096,
+                        "ascender": 3605,
+                        "descent": -491,
+                        "style": "Mincho",
+                        "family_en": "Native PanCJK Test",
+                        "family_ja": "試験PanCJK",
+                        "explicit_space": True,
+                        "gsub": {
+                            "vert": [["u300c", "u300c.vert"]],
+                            "jp90": [["u5026", "u5026.jp90"]],
+                        },
+                        "gpos_file": "gpos.json",
+                        "glyphs": [
+                            {"gid": 1, "gn": "space", "cp": 0, "cps": [0x0020], "aw": 1147, "ah": 4096},
+                            {"gid": 2, "gn": "A", "cp": 0, "cps": [0x0041], "aw": 2400, "ah": 4096},
+                            {"gid": 3, "gn": "V", "cp": 0, "cps": [0x0056], "aw": 2300, "ah": 4096},
+                            {"gid": 4, "gn": "u300c", "cp": 0, "cps": [0x300C], "aw": 4096, "ah": 4096},
+                            {"gid": 5, "gn": "u300d", "cp": 0, "cps": [0x300D], "aw": 4096, "ah": 4096},
+                            {"gid": 6, "gn": "u5026", "cp": 0, "cps": [0x5026], "ivs": [[0x5026, 0xE0100]], "aw": 4096, "ah": 4096},
+                            {"gid": 7, "gn": "u5026.jp90", "cp": 0, "ivs": [[0x5026, 0xE0101]], "aw": 4096, "ah": 4096},
+                            {"gid": 8, "gn": "u300c.vert", "cp": 0, "aw": 4096, "ah": 4096},
+                            {"gid": 9, "gn": "u100000", "cp": 0, "cps": [0x100000], "aw": 4096, "ah": 4096},
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (exp / "stats.json").write_text(json.dumps({"mode": "Hybrid"}), encoding="utf-8")
+
+            out_ttf = d / "native-pancjk.ttf"
+            rep = hyb.assemble_native(exp, out_ttf, iup_tol=6.0, two_weight=True)
+            self.assertEqual(rep["gsub_features"], 2)
+            self.assertEqual(rep["gpos_features"], 3)
+
+            tt = TTFont(out_ttf)
+            self.assertEqual(tt["GSUB"].table.Version, 0x00010002)
+            self.assertEqual(tt["GPOS"].table.Version, 0x00010002)
+            self.assertEqual(tt["OS/2"].usMaxContext, 2)
+
+            def shape(path: Path, s: str, feats: dict[str, bool], wght: float | None = None, vert: bool = False):
+                font = hb.Font(hb.Face(hb.Blob.from_file_path(str(path)), 0))
+                if wght is not None:
+                    font.set_variations({"wght": wght})
+                buf = hb.Buffer()
+                buf.add_str(s)
+                buf.guess_segment_properties()
+                if vert:
+                    buf.direction = "ttb"
+                hb.shape(font, buf, feats)
+                return [(i.codepoint, p.x_advance, p.y_advance, p.x_offset, p.y_offset) for i, p in zip(buf.glyph_infos, buf.glyph_positions)]
+
+            # Check variable advance width on 'A' (aw_m: 400->2400, 700->2600)
+            self.assertEqual(shape(out_ttf, "A", {}, 400.0)[0][1], 2400)
+            self.assertEqual(shape(out_ttf, "A", {}, 700.0)[0][1], 2600)
+            # Check GPOS kern / chws / halt
+            self.assertEqual(shape(out_ttf, "AV", {"kern": True}, 400.0)[0][1], 2200)
+            self.assertEqual(shape(out_ttf, "」「", {"chws": True}, 400.0)[0][1], 2048)
+            self.assertEqual(shape(out_ttf, "「", {"halt": True}, 400.0)[0][1], 2048)
+            self.assertEqual(shape(out_ttf, "「", {"halt": True}, 400.0)[0][3], -2048)
+            # Check GSUB vert / jp90
+            self.assertEqual(shape(out_ttf, "「", {"vert": True}, 400.0, True)[0][0], 8)
+            self.assertEqual(shape(out_ttf, "\u5026", {"jp90": True}, 400.0)[0][0], 7)
+
+            # Check lowering roundtrip at wght=400 and wght=700 preserves H+V parity
+            sample_text = "AV「」\u5026\U000E0101\U00100000"
+            for w in (400.0, 700.0):
+                low_ttf = d / f"low-{int(w)}.ttf"
+                lower.lower_off5_font(out_ttf, low_ttf, text=sample_text, wght=w)
+                self.assertEqual(
+                    [x[1:] for x in shape(out_ttf, sample_text, {"kern": True, "chws": True}, w, False)],
+                    [x[1:] for x in shape(low_ttf, sample_text, {"kern": True, "chws": True}, None, False)],
+                )
+                self.assertEqual(
+                    [x[1:] for x in shape(out_ttf, sample_text, {"vert": True}, w, True)],
+                    [x[1:] for x in shape(low_ttf, sample_text, {"vert": True}, None, True)],
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

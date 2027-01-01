@@ -9,7 +9,7 @@ use serde::Deserialize;
 use super::GlyphTarget;
 
 #[derive(Debug, Clone, Deserialize)]
-pub(super) struct JisX0213Overrides {
+pub(crate) struct JisX0213Overrides {
     #[serde(default)]
     pub default_overrides: Vec<JisDefaultOverride>,
     #[serde(default)]
@@ -17,7 +17,7 @@ pub(super) struct JisX0213Overrides {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-pub(super) struct JisDefaultOverride {
+pub(crate) struct JisDefaultOverride {
     pub codepoint: String,
     pub from_post_name: String,
     #[serde(default)]
@@ -28,7 +28,7 @@ pub(super) struct JisDefaultOverride {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-pub(super) struct JisJp90Substitution {
+pub(crate) struct JisJp90Substitution {
     pub from_post_name: String,
     #[serde(default)]
     pub from_ivs: Option<String>,
@@ -38,7 +38,7 @@ pub(super) struct JisJp90Substitution {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-pub(super) struct BackwardCompatPup {
+pub(crate) struct BackwardCompatPup {
     #[serde(default)]
     pub mj_pup: Vec<MjPupEntry>,
     #[serde(default)]
@@ -46,7 +46,7 @@ pub(super) struct BackwardCompatPup {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-pub(super) struct MjPupEntry {
+pub(crate) struct MjPupEntry {
     pub mj: String,
     pub pup: String,
     #[serde(default)]
@@ -54,14 +54,14 @@ pub(super) struct MjPupEntry {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-pub(super) struct CombiningPupEntry {
+pub(crate) struct CombiningPupEntry {
     pub pup: String,
     pub kage_name: String,
     #[serde(default)]
     pub ipamj_advance_2048: Option<u16>,
 }
 
-pub(super) fn load_jisx0213_overrides(
+pub(crate) fn load_jisx0213_overrides(
     path: &Path,
 ) -> Result<JisX0213Overrides, Box<dyn std::error::Error>> {
     let text = fs::read_to_string(path)?;
@@ -69,7 +69,7 @@ pub(super) fn load_jisx0213_overrides(
     Ok(parsed)
 }
 
-pub(super) fn load_backward_compat_pup(
+pub(crate) fn load_backward_compat_pup(
     path: &Path,
 ) -> Result<BackwardCompatPup, Box<dyn std::error::Error>> {
     let text = fs::read_to_string(path)?;
@@ -139,7 +139,7 @@ fn build_target_indexes(
 
 /// Apply JIS X 0213:2004 default glyph overrides to MJ targets while preserving all `ivs_pairs`.
 /// Returns `(applied_overrides, jp90_substitutions)`.
-pub(super) fn apply_jisx0213_overrides_to_mj_targets(
+pub(crate) fn apply_jisx0213_overrides_to_mj_targets(
     targets: &mut [GlyphTarget],
     overrides: &JisX0213Overrides,
 ) -> (usize, Vec<VerticalSubstitution>) {
@@ -217,7 +217,7 @@ pub(super) fn apply_jisx0213_overrides_to_mj_targets(
 
 /// Map backward-compatible `mj_pup` Plane-16 codepoints (`U+101000..U+104295`) onto existing MJ targets.
 /// Adds 0 new glyphs. Returns number of mappings applied.
-pub(super) fn apply_mj_backward_compat_pup(
+pub(crate) fn apply_mj_backward_compat_pup(
     targets: &mut [GlyphTarget],
     pup: &BackwardCompatPup,
 ) -> Result<usize, Box<dyn std::error::Error>> {
@@ -253,7 +253,7 @@ pub(super) fn apply_mj_backward_compat_pup(
 
 /// Append backward-compatible `combining_pup` Plane-16 glyphs (`U+10022A..U+1002F3`) to GJ targets.
 /// Returns `(added_count, missing_kage_count)`.
-pub(super) fn append_combining_pup_to_gj_targets(
+pub(crate) fn append_combining_pup_to_gj_targets(
     store: &MemoryGlyphStore,
     gj_targets: &mut Vec<GlyphTarget>,
     pup: &BackwardCompatPup,

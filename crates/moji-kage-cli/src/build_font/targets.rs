@@ -9,7 +9,7 @@ use crate::kage_overlay::OverlayEntry;
 use super::latin::is_halfwidth_candidate;
 use super::{GidReach, GlyphTarget};
 
-pub(super) fn collect_mj_targets(store: &MemoryGlyphStore, ipamj_ref: &RefFont) -> (Vec<GlyphTarget>, usize) {
+pub(crate) fn collect_mj_targets(store: &MemoryGlyphStore, ipamj_ref: &RefFont) -> (Vec<GlyphTarget>, usize) {
     let rev = ipamj_ref.reverse_post_names();
     let mut by_gid: BTreeMap<u32, GidReach> = BTreeMap::new();
     for (ch, gid) in ipamj_ref.codepoint_mappings() {
@@ -91,7 +91,7 @@ pub(super) fn collect_mj_targets(store: &MemoryGlyphStore, ipamj_ref: &RefFont) 
     (targets, unmatched)
 }
 
-pub(super) fn collect_gj_targets(
+pub(crate) fn collect_gj_targets(
     store: &MemoryGlyphStore,
     gj_ref: &RefFont,
     ai_match_kinds: &HashMap<String, String>,
@@ -346,7 +346,7 @@ pub(super) fn collect_sample_targets(
     kage_to_target.into_values().take(limit).collect()
 }
 
-pub(super) fn apply_overlay_to_targets(targets: &mut Vec<GlyphTarget>, overlay: &[OverlayEntry]) {
+pub(crate) fn apply_overlay_to_targets(targets: &mut Vec<GlyphTarget>, overlay: &[OverlayEntry]) {
     if overlay.is_empty() {
         return;
     }

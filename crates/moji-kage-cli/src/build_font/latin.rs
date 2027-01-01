@@ -218,7 +218,7 @@ pub(super) fn normalize_variable_latin_y(
     }
 }
 
-pub(super) fn adjust_variable_glyph_metrics_for_latin(
+pub(crate) fn adjust_variable_glyph_metrics_for_latin(
     target: &GlyphTarget,
     master_paths: &mut [BezPath],
     default_idx: usize,

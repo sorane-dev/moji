@@ -13,13 +13,13 @@ use super::{
     targets::uses_versioned_history,
 };
 
-pub(super) const SYNTH_ROTATE90_VERT_CHARS: &[char] = &[
+pub(crate) const SYNTH_ROTATE90_VERT_CHARS: &[char] = &[
     '\u{3030}', // 〰 WAVY DASH (UAX #50 Tr)
     '\u{FF1B}', // ； FULLWIDTH SEMICOLON (UAX #50 Tr)
 ];
 
 #[inline]
-pub(super) fn is_excluded_uax50_rotated_vert(ch: char) -> bool {
+pub(crate) fn is_excluded_uax50_rotated_vert(ch: char) -> bool {
     matches!(
         ch as u32,
         0x2010..=0x2014 // ‐ ‑ ‒ – — (Western hyphens/dashes, vo=R; keeps JIS U+2015 ―)
@@ -29,12 +29,12 @@ pub(super) fn is_excluded_uax50_rotated_vert(ch: char) -> bool {
 }
 
 #[inline]
-pub(super) fn entry_has_non_vertical_shared_cp(entry: &GlyphEntry) -> bool {
+pub(crate) fn entry_has_non_vertical_shared_cp(entry: &GlyphEntry) -> bool {
     // Never substitute a GID shared with ASCII, Latin modifier letters, or combining marks.
     entry.codepoints.iter().any(|&c| (c as u32) <= 0x036F)
 }
 
-pub(super) fn rotate_kage_path_90cw(path: &BezPath) -> BezPath {
+pub(crate) fn rotate_kage_path_90cw(path: &BezPath) -> BezPath {
     let rot = |p: Point| Point::new(200.0 - p.y, p.x);
     let mut out = BezPath::new();
     for el in path.elements() {
@@ -49,7 +49,7 @@ pub(super) fn rotate_kage_path_90cw(path: &BezPath) -> BezPath {
     out
 }
 
-pub(super) fn allocate_vert_post_name(base_post: &str, used_post_names: &mut HashSet<String>) -> String {
+pub(crate) fn allocate_vert_post_name(base_post: &str, used_post_names: &mut HashSet<String>) -> String {
     let mut cand = format!("{base_post}.vert");
     if used_post_names.insert(cand.clone()) {
         return cand;

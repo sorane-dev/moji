@@ -75,11 +75,13 @@ def _make_tv(
     target: list[tuple[int, int]],
     gl: Glyph,
     iup_tol: float | None,
+    *,
+    aw_delta: int = 0,
 ) -> TupleVariation | None:
     deltas = [(t[0] - b[0], t[1] - b[1]) for b, t in zip(base, target)]
-    if not any(dx or dy for dx, dy in deltas):
+    if not aw_delta and not any(dx or dy for dx, dy in deltas):
         return None
-    deltas.extend([(0, 0), (0, 0), (0, 0), (0, 0)])
+    deltas.extend([(0, 0), (aw_delta, 0), (0, 0), (0, 0)])
     if iup_tol is not None and gl.numberOfContours > 0:
         coords = list(gl.coordinates) + [(0, 0), (0, 0), (0, 0), (0, 0)]
         opt = iup_delta_optimize(deltas, coords, gl.endPtsOfContours, tolerance=iup_tol)
@@ -247,6 +249,7 @@ def _build_flat_tvs(
     gl: Glyph,
     iup_tol: float | None,
     two_weight: bool,
+    aw_m: list[int] | None = None,
 ) -> list[TupleVariation]:
     base = _flat_pts(ms[0])
     tvs: list[TupleVariation] = []
@@ -258,11 +261,316 @@ def _build_flat_tvs(
     ]
     if not two_weight:
         fw_specs.insert(1, ({"wght": (0.0, WGHT_500_NORM, 1.0)}, 2))
+    aw0 = int(aw_m[0]) if aw_m else 0
     for axes, idx in fw_specs:
-        tv = _make_tv(axes, base, _flat_pts(ms[idx]), gl, iup_tol)
+        aw_delta = (int(aw_m[idx]) - aw0) if aw_m else 0
+        tv = _make_tv(axes, base, _flat_pts(ms[idx]), gl, iup_tol, aw_delta=aw_delta)
         if tv is not None:
             tvs.append(tv)
     return tvs
+
+
+NATIVE_SCRIPTS = ("DFLT", "cyrl", "grek", "hani", "kana", "latn")
+
+
+def _make_value_record(d: dict | None) -> tuple[otTables.ValueRecord | None, int]:
+    if not d:
+        return None, 0
+    vf = 0
+    vr = otTables.ValueRecord()
+    xp = int(d.get("x_placement", 0))
+    yp = int(d.get("y_placement", 0))
+    xa = int(d.get("x_advance", 0))
+    ya = int(d.get("y_advance", 0))
+    if xp:
+        vr.XPlacement = xp
+        vf |= 0x0001
+    if yp:
+        vr.YPlacement = yp
+        vf |= 0x0002
+    if xa:
+        vr.XAdvance = xa
+        vf |= 0x0004
+    if ya:
+        vr.YAdvance = ya
+        vf |= 0x0008
+    return (vr, vf) if vf else (None, 0)
+
+
+def _normalize_vr(d: dict | None, vf: int) -> otTables.ValueRecord | None:
+    if vf == 0:
+        return None
+    vr = otTables.ValueRecord()
+    src = d or {}
+    if vf & 0x0001:
+        vr.XPlacement = int(src.get("x_placement", 0))
+    if vf & 0x0002:
+        vr.YPlacement = int(src.get("y_placement", 0))
+    if vf & 0x0004:
+        vr.XAdvance = int(src.get("x_advance", 0))
+    if vf & 0x0008:
+        vr.YAdvance = int(src.get("y_advance", 0))
+    return vr
+
+
+def _build_native_gsub(gsub_spec: dict, gid_of: dict[str, int]):
+    feat_map: dict[str, dict[str, str]] = {}
+    for tag in ("jp90", "vert"):
+        mapping: dict[str, str] = {}
+        for pair in gsub_spec.get(tag, []) or []:
+            src_gn, dst_gn = pair[0], pair[1]
+            if src_gn in gid_of and dst_gn in gid_of and src_gn not in mapping:
+                mapping[src_gn] = dst_gn
+        if mapping:
+            feat_map[tag] = mapping
+    if not feat_map:
+        return None
+
+    tbl = otTables.GSUB()
+    tbl.Version = 0x00010000
+    tbl.FeatureList = otTables.FeatureList()
+    tbl.FeatureList.FeatureRecord = []
+    tbl.LookupList = otTables.LookupList()
+    tbl.LookupList.Lookup = []
+    for idx, tag in enumerate(sorted(feat_map.keys())):
+        fr = otTables.FeatureRecord()
+        fr.FeatureTag = tag
+        fr.Feature = otTables.Feature()
+        fr.Feature.LookupListIndex = [idx]
+        tbl.FeatureList.FeatureRecord.append(fr)
+
+        lk = otTables.Lookup()
+        lk.LookupType = 1
+        lk.LookupFlag = 0
+        st = otTables.SingleSubst()
+        st.mapping = dict(feat_map[tag])
+        lk.SubTable = [st]
+        tbl.LookupList.Lookup.append(lk)
+
+    feat_idxs = list(range(len(tbl.FeatureList.FeatureRecord)))
+    tbl.ScriptList = otTables.ScriptList()
+    tbl.ScriptList.ScriptRecord = []
+    for stag in NATIVE_SCRIPTS:
+        sr = otTables.ScriptRecord()
+        sr.ScriptTag = stag
+        sr.Script = otTables.Script()
+        sr.Script.DefaultLangSys = otTables.LangSys()
+        sr.Script.DefaultLangSys.ReqFeatureIndex = 0xFFFF
+        sr.Script.DefaultLangSys.FeatureIndex = list(feat_idxs)
+        sr.Script.LangSysRecord = []
+        tbl.ScriptList.ScriptRecord.append(sr)
+
+    gt = newTable("GSUB")
+    gt.table = tbl
+    return gt
+
+
+def _build_single_pos_lookup(entries: list[dict], gid_of: dict[str, int]):
+    filtered: dict[str, dict] = {}
+    vf = 0
+    for e in entries:
+        gn = e["glyph"]
+        if gn not in gid_of or gn in filtered:
+            continue
+        _vr, evf = _make_value_record(e.get("value"))
+        if evf:
+            filtered[gn] = e.get("value") or {}
+            vf |= evf
+    if not filtered or vf == 0:
+        return None
+    glyphs = sorted(filtered.keys(), key=lambda g: gid_of[g])
+    sp = otTables.SinglePos()
+    sp.Format = 2
+    sp.Coverage = otTables.Coverage()
+    sp.Coverage.glyphs = glyphs
+    sp.ValueFormat = vf
+    sp.Value = [_normalize_vr(filtered[g], vf) for g in glyphs]
+    sp.ValueCount = len(glyphs)
+    lk = otTables.Lookup()
+    lk.LookupType = 1
+    lk.LookupFlag = 0
+    lk.SubTable = [sp]
+    return lk
+
+
+def _build_pair_pos_fmt1_subtable(pairs: list[dict], gid_of: dict[str, int]):
+    by_first: dict[str, dict[str, dict]] = {}
+    vf1 = 0
+    vf2 = 0
+    for p in pairs:
+        g1, g2 = p["first"], p["second"]
+        if g1 not in gid_of or g2 not in gid_of:
+            continue
+        _v1, f1 = _make_value_record(p.get("first_value"))
+        _v2, f2 = _make_value_record(p.get("second_value"))
+        if not (f1 or f2):
+            continue
+        vf1 |= f1
+        vf2 |= f2
+        by_first.setdefault(g1, {})[g2] = p
+    if not by_first or (vf1 == 0 and vf2 == 0):
+        return None
+    firsts = sorted(by_first.keys(), key=lambda g: gid_of[g])
+    pp = otTables.PairPos()
+    pp.Format = 1
+    pp.Coverage = otTables.Coverage()
+    pp.Coverage.glyphs = firsts
+    pp.ValueFormat1 = vf1
+    pp.ValueFormat2 = vf2
+    pp.PairSet = []
+    for g1 in firsts:
+        ps = otTables.PairSet()
+        ps.PairValueRecord = []
+        for g2 in sorted(by_first[g1].keys(), key=lambda g: gid_of[g]):
+            rec = by_first[g1][g2]
+            pvr = otTables.PairValueRecord()
+            pvr.SecondGlyph = g2
+            pvr.Value1 = _normalize_vr(rec.get("first_value"), vf1)
+            pvr.Value2 = _normalize_vr(rec.get("second_value"), vf2)
+            ps.PairValueRecord.append(pvr)
+        ps.PairValueCount = len(ps.PairValueRecord)
+        pp.PairSet.append(ps)
+    pp.PairSetCount = len(pp.PairSet)
+    return pp
+
+
+def _build_pair_pos_fmt2_subtable(tbl_spec: dict | None, gid_of: dict[str, int]):
+    if not tbl_spec:
+        return None
+    raw_rules = tbl_spec.get("rules") or []
+    if not raw_rules:
+        return None
+    c1_map: dict[str, int] = {
+        g: int(c) for g, c in tbl_spec.get("class1_glyphs", []) if g in gid_of and int(c) > 0
+    }
+    c2_map: dict[str, int] = {
+        g: int(c) for g, c in tbl_spec.get("class2_glyphs", []) if g in gid_of and int(c) > 0
+    }
+    used_c1 = sorted({c for c in c1_map.values()})
+    used_c2 = sorted({c for c in c2_map.values()})
+    if not used_c1 or not used_c2:
+        return None
+    r1 = {c: i + 1 for i, c in enumerate(used_c1)}
+    r2 = {c: i + 1 for i, c in enumerate(used_c2)}
+    c1_dense = {g: r1[c] for g, c in c1_map.items()}
+    c2_dense = {g: r2[c] for g, c in c2_map.items()}
+
+    vf1 = 0
+    vf2 = 0
+    matrix: dict[tuple[int, int], dict] = {}
+    for rule in raw_rules:
+        oc1, oc2 = int(rule["class1"]), int(rule["class2"])
+        if oc1 not in r1 or oc2 not in r2:
+            continue
+        _v1, f1 = _make_value_record(rule.get("first_value"))
+        _v2, f2 = _make_value_record(rule.get("second_value"))
+        if not (f1 or f2):
+            continue
+        vf1 |= f1
+        vf2 |= f2
+        matrix[(r1[oc1], r2[oc2])] = rule
+    if not matrix or (vf1 == 0 and vf2 == 0):
+        return None
+
+    c1_cnt = len(used_c1) + 1
+    c2_cnt = len(used_c2) + 1
+    pp = otTables.PairPos()
+    pp.Format = 2
+    pp.Coverage = otTables.Coverage()
+    pp.Coverage.glyphs = sorted(c1_dense.keys(), key=lambda g: gid_of[g])
+    pp.ValueFormat1 = vf1
+    pp.ValueFormat2 = vf2
+    pp.ClassDef1 = otTables.ClassDef()
+    pp.ClassDef1.classDefs = c1_dense
+    pp.ClassDef2 = otTables.ClassDef()
+    pp.ClassDef2.classDefs = c2_dense
+    pp.Class1Count = c1_cnt
+    pp.Class2Count = c2_cnt
+    pp.Class1Record = []
+    for i in range(c1_cnt):
+        c1r = otTables.Class1Record()
+        c1r.Class2Record = []
+        for j in range(c2_cnt):
+            c2r = otTables.Class2Record()
+            rec = matrix.get((i, j))
+            c2r.Value1 = _normalize_vr(rec.get("first_value") if rec else None, vf1)
+            c2r.Value2 = _normalize_vr(rec.get("second_value") if rec else None, vf2)
+            c1r.Class2Record.append(c2r)
+        pp.Class1Record.append(c1r)
+    return pp
+
+
+def _build_native_gpos(gpos_data: dict, gid_of: dict[str, int]):
+    lookups: list[otTables.Lookup] = []
+    feat_lookups: dict[str, list[int]] = {}
+
+    def _add_single(tag: str, entries: list[dict] | None) -> None:
+        if not entries:
+            return
+        lk = _build_single_pos_lookup(entries, gid_of)
+        if lk is not None:
+            feat_lookups.setdefault(tag, []).append(len(lookups))
+            lookups.append(lk)
+
+    def _add_pair(tag: str, pairs: list[dict] | None, classes: dict | None) -> None:
+        subs = []
+        if pairs:
+            st1 = _build_pair_pos_fmt1_subtable(pairs, gid_of)
+            if st1 is not None:
+                subs.append(st1)
+        if classes:
+            st2 = _build_pair_pos_fmt2_subtable(classes, gid_of)
+            if st2 is not None:
+                subs.append(st2)
+        if subs:
+            lk = otTables.Lookup()
+            lk.LookupType = 2
+            lk.LookupFlag = 0
+            lk.SubTable = subs
+            feat_lookups.setdefault(tag, []).append(len(lookups))
+            lookups.append(lk)
+
+    _add_pair("chws", gpos_data.get("chws_pairs"), gpos_data.get("chws_classes"))
+    _add_single("halt", gpos_data.get("halt"))
+    _add_pair("kern", gpos_data.get("kern_pairs"), gpos_data.get("kern_classes"))
+    _add_single("palt", gpos_data.get("palt"))
+    _add_pair("vchw", gpos_data.get("vchw_pairs"), gpos_data.get("vchw_classes"))
+    _add_single("vhal", gpos_data.get("vhal"))
+    _add_pair("vkrn", gpos_data.get("vkrn_pairs"), gpos_data.get("vkrn_classes"))
+    _add_single("vpal", gpos_data.get("vpal"))
+
+    if not feat_lookups:
+        return None
+
+    tbl = otTables.GPOS()
+    tbl.Version = 0x00010000
+    tbl.LookupList = otTables.LookupList()
+    tbl.LookupList.Lookup = lookups
+    tbl.FeatureList = otTables.FeatureList()
+    tbl.FeatureList.FeatureRecord = []
+    for tag in sorted(feat_lookups.keys()):
+        fr = otTables.FeatureRecord()
+        fr.FeatureTag = tag
+        fr.Feature = otTables.Feature()
+        fr.Feature.LookupListIndex = feat_lookups[tag]
+        tbl.FeatureList.FeatureRecord.append(fr)
+
+    feat_idxs = list(range(len(tbl.FeatureList.FeatureRecord)))
+    tbl.ScriptList = otTables.ScriptList()
+    tbl.ScriptList.ScriptRecord = []
+    for stag in NATIVE_SCRIPTS:
+        sr = otTables.ScriptRecord()
+        sr.ScriptTag = stag
+        sr.Script = otTables.Script()
+        sr.Script.DefaultLangSys = otTables.LangSys()
+        sr.Script.DefaultLangSys.ReqFeatureIndex = 0xFFFF
+        sr.Script.DefaultLangSys.FeatureIndex = list(feat_idxs)
+        sr.Script.LangSysRecord = []
+        tbl.ScriptList.ScriptRecord.append(sr)
+
+    gt = newTable("GPOS")
+    gt.table = tbl
+    return gt
 
 
 def _make_varc_table(varc_entries: list[tuple[int, str, list[otTables.VarComponent]]]):
@@ -507,22 +815,40 @@ def assemble_native(
     fam_ja = family_ja or manifest["family_ja"]
     mglyphs = manifest["glyphs"]
 
-    glyph_order: list[str] = [".notdef", "space"]
-    gid_to_gn: dict[int, str] = {0: ".notdef", 1: "space"}
-    cmap12: dict[int, str] = {0x0020: "space"}
+    explicit_space = bool(manifest.get("explicit_space"))
+    if explicit_space:
+        glyph_order: list[str] = [".notdef"]
+        gid_to_gn: dict[int, str] = {0: ".notdef"}
+        cmap12: dict[int, str] = {}
+    else:
+        glyph_order = [".notdef", "space"]
+        gid_to_gn = {0: ".notdef", 1: "space"}
+        cmap12 = {0x0020: "space"}
     uvs_dict: dict[int, list[tuple[int, str]]] = {}
+    aw_by_gn: dict[str, int] = {}
+    ah_by_gn: dict[str, int] = {}
 
     for entry in mglyphs:
         gid = int(entry["gid"])
         gn = entry["gn"]
-        cp = int(entry["cp"])
-        vs = entry.get("vs")
         glyph_order.append(gn)
         gid_to_gn[gid] = gn
-        if vs is None:
-            cmap12[cp] = gn
-        else:
-            uvs_dict.setdefault(int(vs), []).append((cp, gn))
+        aw_by_gn[gn] = int(entry["aw"]) if entry.get("aw") is not None else upem
+        ah_by_gn[gn] = int(entry["ah"]) if entry.get("ah") is not None else upem
+
+        if entry.get("cps"):
+            for cp in entry["cps"]:
+                cmap12[int(cp)] = gn
+        if entry.get("ivs"):
+            for base_cp, vs_cp in entry["ivs"]:
+                uvs_dict.setdefault(int(vs_cp), []).append((int(base_cp), gn))
+        if not entry.get("cps") and not entry.get("ivs"):
+            vs = entry.get("vs")
+            cp = int(entry.get("cp", 0))
+            if vs is not None:
+                uvs_dict.setdefault(int(vs), []).append((cp, gn))
+            elif cp > 0:
+                cmap12[cp] = gn
 
     glyf_tbl = table__g_l_y_f()
     glyf_tbl.glyphs = {}
@@ -530,7 +856,7 @@ def assemble_native(
     hmtx: dict[str, tuple[int, int]] = {}
     vmtx: dict[str, tuple[int, int]] = {}
 
-    # .notdef and space
+    # .notdef (and legacy implicit space)
     notdef_gl = _make_rect_glyph(int(upem * 0.08), 0, int(upem * 0.42), int(upem * 0.72))
     notdef_gl.recalcBounds(glyf_tbl)
     glyf_tbl.glyphs[".notdef"] = notdef_gl
@@ -538,16 +864,18 @@ def assemble_native(
     hmtx[".notdef"] = (upem, int(upem * 0.08))
     vmtx[".notdef"] = (upem, ascender - int(upem * 0.72))
 
-    glyf_tbl.glyphs["space"] = Glyph()
-    gvar_vars["space"] = []
-    hmtx["space"] = (upem // 2, 0)
-    vmtx["space"] = (upem, ascender)
+    if not explicit_space:
+        glyf_tbl.glyphs["space"] = Glyph()
+        gvar_vars["space"] = []
+        hmtx["space"] = (upem // 2, 0)
+        vmtx["space"] = (upem, ascender)
 
-    for gn in glyph_order[2:]:
+    start_idx = 1 if explicit_space else 2
+    for gn in glyph_order[start_idx:]:
         glyf_tbl.glyphs[gn] = Glyph()
         gvar_vars[gn] = []
-        hmtx[gn] = (upem, 0)
-        vmtx[gn] = (upem, ascender)
+        hmtx[gn] = (aw_by_gn.get(gn, upem), 0)
+        vmtx[gn] = (ah_by_gn.get(gn, upem), ascender)
 
     print(f"[1/4] Building native OFF5 ({len(glyph_order):,} base glyphs, mode={export_stats['mode']})...", flush=True)
 
@@ -599,15 +927,16 @@ def assemble_native(
                 varc_count += 1
             else:
                 ms = rec["m"]
+                aw_m = rec.get("aw_m")
                 gl = _contours_to_glyph(ms[0])
                 glyf_tbl.glyphs[gn] = gl
-                gvar_vars[gn] = _build_flat_tvs(ms, gl, iup_tol, two_weight)
+                gvar_vars[gn] = _build_flat_tvs(ms, gl, iup_tol, two_weight, aw_m=aw_m)
                 if gl.numberOfContours > 0:
                     gl.recalcBounds(glyf_tbl)
                     max_points = max(max_points, len(gl.coordinates))
                     max_contours = max(max_contours, gl.numberOfContours)
-                    hmtx[gn] = (upem, int(gl.xMin))
-                    vmtx[gn] = (upem, int(ascender - gl.yMax))
+                    hmtx[gn] = (aw_by_gn.get(gn, upem), int(gl.xMin))
+                    vmtx[gn] = (ah_by_gn.get(gn, upem), int(ascender - gl.yMax))
                     bbox_x0 = min(bbox_x0, int(gl.xMin))
                     bbox_y0 = min(bbox_y0, int(gl.yMin))
                     bbox_x1 = max(bbox_x1, int(gl.xMax))
@@ -616,21 +945,35 @@ def assemble_native(
 
     fb = FontBuilder(upem, isTTF=True)
     fb.setupGlyphOrder(glyph_order)
-    fb.setupCharacterMap(cmap12)
-    if not any(t.format == 12 for t in fb.font["cmap"].tables):
-        sub12 = CmapSubtable.newSubtable(12)
-        sub12.platformID = 3
-        sub12.platEncID = 10
-        sub12.language = 0
-        sub12.cmap = dict(cmap12)
-        fb.font["cmap"].tables.append(sub12)
+    if len(glyph_order) <= 65535:
+        fb.setupCharacterMap(cmap12)
+        if not any(t.format == 12 for t in fb.font["cmap"].tables):
+            sub12 = CmapSubtable.newSubtable(12)
+            sub12.platformID = 3
+            sub12.platEncID = 10
+            sub12.language = 0
+            sub12.cmap = dict(cmap12)
+            fb.font["cmap"].tables.append(sub12)
+    else:
+        # Beyond 64K glyphs: emit Format 12 directly (avoid 16-bit Format 4 overflow).
+        cmap_tbl = newTable("cmap")
+        cmap_tbl.tableVersion = 0
+        cmap_tbl.tables = []
+        for pid, peid in ((0, 4), (3, 10)):
+            sub12 = CmapSubtable.newSubtable(12)
+            sub12.platformID = pid
+            sub12.platEncID = peid
+            sub12.language = 0
+            sub12.cmap = dict(cmap12)
+            cmap_tbl.tables.append(sub12)
+        fb.font["cmap"] = cmap_tbl
     if uvs_dict:
         sub14 = CmapSubtable.newSubtable(14)
         sub14.platformID = 0
         sub14.platEncID = 5
         sub14.language = 0
         sub14.cmap = {}
-        sub14.uvsDict = uvs_dict
+        sub14.uvsDict = {vs: sorted(pairs, key=lambda item: item[0]) for vs, pairs in sorted(uvs_dict.items())}
         fb.font["cmap"].tables.append(sub14)
 
     # Bypass setupGlyf() so cubic off-curve flags (0x80) are preserved verbatim.
@@ -674,9 +1017,56 @@ def assemble_native(
     fb.font["name"].setName(f"{fam_ja} Regular", 4, 3, 1, 0x411)
     fb.font["name"].setName(fam_en, 16, 3, 1, 0x409)
     fb.font["name"].setName(fam_ja, 16, 3, 1, 0x411)
-    fb.setupOS2(sTypoAscender=ascender, sTypoDescender=descent, usWinAscent=ascender, usWinDescent=-descent)
+    fb.setupOS2(
+        version=4,
+        sTypoAscender=ascender,
+        sTypoDescender=descent,
+        usWinAscent=ascender,
+        usWinDescent=-descent,
+        achVendID="BNSN",
+        fsType=0,
+        fsSelection=0x00C0,
+        panose={
+            "bFamilyType": 2,
+            "bSerifStyle": 11 if str(manifest.get("style", "")).lower() == "gothic" else 2,
+            "bWeight": 5,
+            "bProportion": 0,
+            "bContrast": 0,
+            "bStrokeVariation": 0,
+            "bArmStyle": 0,
+            "bLetterForm": 0,
+            "bMidline": 0,
+            "bXHeight": 0,
+        },
+    )
     fb.setupPost(keepGlyphNames=False)
     fb.font["post"].formatType = 3.0
+    fb.font["hhea"].numberOfHMetrics = len(glyph_order)
+    fb.font["vhea"].numberOfVMetrics = len(glyph_order)
+
+    gid_of = {g: i for i, g in enumerate(glyph_order)}
+    gsub_spec = manifest.get("gsub")
+    gsub_count = 0
+    if gsub_spec:
+        gsub_tbl = _build_native_gsub(gsub_spec, gid_of)
+        if gsub_tbl is not None:
+            fb.font["GSUB"] = gsub_tbl
+            gsub_count = len(gsub_tbl.table.FeatureList.FeatureRecord)
+
+    gpos_file = manifest.get("gpos_file")
+    gpos_count = 0
+    max_ctx = 1 if gsub_count > 0 else 0
+    if gpos_file:
+        gpos_path = export_dir / gpos_file
+        if gpos_path.exists():
+            gpos_data = json.loads(gpos_path.read_text(encoding="utf-8"))
+            gpos_tbl = _build_native_gpos(gpos_data, gid_of)
+            if gpos_tbl is not None:
+                fb.font["GPOS"] = gpos_tbl
+                gpos_count = len(gpos_tbl.table.FeatureList.FeatureRecord)
+                has_pair = any(lk.LookupType == 2 for lk in gpos_tbl.table.LookupList.Lookup)
+                max_ctx = max(max_ctx, 2 if has_pair else 1)
+    fb.font["OS/2"].usMaxContext = max_ctx
 
     # Set head bounds before promoting to OFF5 to avoid O(N^2) VARC bbox scan.
     fb.font["head"].xMin = bbox_x0
@@ -762,6 +1152,10 @@ def assemble_native(
         "parts_added": parts_added,
         "flat_glyphs": flat_count,
         "varc_glyphs": varc_count,
+        "cmap12_count": len(cmap12),
+        "uvs_count": sum(len(v) for v in uvs_dict.values()),
+        "gsub_features": gsub_count,
+        "gpos_features": gpos_count,
         "export_stats": export_stats,
         "tables": sizes,
         "elapsed_sec": round(time.monotonic() - t0, 2),

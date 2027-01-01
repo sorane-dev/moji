@@ -199,8 +199,8 @@ def lower_off5_font(
         gs = tt.getGlyphSet(location={"wght": float(wght)}) if "fvar" in tt else tt.getGlyphSet()
         glyph_order = list(tt.getGlyphOrder())
 
-        # Pass 1 (read-only): snapshot original yMax and decompose + convert to quadratic.
-        staged: dict[str, tuple[int, object]] = {}
+        # Pass 1 (read-only): snapshot original yMax/width and decompose + convert to quadratic.
+        staged: dict[str, tuple[int, int, object]] = {}
         for gn in glyph_order:
             orig_gl = glyf_tbl[gn]
             if orig_gl.numberOfContours != 0:
@@ -208,26 +208,31 @@ def lower_off5_font(
                 old_ymax = int(orig_gl.yMax)
             else:
                 old_ymax = 0
+            orig_aw, _ = hmtx_tbl[gn]
+            glyph_obj = gs[gn]
+            new_aw = int(round(glyph_obj.width)) if hasattr(glyph_obj, "width") else orig_aw
             rec = DecomposingRecordingPen(gs)
-            gs[gn].draw(rec)
+            glyph_obj.draw(rec)
             tp = TTGlyphPen(None)
             rec.replay(Cu2QuPen(tp, max_err=max_err, reverse_direction=False))
-            staged[gn] = (old_ymax, tp.glyph())
+            staged[gn] = (old_ymax, new_aw, tp.glyph())
 
         # Pass 2 (write-back): replace glyphs, update bounds/metrics preserving vertOriginY.
         max_points = 0
         max_contours = 0
-        for gn, (old_ymax, new_gl) in staged.items():
+        for gn, (old_ymax, new_aw, new_gl) in staged.items():
             glyf_tbl.glyphs[gn] = new_gl
             if new_gl.numberOfContours > 0:
                 max_contours = max(max_contours, int(new_gl.numberOfContours))
                 max_points = max(max_points, len(new_gl.coordinates))
                 new_gl.recalcBounds(glyf_tbl)
-                aw, _ = hmtx_tbl[gn]
-                hmtx_tbl[gn] = (aw, int(new_gl.xMin))
+                hmtx_tbl[gn] = (new_aw, int(new_gl.xMin))
                 if vmtx_tbl is not None and gn in vmtx_tbl.metrics:
                     ah, old_tsb = vmtx_tbl[gn]
                     vmtx_tbl[gn] = (ah, (old_ymax + old_tsb) - int(new_gl.yMax))
+            else:
+                _, orig_lsb = hmtx_tbl[gn]
+                hmtx_tbl[gn] = (new_aw, orig_lsb)
 
         for tag in DROP_ON_STATIC:
             if tag in tt:
