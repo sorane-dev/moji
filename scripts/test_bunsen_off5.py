@@ -126,6 +126,22 @@ class TestOff5MergeIntegration(unittest.TestCase):
         avar = newTable("avar")
         avar.segments = {"wght": {-1.0: -1.0, 0.0: 0.0, 1.0: 1.0}}
         fb.font["avar"] = avar
+        from fontTools.otlLib.builder import buildStatTable
+
+        buildStatTable(
+            fb.font,
+            [
+                dict(
+                    tag="wght",
+                    name="Weight",
+                    values=[
+                        dict(value=300, name="Light"),
+                        dict(value=400, name="Regular", flags=0x2),
+                        dict(value=700, name="Bold"),
+                    ],
+                )
+            ],
+        )
 
         gvar = newTable("gvar")
         gvar.version = 1
@@ -390,6 +406,259 @@ class TestOff5MergeIntegration(unittest.TestCase):
             fmts = {t.format for t in tt["cmap"].tables}
             self.assertIn(12, fmts)
             self.assertTrue(14 in fmts or 15 in fmts)
+
+    def test_lower_hybrid_off5_static_and_woff2(self):
+        import json
+        import uharfbuzz as hb
+        from fontTools.ttLib import TTFont
+        from fontTools.ttLib.tables._g_l_y_f import Glyph, GlyphComponent
+        import bunsen_off5_hybrid as hyb
+        import bunsen_off5_lower as lower
+
+        with TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            otc = self._build_synthetic_otc(d, is_duo=False)
+            base_ttf = d / "base.ttf"
+            off5.build_off5_font(otc, base_ttf, dedup_cross_face=True, allow_under_64k=True)
+
+            # Build a synthetic hybrid font containing:
+            # - a VARC glyph (IVS of U+6C38 + U+E0100)
+            # - a TrueType composite glyph (U+3001 referencing U+5026)
+            # - a vertical GSUB vert glyph
+            # - a dead VARC part glyph (vp00000) that must be pruned after lowering
+            tt = TTFont(base_ttf)
+            go = tt.getGlyphOrder()
+            best = tt.getBestCmap()
+            gn_3001 = best[0x3001]
+            gn_5026 = best[0x5026]
+            varc_gn = next(
+                g
+                for st in tt["cmap"].tables
+                if hasattr(st, "uvsDict")
+                for b, g in st.uvsDict.get(0xE0100, [])
+                if b == 0x6C38 and g is not None
+            )
+            comp_gl = Glyph()
+            comp_gl.numberOfContours = -1
+            c = GlyphComponent()
+            c.glyphName = gn_5026
+            c.x = 0
+            c.y = 0
+            c.flags = 0x0002 | 0x0004
+            comp_gl.components = [c]
+            tt["GLYF"].glyphs[gn_3001] = comp_gl
+            tt["GVAR"].variations[gn_3001] = []
+            tt.save(base_ttf)
+
+            varc_gid = go.index(varc_gn)
+            exp = d / "exp"
+            exp.mkdir()
+            (exp / "stats.json").write_text(json.dumps({"mode": "Hybrid"}), encoding="utf-8")
+            c400 = [{"p": [100, 100, 100, 500, 500, 500, 500, 100], "f": [1, 1, 1, 1]}]
+            c700 = [{"p": [80, 80, 80, 520, 520, 520, 520, 80], "f": [1, 1, 1, 1]}]
+            ms = [c400, c400, c400, c700, c400, c400, c400, c400, c400, c700, c400]
+            (exp / "parts.jsonl").write_text(
+                json.dumps({"gn": "vp00000", "uses": 2, "m": ms}) + "\n", encoding="utf-8"
+            )
+            (exp / "glyphs.jsonl").write_text(
+                json.dumps(
+                    {
+                        "gid": varc_gid,
+                        "k": "varc",
+                        "refs": [{"gn": "vp00000", "tx": 0, "ty": 0, "cw": 0.0, "ch": 0.0, "d": 0.0}],
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            hyb_ttf = d / "hyb.ttf"
+            hyb.assemble_retrofit(base_ttf, exp, hyb_ttf, iup_tol=6.0, two_weight=True)
+
+            text = "\u6C38\U000E0100\u5026\u3001"
+            cps = [ord(ch) for ch in text]
+
+            def shape_pos(path: Path, wght: float | None, vertical: bool = False):
+                font = hb.Font(hb.Face(hb.Blob.from_file_path(str(path)), 0))
+                if wght is not None:
+                    font.set_variations({"wght": wght})
+                buf = hb.Buffer()
+                buf.add_codepoints(cps)
+                buf.guess_segment_properties()
+                if vertical:
+                    buf.direction = "ttb"
+                hb.shape(font, buf, {"vert": True} if vertical else {})
+                return [(p.x_advance, p.y_advance, p.x_offset, p.y_offset) for p in buf.glyph_positions]
+
+            for w in (400.0, 700.0):
+                out_ttf = d / f"low-{int(w)}.ttf"
+                out_w2 = d / f"low-{int(w)}.woff2"
+                rep = lower.lower_off5_font(hyb_ttf, out_ttf, woff2_out=out_w2, text=text, wght=w)
+                self.assertTrue(out_ttf.exists())
+                self.assertTrue(out_w2.exists())
+                self.assertLess(rep["num_glyphs"], rep["num_glyphs_before_prune"])
+                self.assertTrue(rep["flattened_varc"])
+
+                lf = TTFont(out_ttf)
+                self.assertLessEqual(lf["maxp"].numGlyphs, 65535)
+                self.assertIn("glyf", lf)
+                self.assertNotIn("VARC", lf)
+                self.assertNotIn("GLYF", lf)
+                self.assertEqual(lf["OS/2"].usWeightClass, int(w))
+                self.assertIn(14, {st.format for st in lf["cmap"].tables})
+
+                self.assertEqual(shape_pos(hyb_ttf, w, False), shape_pos(out_ttf, None, False))
+                self.assertEqual(shape_pos(hyb_ttf, w, True), shape_pos(out_ttf, None, True))
+
+    def test_lower_plain_off5_keep_vf_and_guard(self):
+        import json
+        from fontTools.ttLib import TTFont
+        import bunsen_off5_hybrid as hyb
+        import bunsen_off5_lower as lower
+
+        with TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            otc = self._build_synthetic_otc(d, is_duo=False)
+            base_ttf = d / "base.ttf"
+            off5.build_off5_font(otc, base_ttf, dedup_cross_face=True, allow_under_64k=True)
+
+            out_vf = d / "plain-vf.ttf"
+            rep = lower.lower_off5_font(base_ttf, out_vf, keep_vf=True)
+            self.assertTrue(rep["keep_vf"])
+            lf = TTFont(out_vf)
+            self.assertIn("fvar", lf)
+            self.assertIn("gvar", lf)
+            self.assertIn("glyf", lf)
+
+            # A VARC/cubic font must reject --keep-vf.
+            tt = TTFont(base_ttf)
+            varc_gn = next(
+                g
+                for st in tt["cmap"].tables
+                if hasattr(st, "uvsDict")
+                for b, g in st.uvsDict.get(0xE0100, [])
+                if b == 0x6C38 and g is not None
+            )
+            varc_gid = tt.getGlyphOrder().index(varc_gn)
+            exp = d / "exp"
+            exp.mkdir()
+            (exp / "stats.json").write_text(json.dumps({"mode": "Hybrid"}), encoding="utf-8")
+            c400 = [{"p": [100, 100, 100, 500, 500, 500, 500, 100], "f": [1, 1, 1, 1]}]
+            (exp / "parts.jsonl").write_text(
+                json.dumps({"gn": "vp00000", "uses": 2, "m": [c400] * 11}) + "\n", encoding="utf-8"
+            )
+            (exp / "glyphs.jsonl").write_text(
+                json.dumps(
+                    {
+                        "gid": varc_gid,
+                        "k": "varc",
+                        "refs": [{"gn": "vp00000", "tx": 0, "ty": 0, "cw": 0.0, "ch": 0.0, "d": 0.0}],
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            hyb_ttf = d / "hyb.ttf"
+            hyb.assemble_retrofit(base_ttf, exp, hyb_ttf, iup_tol=6.0, two_weight=True)
+            with self.assertRaises(ValueError):
+                lower.lower_off5_font(hyb_ttf, d / "bad.ttf", keep_vf=True)
+
+    def test_check_off5_hybrid_and_package_hybrid(self):
+        import hashlib
+        import json
+        from zipfile import ZipFile
+        from fontTools.ttLib import TTFont
+        import bunsen_off5_hybrid as hyb
+        import check_off5_hybrid as qa_mod
+
+        with TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            otc = self._build_synthetic_otc(d, is_duo=False)
+            base_ttf = d / "base.ttf"
+            gmap = d / "gid-map.json"
+            off5.build_off5_font(otc, base_ttf, dedup_cross_face=True, allow_under_64k=True, gid_map_out=gmap)
+
+            tt = TTFont(base_ttf)
+            varc_gn = next(
+                g
+                for st in tt["cmap"].tables
+                if hasattr(st, "uvsDict")
+                for b, g in st.uvsDict.get(0xE0100, [])
+                if b == 0x6C38 and g is not None
+            )
+            varc_gid = tt.getGlyphOrder().index(varc_gn)
+            exp = d / "exp"
+            exp.mkdir()
+            (exp / "stats.json").write_text(json.dumps({"mode": "Hybrid"}), encoding="utf-8")
+            c400 = [{"p": [100, 100, 100, 500, 500, 500, 500, 100], "f": [1, 1, 1, 1]}]
+            (exp / "parts.jsonl").write_text(
+                json.dumps({"gn": "vp00000", "uses": 2, "m": [c400] * 11}) + "\n", encoding="utf-8"
+            )
+            (exp / "glyphs.jsonl").write_text(
+                json.dumps(
+                    {
+                        "gid": varc_gid,
+                        "k": "varc",
+                        "refs": [{"gn": "vp00000", "tx": 0, "ty": 0, "cw": 0.0, "ch": 0.0, "d": 0.0}],
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            hyb_ttf = d / "BunsenKAGEMincho-OFF5-Hybrid-VF.ttf"
+            build_rep = hyb.assemble_retrofit(base_ttf, exp, hyb_ttf, iup_tol=6.0, two_weight=True)
+            build_json = d / "build.json"
+            build_json.write_text(json.dumps(build_rep), encoding="utf-8")
+
+            qa_rep = qa_mod.check_hybrid_font(
+                base_ttf, hyb_ttf, weights=(400.0, 700.0), skip_verify_bin=True
+            )
+            self.assertEqual(qa_rep["structure"]["broken_glyf_varc_composites"], 0)
+            self.assertEqual(qa_rep["shaping"]["mismatches"], 0)
+            self.assertEqual(qa_rep["nonblank_audit"]["newly_blank"], 0)
+            self.assertEqual(qa_rep["nonblank_audit"]["newly_inked"], 0)
+            self.assertTrue(qa_rep["lower_roundtrip"]["passed"])
+            qa_json = d / "hybrid-qa.json"
+            qa_json.write_text(json.dumps(qa_rep), encoding="utf-8")
+
+            # Build a minimal upstream source ZIP to test package_hybrid.
+            src_zip = d / "BunsenKAGEMincho-v0.14.0.zip"
+            with ZipFile(src_zip, "w") as z:
+                z.writestr("BunsenKAGEMincho-v0.14.0/OFL.txt", "SIL OFL 1.1\n")
+                z.writestr("BunsenKAGEMincho-v0.14.0/NOTICE.txt", "Notice\n")
+                z.writestr(
+                    "BunsenKAGEMincho-v0.14.0/sources.tsv",
+                    "face\tgid\tsequences\tvertical_for_gid\tgj_name\tsource\tkey_or_gid\n"
+                    "MJ\t0\t\t\t\t.notdef\t\n"
+                    "MJ\t2\tU+6C38\t\t\tkage\tu6c38\n",
+                )
+            out_zip = d / "BunsenKAGEMincho-OFF5-Hybrid-v0.14.0.zip"
+            pkg_res = pkg.package_hybrid(
+                src_zip,
+                hyb_ttf,
+                gmap,
+                qa_json,
+                out_zip,
+                hybrid_build_report_path=build_json,
+            )
+            self.assertGreater(pkg_res["bytes"], 0)
+            with ZipFile(out_zip, "r") as z:
+                root = out_zip.stem + "/"
+                names = set(z.namelist())
+                for req in (
+                    f"{root}{hyb_ttf.name}",
+                    f"{root}bunsen_off5_lower.py",
+                    f"{root}QA/hybrid-qa.json",
+                    f"{root}QA/hybrid-build.json",
+                    f"{root}README.txt",
+                    f"{root}SHA256SUMS.txt",
+                    f"{root}sources.tsv",
+                ):
+                    self.assertIn(req, names)
+                sums_txt = z.read(f"{root}SHA256SUMS.txt").decode("utf-8")
+                for line in sums_txt.splitlines():
+                    expected_sha, rel = line.split("  ", 1)
+                    actual_sha = hashlib.sha256(z.read(f"{root}{rel}")).hexdigest()
+                    self.assertEqual(actual_sha, expected_sha, f"SHA mismatch for {rel}")
 
 
 if __name__ == "__main__":

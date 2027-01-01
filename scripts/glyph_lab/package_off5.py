@@ -216,6 +216,142 @@ def package_one(
     }
 
 
+def _make_hybrid_readme(
+    qa: dict,
+    version_tag: str,
+    src_zip_name: str,
+    tsv_stats: dict,
+    build_report: dict | None,
+) -> str:
+    st = qa["structure"]
+    sh = qa["shaping"]
+    nb = qa["nonblank_audit"]
+    lr = qa["lower_roundtrip"]
+    parts_line = ""
+    if build_report:
+        parts_line = (
+            f"- VARC 部品数: {build_report.get('parts_added', 0):,} / "
+            f"保護スキップ: {build_report.get('skipped_protected_composites', 0):,} / "
+            f"iup_tol: {build_report.get('iup_tol')}\n"
+        )
+    return (
+        f"Bunsen KAGE OFF5 Hybrid ({qa['hybrid_ttf']})\n"
+        f"Release base: {version_tag} ({src_zip_name})\n"
+        f"\n"
+        f"概要 / Overview\n"
+        f"---------------\n"
+        f"ISO/IEC 14496-22:2026（OFF 第5版 / Beyond 64K + VARC + 3 次 GLYF）形式の\n"
+        f"単一ファイル可変 TrueType フォント実験パッケージです。\n"
+        f"全 3 面とも SIL Open Font License 1.1（OFL.txt / LICENSES/ 参照）が適用されます。\n"
+        f"\n"
+        f"ファイル: {qa['hybrid_ttf']}\n"
+        f"サイズ:   {st['hybrid_bytes']:,} bytes (基準 OFF5 比 {st['compression_ratio']*100:.1f}%)\n"
+        f"グリフ数: {st['hybrid_num_glyphs']:,} (VARC={st['varc_glyphs']:,}, broken GLYF->VARC={st['broken_glyf_varc_composites']})\n"
+        f"{parts_line}"
+        f"\n"
+        f"対応・非対応環境\n"
+        f"----------------\n"
+        f"[動作確認済み]\n"
+        f"- HarfBuzz 15.2+ / FreeType 2.15.0+ / fontTools 4.69.1+\n"
+        f"- Fontations (read-fonts 0.47+ / skrifa 0.50+)\n"
+        f"- Linux Pango 1.59+ / Cairo 1.18.6+ (PANGOCAIRO_BACKEND=fc)\n"
+        f"\n"
+        f"[非対応（一般配布には従来の 3 面 .otc または下記降格スクリプトを使用）]\n"
+        f"- Windows 標準 (DirectWrite / GDI) / macOS・iOS 標準 (CoreText) / Skia\n"
+        f"- ブラウザ Web フォント (@font-face / OTS / WOFF2)\n"
+        f"\n"
+        f"既存環境向け 16-bit OpenType 1.x / WOFF2 降格レシピ（ワンコマンド）\n"
+        f"--------------------------------------------------------------------\n"
+        f"  python bunsen_off5_lower.py {qa['hybrid_ttf']} \\\n"
+        f"    --text-file doc.txt --wght 400 -o out.ttf --woff2 out.woff2\n"
+        f"\n"
+        f"QA 結果 (QA/hybrid-qa.json)\n"
+        f"---------------------------\n"
+        f"- HarfBuzz 照合: {sh['total_checks']:,} 件 (cmap12={sh['cmap12_checks']:,}, "
+        f"uvs={sh['uvs_checks']:,}, vert={sh['vert_checks']:,}, jp90={sh['jp90_checks']:,}) / "
+        f"不一致 {sh['mismatches']}\n"
+        f"- 全件非空白監査 (wght=400): {nb['glyphs_checked']:,} 件 / "
+        f"newly_blank={nb['newly_blank']}, newly_inked={nb['newly_inked']}, both_blank={nb['both_blank']}\n"
+        f"- 16-bit 降格往復 (wght=400/700): passed={lr['passed']}\n"
+        f"- sources.tsv: kept={tsv_stats['kept']:,}, dropped={tsv_stats['dropped']}, deduped={tsv_stats['deduped']:,}\n"
+    )
+
+
+def package_hybrid(
+    source_zip: Path,
+    off5_ttf: Path,
+    gid_map_path: Path,
+    hybrid_qa_path: Path,
+    out_zip: Path,
+    *,
+    hybrid_build_report_path: Path | None = None,
+    verify_json_path: Path | None = None,
+    version_tag: str = "v0.14.0",
+) -> dict:
+    gid_map = json.loads(gid_map_path.read_text(encoding="utf-8"))
+    qa = json.loads(hybrid_qa_path.read_text(encoding="utf-8"))
+    if qa["hybrid_ttf_sha256"] != sha256_file(off5_ttf):
+        raise ValueError(f"Hybrid QA report SHA-256 mismatch for {off5_ttf}")
+    build_report = (
+        json.loads(hybrid_build_report_path.read_text(encoding="utf-8"))
+        if hybrid_build_report_path is not None and hybrid_build_report_path.exists()
+        else None
+    )
+
+    root_dir = out_zip.stem
+    files: dict[str, bytes] = {}
+    tsv_stats: dict[str, int] = {"kept": 0, "dropped": 0, "deduped": 0}
+
+    inherit_prefixes = ("LICENSES/", "CODE/LICENSE", "DATA/")
+    inherit_exact = {"OFL.txt", "NOTICE.txt"}
+
+    with ZipFile(source_zip, "r") as z:
+        prefix = z.namelist()[0].split("/", 1)[0] + "/"
+        for name in z.namelist():
+            if not name.startswith(prefix) or name.endswith("/"):
+                continue
+            rel = name[len(prefix) :]
+            if rel in inherit_exact or any(rel.startswith(p) for p in inherit_prefixes):
+                files[rel] = z.read(name)
+            elif rel == "sources.tsv":
+                remapped, tsv_stats = remap_sources_tsv(z.read(name), gid_map)
+                files["sources.tsv"] = remapped
+
+    files[off5_ttf.name] = off5_ttf.read_bytes()
+    files["QA/hybrid-qa.json"] = hybrid_qa_path.read_bytes()
+    if verify_json_path is not None and verify_json_path.exists():
+        files["QA/verify-font.json"] = verify_json_path.read_bytes()
+    if hybrid_build_report_path is not None and hybrid_build_report_path.exists():
+        files["QA/hybrid-build.json"] = hybrid_build_report_path.read_bytes()
+    files["bunsen_off5_lower.py"] = (LAB / "bunsen_off5_lower.py").read_bytes()
+    files["README.txt"] = _make_hybrid_readme(
+        qa, version_tag, source_zip.name, tsv_stats, build_report
+    ).encode("utf-8")
+
+    sums_lines = [
+        f"{sha256_bytes(files[rel])}  {rel}\n" for rel in sorted(files.keys())
+    ]
+    files["SHA256SUMS.txt"] = "".join(sums_lines).encode("utf-8")
+
+    out_zip.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=out_zip.parent) as td:
+        tmp_zip = Path(td) / out_zip.name
+        with ZipFile(tmp_zip, "w", compression=ZIP_DEFLATED, compresslevel=9) as zout:
+            for rel in sorted(files.keys()):
+                zi = ZipInfo(f"{root_dir}/{rel}", date_time=(2026, 12, 31, 0, 0, 0))
+                zi.compress_type = ZIP_DEFLATED
+                zout.writestr(zi, files[rel], compresslevel=9)
+        os.replace(tmp_zip, out_zip)
+
+    return {
+        "zip": out_zip.name,
+        "bytes": out_zip.stat().st_size,
+        "sha256": sha256_file(out_zip),
+        "file_count": len(files),
+        "sources_tsv": tsv_stats,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("source_zip", type=Path)
@@ -224,16 +360,31 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--qa-json", type=Path, required=True)
     p.add_argument("--out-zip", type=Path, required=True)
     p.add_argument("--version-tag", default="v0.14.0")
+    p.add_argument("--hybrid", action="store_true", help="Package a Hybrid OFF5 TTF (with bunsen_off5_lower.py)")
+    p.add_argument("--verify-json", type=Path, default=None)
+    p.add_argument("--build-report-json", type=Path, default=None)
     args = p.parse_args(argv)
 
-    res = package_one(
-        args.source_zip,
-        args.off5_ttf,
-        args.gid_map,
-        args.qa_json,
-        args.out_zip,
-        version_tag=args.version_tag,
-    )
+    if args.hybrid:
+        res = package_hybrid(
+            args.source_zip,
+            args.off5_ttf,
+            args.gid_map,
+            args.qa_json,
+            args.out_zip,
+            hybrid_build_report_path=args.build_report_json,
+            verify_json_path=args.verify_json,
+            version_tag=args.version_tag,
+        )
+    else:
+        res = package_one(
+            args.source_zip,
+            args.off5_ttf,
+            args.gid_map,
+            args.qa_json,
+            args.out_zip,
+            version_tag=args.version_tag,
+        )
     print(
         f"Packaged {res['zip']} ({res['bytes']:,} bytes, sha256={res['sha256'][:16]}..., "
         f"files={res['file_count']}, sources_tsv={res['sources_tsv']})"

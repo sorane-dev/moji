@@ -79,8 +79,11 @@ python scripts/glyph_lab/package_off5.py \
 OFF 第5版単一フォントをマスター正本として保持し、文書や Web ページ単位でサブセット化してから `beyond64k lower` を通すと、**macOS CoreText / Windows / ブラウザ / WOFF2 対応の 16-bit OpenType 1.x** へ無損失降格できます。
 
 ```sh
-hb-subset BunsenKAGEMincho-OFF5-VF.ttf --text-file=doc.txt --layout-features='*' -o sub.ttf
-python -m fontTools.ttLib.beyond64k lower sub.ttf -o sub-ot1.ttf
+# 任意の OFF5 フォント（Plain / Hybrid VARC+cubic / Native）を 1 コマンドで 16-bit OT 1.x + WOFF2 へ降格
+python scripts/glyph_lab/bunsen_off5_lower.py \
+  BunsenKAGEMincho-OFF5-Hybrid-VF.ttf \
+  --text-file doc.txt --wght 400 \
+  -o sub-ot1.ttf --woff2 sub-ot1.woff2
 ```
 
 ---
@@ -343,3 +346,37 @@ python scripts/glyph_lab/bunsen_off5_hybrid.py \
 
 - **純粋な `VARC` 再現精度の確定**: 上流 `v0.14.0` との生成差を含まない単一 KAGE ソース比較では、`ALL` 平均 IoU **`0.94117`**（`24px: 0.94360`）・最小 **`0.79504`**・ウェイト差わずか `0.011`（`400=0.9459` 対 `700=0.9348`）で、かつファイルサイズ **−47.3%**（`9.59 MB → 5.05 MB`）を達成。
 - Pango 1.59 + Cairo 1.18.6 (`fc`) の PNG（17 KB）/ PDF（7.0 KB）および `hb-view`（`wght=400/700`）ともトーフ 0 個で正常描画。
+
+---
+
+## 5. 実運用ツール・QA スイート・再現リリース自動化
+
+`preview.2` までの手動検証パイプラインを、任意の文選KAGEリリースへ追従できるツール群として整備しました。
+
+| ファイル | 役割 |
+| :--- | :--- |
+| [bunsen_off5_lower.py](../scripts/glyph_lab/bunsen_off5_lower.py) | `uharfbuzz` インプロセス 24-bit サブセット → 2 パス `VARC` 展開・`Cu2QuPen` 2 次変換（`vertOriginY` 保持）→ `beyond64k.lower_tables()` → 不要部品刈り込み → `.ttf` / `.woff2` 出力を 1 コマンド化。平文 2 次 OFF5 向け `--keep-vf`（`VARC`/3 次を含む場合は拒否）も実装。 |
+| [check_off5_hybrid.py](../scripts/glyph_lab/check_off5_hybrid.py) | 構成検証（`GLYF -> VARC` 破損参照 0 件）、HarfBuzz 15 シェーピング照合（`cmap` 12 / IVS 14・15 / `vert` / `jp90`）、全件非空白監査、16-bit 降格往復（`wght=400/700` 水平・縦書き一致 + WOFF2）、Rust `moji-kage verify-font` を一括実行。 |
+| [package_off5.py](../scripts/glyph_lab/package_off5.py) | `--hybrid` モードを追加。ライセンス・`DATA/`・リマップ済み `sources.tsv`・`QA/hybrid-qa.json`・`QA/verify-font.json`・`bunsen_off5_lower.py`・`README.txt`・`SHA256SUMS.txt` を ZIP（deflate level 9）に同梱。 |
+| [build_off5_hybrid.sh](../scripts/build_off5_hybrid.sh) | 上流 ZIP 展開 → `bunsen_off5_merge.py` → `moji-kage export-off5-hybrid` → `bunsen_off5_hybrid.py` → `check_off5_hybrid.py` → `package_off5.py --hybrid` → `SHA256SUMS.txt` 生成・検証を一気通貫実行。 |
+| [release-off5.yml](../.github/workflows/release-off5.yml) | `workflow_dispatch` 専用の再現ビルド・SLSA provenance 付与・Pre-release 公開（既定 `publish: false`、公開時は常に `--prerelease --latest=false`）。 |
+
+### 主な使い方
+
+```sh
+# 1. OFF5 Hybrid -> 16-bit OpenType 1.x + WOFF2（任意ウェイトで静的インスタンス化）
+python scripts/glyph_lab/bunsen_off5_lower.py \
+  BunsenKAGEMincho-OFF5-Hybrid-VF.ttf \
+  --text-file doc.txt --wght 700 \
+  -o doc-bold.ttf --woff2 doc-bold.woff2
+
+# 2. リリース一式を再現ビルド・QA・パッケージ化
+bash scripts/build_off5_hybrid.sh \
+  --style both \
+  --release-tag bunsen-v0.14.0 \
+  --version-tag v0.14.0 \
+  --originals work/originals \
+  --out work/off5-hybrid \
+  --python /path/to/python3.12 \
+  --allow-rolling-glyphwiki
+```
