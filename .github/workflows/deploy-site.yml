@@ -125,7 +125,7 @@ jobs:
       - name: Check the index, names, IVSes and every SVG sheet
         run: TEST_STUDY_DATA=1 node --test site/bunsen-study.test.mjs
       - name: Install worker-build
-        run: cargo install --locked worker-build --version 0.9.0
+        run: cargo install --locked worker-build --version 0.10.0
       - name: Deploy the search Worker
         working-directory: preview
         env:

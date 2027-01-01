@@ -9,7 +9,7 @@ repository.workspace = true
 sqlite = ["dep:rusqlite"]
 
 [dependencies]
-rusqlite = { version = "0.43.0", optional = true, features = ["bundled"] }
+rusqlite = { version = "0.44.0", optional = true, features = ["bundled"] }
 
 [[bin]]
 name = "cluster-preview"
