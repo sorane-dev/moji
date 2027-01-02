@@ -2,3 +2,4 @@
 # Keep the public /fit-gap/ audit and /bunsen/ articles independent of them.
 /fit-gap/compare/**
 /fit-gap/compact/**
+/bunsen/mincho-ofl/**

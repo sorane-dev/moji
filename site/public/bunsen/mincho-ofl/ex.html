@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>文選KAGE明朝 EX面　全グリフ一覧</title>
+  <link rel="icon" type="image/svg+xml" href="../mark.svg">
+  <link rel="stylesheet" href="../book.css">
+  <link rel="stylesheet" href="proof.css">
+  <script defer src="indexing.js"></script>
+  <script defer src="printing.js"></script>
+  <script defer src="data/extra.js"></script>
+  <script defer src="extra.js"></script>
+</head>
+<body>
+<header class="mast">
+  <a class="brand home" href="../"><span>文</span>文選の書体</a>
+  <nav aria-label="検証資料">
+    <a href="index.html">三書体比較</a>
+    <a href="ex.html" aria-current="page">KAGE EX面</a>
+    <a href="index.html#gap">収録差</a>
+    <a href="index.html#help">見方</a>
+  </nav>
+</header>
+<main>
+  <section class="heading">
+    <div>
+      <p class="kicker">別冊　／　文選KAGE明朝 0.14.0　標準 400</p>
+      <h1>EX面の全グリフ</h1>
+    </div>
+    <p class="intro">KAGEのEX面を単独で表示します。<br>三書体比較の集計からは除外しています。</p>
+  </section>
+  <p id="waiting" role="status">グリフ索引を開いています…</p>
+  <section id="browser" aria-label="EX面で探す" hidden>
+    <form id="search" role="search" autocomplete="off">
+      <div class="query">
+        <label for="q" class="a11y">EX面の文字、Unicode、GID</label>
+        <input id="q" type="search" enterkeyhint="search" maxlength="1500" placeholder="文字、U+符号、GIDを入力" spellcheck="false">
+        <button type="submit" class="primary">検索</button>
+      </div>
+    </form>
+    <div class="examples">
+      <button id="all">全グリフに戻る</button>
+      <button data-q="U+2E80">U+2E80</button>
+      <button data-q="U+33479">U+33479</button>
+      <button data-q="GID:401">GID:401</button>
+    </div>
+    <div class="criteria">
+      <label><select id="sort" aria-label="並べ方"><option value="g">GID順</option><option value="c">Unicode順</option></select></label>
+      <div class="adjust">
+        <label><input type="checkbox" id="grid">補助線</label>
+        <label class="zoom">小<input type="range" min="36" max="144" value="78" id="size" aria-label="文字サイズ">大</label>
+      </div>
+    </div>
+    <div class="toolbar">
+      <div id="summary" role="status"></div>
+      <div class="pager">
+        <button data-step="-1" aria-label="前のページ">‹</button>
+        <label for="page" class="a11y">ページ番号</label><input type="number" id="page" min="1" value="1">
+        <span id="pages"></span><button data-step="1" aria-label="次のページ">›</button>
+      </div>
+    </div>
+    <div id="tiles"></div>
+    <div class="toolbar foot">
+      <a href="index.html">三書体比較に戻る</a>
+      <div class="pager"><button data-step="-1" aria-label="前へ">‹</button><span id="pagecopy"></span><button data-step="1" aria-label="次へ">›</button></div>
+    </div>
+    <p class="small" id="source"></p>
+  </section>
+</main>
+<footer><a href="https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.14.0">文選KAGE明朝</a><a href="#search">先頭に戻る ↑</a></footer>
+<dialog id="plate" aria-labelledby="plate-name">
+  <div class="plate-top">
+    <h2 id="plate-name"></h2>
+    <div class="pager"><button id="prev" aria-label="前の字">‹</button><button id="next" aria-label="次の字">›</button><button id="close" aria-label="閉じる" autofocus>×</button></div>
+  </div>
+  <div id="plate-body"></div>
+  <div id="plate-notes"></div>
+  <div class="actions"><button class="link" id="copy">文字をコピー</button><button class="link" id="share">リンクをコピー</button></div>
+</dialog>
+</body>
+</html>

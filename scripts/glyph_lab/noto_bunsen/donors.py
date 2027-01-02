@@ -9,16 +9,17 @@ from __future__ import annotations
 
 import csv
 from collections import Counter
-from itertools import pairwise
+from itertools import combinations, pairwise
 from pathlib import Path
 
 import pathops
 from fontTools.pens.recordingPen import replayRecording
-
 from noto_parts import ADDITIONS, assemble, check, rings, sha, unicode_map
 
 from .repertoire import aliases, sequence
 from .static import assembled, replace, to_tt
+
+MAX_COMPONENTS = 6
 
 PLANS = {
     "Sans": "ae92be9e5155a01b495aea5d7b34cebc7742bfa256956f6a6a30a7041c272d0f",
@@ -29,6 +30,10 @@ PLANS = {
 def recipes(style):
     src = Path(__file__).with_name(style + ".tsv")
     check(sha(src) == PLANS[style], "Unexpected component manifest")
+    return read_recipes(src)
+
+
+def read_recipes(src):
     rows = {}
     with src.open(encoding="utf8", newline="") as fp:
         for row in csv.DictReader(fp, delimiter="\t"):
@@ -61,18 +66,23 @@ def cut(source, ids, dx, dy):
     ]
 
 
-def join(halves):
+def join(components):
+    """Require positive ink and check each pair, including nonadjacent pieces."""
+    check(2 <= len(components) <= MAX_COMPONENTS, "Expected two to six components")
     ink = []
-    for ops in halves:
+    for ops in components:
         p = pathops.Path()
         replayRecording(ops, p.getPen())
         check(p.area > 0, "Empty donor")
         ink.append(p)
     check(
-        len(ink) == 2 and not pathops.op(*ink, pathops.PathOp.INTERSECTION).area,
+        all(
+            not pathops.op(a, b, pathops.PathOp.INTERSECTION).area
+            for a, b in combinations(ink, 2)
+        ),
         "Donor collision",
     )
-    return assembled(halves)
+    return assembled(components)
 
 
 def separated(noto, style):

@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>明朝三書体の字形比較　文選の書体</title>
+  <meta name="description" content="IPAmj明朝、文選KAGE明朝、文選明朝 OFL の全グリフを検証。文字・異体字列・行政事務標準文字の番号・GIDで検索し、同じ大きさで比較できます。KAGE EX面は別掲。">
+  <link rel="icon" type="image/svg+xml" href="../mark.svg">
+  <link rel="stylesheet" href="../book.css">
+  <link rel="stylesheet" href="proof.css">
+  <script defer src="indexing.js"></script>
+  <script defer src="ledger.js"></script>
+  <script defer src="legacy-006.js"></script>
+  <script defer src="printing.js"></script>
+  <script defer src="data/catalog.js"></script>
+  <script defer src="data/rows.js"></script>
+  <script defer src="data/names.js"></script>
+  <script defer src="data/origins.js"></script>
+  <script defer src="data/quality.js"></script>
+  <script defer src="proof.js"></script>
+</head>
+<body>
+<header class="mast">
+  <a class="brand home" href="../"><span>文</span>文選の書体</a>
+  <nav aria-label="検証資料">
+    <a href="index.html" aria-current="page">三書体比較</a>
+    <a href="ex.html">KAGE EX面</a>
+    <a href="#gap">収録差</a>
+    <a href="#help">見方</a>
+  </nav>
+</header>
+<main>
+  <section class="heading" aria-labelledby="heading">
+    <div>
+      <p class="kicker">字形検証　／　標準 400</p>
+      <h1 id="heading">明朝三書体の字形比較</h1>
+    </div>
+    <p class="intro">同じ文字を、同じ大きさで。<br>行を選ぶと拡大して重ねられます。</p>
+  </section>
+  <noscript>検証用の索引を開くには JavaScript が必要です。</noscript>
+  <p id="waiting" role="status">グリフ索引を開いています…</p>
+  <section id="browser" aria-label="字形を探す" hidden>
+    <form id="search" role="search" autocomplete="off">
+      <div class="query">
+        <label class="a11y" for="q">文字、MJ・GJ番号、Unicode、書体名とGID</label>
+        <input id="q" type="search" enterkeyhint="search" maxlength="1500" placeholder="文字、MJ・GJ番号、U+符号、GIDを入力" spellcheck="false" aria-describedby="examples">
+        <button class="primary" type="submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/></svg>検索</button>
+      </div>
+      <button id="reset" type="button" class="link">初期表示</button>
+    </form>
+    <div class="examples" id="examples">
+      <span>検索例</span>
+      <button id="triage">優先して確認</button>
+      <button data-q="邊邉辺">邊 邉 辺</button>
+      <button id="partscheck">部品の違い</button>
+      <button id="revisions">修正した字形</button>
+      <button data-q="MJ010218">MJ010218</button>
+      <button data-q="GJ000255">GJ000255</button>
+      <button data-q="MJ006372 MJ006373">乂 の2字形</button>
+      <button data-q="MJ031204">MJ031204</button>
+      <button data-q="U+31F7 U+309A">結合文字</button>
+    </div>
+    <div id="round-tools" hidden>
+      <span>今回の校正</span>
+      <div id="round-groups"></div>
+      <div id="round-count" role="status"></div>
+      <button id="round-next" class="link" hidden>未判定の字へ ›</button>
+    </div>
+    <div class="criteria">
+      <div class="selects">
+        <label><span class="a11y">比較する範囲</span>
+          <select id="scope" aria-label="比較する範囲">
+            <option value="picks">見本</option>
+            <optgroup id="round-options" label="今回の校正" hidden></optgroup>
+            <optgroup label="構造の検査・文字図形番号で照合">
+              <option value="high">優先して確認</option>
+              <option value="quality">検出候補すべて</option>
+              <option value="local">部品の局所差</option>
+              <option value="local-only">局所検査のみで検出</option>
+              <option value="short">線が少ない候補</option>
+              <option value="more">線が多い候補</option>
+              <option value="holes">囲みの数が違う候補</option>
+              <option value="strength">黒みの差が大きい候補</option>
+              <option value="todo">優先候補のうち未確認</option>
+              <option value="later">検出候補のうち未確認</option>
+              <option value="follow">調整後も検出した字形</option>
+            </optgroup>
+            <optgroup label="明朝400での校正履歴">
+              <option value="changed">字形を修正</option>
+              <option value="stroke">線の太さを調整</option>
+              <option value="firstpass">一次確認</option>
+              <option value="recheck">確認時から輪郭に変更あり</option>
+              <option value="probes">部品の機械検査あり</option>
+              <option value="probe-open">部品の差・判別保留</option>
+              <option value="manual-only">部品の目視項目のみ</option>
+              <option value="points">部品の目視項目を含む全件</option>
+            </optgroup>
+            <optgroup id="part-groups" label="部品ごとの検出理由"></optgroup>
+            <optgroup label="入力から探す">
+              <option value="all">全行・別名を含む</option>
+              <option value="direct">単独符号と異体字列</option>
+              <option value="admin">行政事務標準文字</option>
+              <option value="defaults">既定字形の違い</option>
+              <option value="features">IPAmjの置換経路</option>
+            </optgroup>
+            <optgroup label="各GIDを1回ずつ">
+              <option value="ipa">IPAmj 全グリフ</option>
+              <option value="kage">KAGE 全グリフ（MJ・GJ）</option>
+              <option value="ofl">文選OFL 全グリフ</option>
+              <option value="unmatched">同じ照合経路がないグリフ</option>
+              <option value="wide">うちOFLで既定の字幅が全角</option>
+              <option value="othergap">うち全角での対応もないもの</option>
+              <option value="added">OFLで追加した非漢字</option>
+              <option value="replaced">試作004から置換した行政文字</option>
+            </optgroup>
+            <optgroup label="このブラウザーの校正記録">
+              <option value="review">要修正</option>
+              <option value="ok">確認済み</option>
+              <option value="pending">旧版・再確認</option>
+              <option value="notes">記録あり</option>
+            </optgroup>
+          </select>
+        </label>
+        <label><span class="a11y">絞り込み</span>
+          <select id="filter" aria-label="絞り込み">
+            <option value="">絞り込みなし</option>
+            <optgroup label="収録状況">
+              <option value="all3">三書体共通</option>
+              <option value="ipo">IPAmjにありOFLにない</option>
+              <option value="konly">KAGEだけ</option>
+              <option value="oonly">OFLだけ</option>
+              <option value="kgo">KAGE・OFLのみ</option>
+              <option value="ipo2">IPAmj・OFLのみ</option>
+            </optgroup>
+            <optgroup label="符号と機能">
+              <option value="han">漢字</option>
+              <option value="nonhan">非漢字</option>
+              <option value="hentaigana">変体仮名など</option>
+              <option value="scalar">単独符号</option>
+              <option value="variation">異体字列</option>
+              <option value="ivs">IVS</option>
+              <option value="pup">私用符号</option>
+              <option value="gj">GJ追加文字</option>
+              <option value="feature">OpenType置換</option>
+              <option value="vertical">縦書き形</option>
+              <option value="internal">入力経路なし</option>
+            </optgroup>
+            <optgroup label="文選明朝 OFLの由来">
+              <option value="chinese">中国大陸・台湾・香港</option>
+              <option value="parts">部品の組み直し</option>
+              <option value="individual">個別調整</option>
+              <option value="legacy">Noto旧版を使用</option>
+              <option value="added">非漢字の追加分</option>
+            </optgroup>
+            <optgroup id="part-filter" label="部品の確認箇所・全対象件数"></optgroup>
+          </select>
+        </label>
+      </div>
+      <div class="adjust">
+        <div class="pairing" role="radiogroup" aria-label="照合の基準">
+          <label><input id="align" type="radio" name="match" checked><span>文字図形番号</span></label>
+          <label><input id="native" type="radio" name="match"><span>同じ入力</span></label>
+        </div>
+        <label><input id="grid" type="checkbox">補助線</label>
+        <label class="zoom"><span class="a11y">文字サイズ</span>小<input type="range" min="36" max="144" step="6" value="78" id="size">大</label>
+      </div>
+    </div>
+    <div class="toolbar">
+      <div id="summary" role="status"></div>
+      <div class="pager">
+        <button data-step="-1" aria-label="前のページ">‹</button>
+        <label for="page" class="a11y">ページ番号</label>
+        <input type="number" id="page" min="1" value="1" inputmode="numeric">
+        <span id="pages"></span>
+        <button data-step="1" aria-label="次のページ">›</button>
+      </div>
+      <button class="link share" id="share">リンクをコピー</button>
+    </div>
+    <div class="caution" id="caution" hidden></div>
+    <div class="head matrix" id="heads">
+      <div>識別子・符号</div>
+      <div>IPAmj明朝<small id="nipa"></small></div>
+      <div>文選KAGE<span>明朝</span><small id="nkage"></small></div>
+      <div>文選明朝 OFL<small id="nofl"></small></div>
+      <div>OFLの由来</div>
+    </div>
+    <div id="rows" aria-label="比較結果"></div>
+    <div class="toolbar foot">
+      <label>表示件数 <select id="limit" aria-label="1ページの表示件数"><option>12</option><option selected>24</option><option>48</option><option>96</option></select></label>
+      <div class="pager">
+        <button data-step="-1" aria-label="前のページに戻る">‹</button>
+        <span id="pagecopy"></span>
+        <button data-step="1" aria-label="次のページに進む">›</button>
+      </div>
+    </div>
+    <div class="actions ledger">
+      <input type="file" id="record-file" accept=".tsv,.txt,text/tab-separated-values,text/plain" hidden>
+      <button id="read-notes" class="link">記録を読み込む</button>
+      <button id="older" class="link" hidden>前の版の記録を読み込む</button>
+      <button id="save" class="link">校正記録を保存</button>
+      <button id="show-notes" class="link" hidden>記録を見る</button>
+    </div>
+    <p id="read-result" class="caution" role="status" hidden></p>
+    <p class="small" id="save-status">校正記録はこのブラウザー内で保存します。TSVには判定したときの照合方法に合わせて各欄のGIDを記録します。版をまたぐときはTSVも保存してください。旧版の記録はMJ・GJ番号で照合し、再確認に回します。既存の記録は上書きしません。</p>
+  </section>
+  <section class="notes" id="gap" aria-labelledby="gap-title">
+    <p class="kicker">収録差　／　IPAmj明朝 006.01 基準</p>
+    <h2 id="gap-title">どこまで対応しているか</h2>
+    <p id="coverage"></p>
+    <div id="metrics"></div>
+    <div id="detail-gap"></div>
+    <h3>線の過不足と部品の違い</h3>
+    <p id="risk-count"></p>
+    <p id="passes"></p>
+    <p id="part-summary"></p>
+    <p id="round-help" hidden></p>
+    <details>
+      <summary>候補の選び方と限界</summary>
+      <p>文字図形番号を基に、MJはIPAmj明朝、GJは追加明朝を原字として照合しました。仮想ボディ160ピクセルで描画した後、外接矩形を一辺112ピクセルに揃えています。上下と左右から走査して線の本数、原字から離れている線の広がり、囲み、黒みを比べ、原字とKAGEに共通する線の過不足を優先しています。</p>
+      <p>横画の切れ目、点、部品の中の小さな囲み、縦横の線の出入りは局所でも検査します。本数や面積は文字ごとの外接矩形に合わせた値です。検出理由別のリストには同じ字が重複して出る場合があります。</p>
+      <p>検査値は校正の順番を決める目安です。書風や画の位置の違いでも候補になり、点や小さい部品の誤りが漏れることもあります。差の大きい範囲を朱枠で示します。朱枠は修正位置の指定ではありません。変体仮名など286件は崩し方の差が大きいため、測定に含め、漢字の優先順位とは分けています。</p>
+    </details>
+    <details>
+      <summary>機能別の入力経路を確認</summary>
+      <p>各書体に同じ入力と置換機能があるかを数えます。別の入力で同じグリフが出せる場合があるため、経路数とグリフ数は異なります。</p>
+      <table><thead><tr><th scope="col">機能</th><th scope="col">IPAmj</th><th scope="col">KAGE</th><th scope="col">OFL</th></tr></thead><tbody id="features"></tbody></table>
+    </details>
+    <div class="downloads">
+      <a href="data/screen-info.json" download>検査条件と照合結果</a>
+      <a id="changes-link" href="data/changes.tsv" download hidden>前版から変わった輪郭と字幅</a>
+      <a id="round-link" href="data/round.tsv" download hidden>前回の校正からの変更</a>
+      <a id="parts-report" href="data/parts.tsv" download hidden>部品ごとの測定値とGID</a>
+      <a id="history-link" href="data/reviews.tsv" download>明朝400の校正履歴と確認箇所</a>
+      <a href="data/structure.tsv" download>全行政文字の構造検査</a>
+      <a href="data/IPAmj-glyphs.tsv" download>全GIDの対応表</a>
+      <a href="data/IPAmj-inputs.tsv" download>入力経路の一覧</a>
+      <a href="data/IPAmj-defaults.tsv" download>既定字形の差</a>
+      <a href="data/summary.json" download>集計 JSON</a>
+    </div>
+  </section>
+  <section id="help" class="notes" aria-labelledby="help-title">
+    <p class="kicker">索引と出典</p>
+    <h2 id="help-title">比較の見方</h2>
+    <h3>文字図形番号と通常入力を区別する</h3>
+    <p>単独符号、異体字列、結合文字、縦書きなどの置換経路を揃えます。グリフ番号（GID）は書体と面の中だけで有効です。文字を入力するとその字の異体字や置換形も並びます。異体字列を貼るか、<code>U+5207 U+E0102</code> のように指定すると、その入力だけを確認できます。</p>
+    <p>同じ符号でも通常表示の異体字が異なる場合があります。初期表示では文字図形番号を優先します。MJ番号がある字は、その番号に対応するIPAmjのグリフを表示します。「同じ入力」では、その符号や置換で実際に選ばれる字形を表示します。GJの原字は行を開いて「追加明朝」で確認できます。</p>
+    <h3>全グリフを順に見る</h3>
+    <p>「全グリフ」は各面のGID順です。複数の入力方法がある字は代表の1行だけを載せ、別の入力は拡大画面からたどれます。<code>IPAmj:0</code>、<code>KAGE GJ:24</code>、<code>OFL MJ:1234</code>、<code>GID:500</code> で直接指定できます。<code>GSUB:vert</code> は縦書きの置換を検索します。<a href="ex.html">KAGE EX面</a>は単独一覧です。</p>
+    <p>「未収録」はその符号や経路がないこと、「空白」は輪郭を持たないグリフがあることを示します。書体の自動補完は行いません。入力経路のないグリフは、別の書体の同じ番号に対応付けていません。重複や内部用のグリフも件数に含みます。</p>
+    <h3>字形と機能の違い</h3>
+    <p>各書体の標準ウェイトを同じemで組み、送り幅の中央と基準線を揃えた図版です。補助線は仮想ボディと中心を示します。縦書きの行は置換後の字形です。縦組みの原点、ヒンティング、環境に依存する表示差は再現しません。文脈や言語による置換結果は単純な入力から一意に決まらない場合があります。</p>
+    <p>IPAmj明朝と文選KAGE明朝は照合にのみ使用しています。校正メモを含む検索や照合はブラウザー内で行います。リンクに検索条件と表示位置が入ります。メモは入りません。</p>
+    <details><summary>書体の版と検証ファイル</summary><div id="sources"></div></details>
+    <div class="downloads">
+      <a href="https://moji.or.jp/mojikiban/font/">IPAmj明朝</a>
+      <a href="https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.14.0">文選KAGE明朝</a>
+      <a href="https://www.digital.go.jp/policies/local_governments/character-specification#mincho-font">追加明朝</a>
+      <a href="https://github.com/sorane-dev/moji">文選の開発資料</a>
+    </div>
+  </section>
+</main>
+<footer><span>文選の書体　／　字形検証</span><a href="#heading">先頭に戻る ↑</a></footer>
+<dialog id="plate" aria-labelledby="plate-name">
+  <div class="plate-top">
+    <div><p class="kicker" id="plate-no"></p><h2 id="plate-name"></h2></div>
+    <div class="pager">
+      <button id="prev" aria-label="前の行">‹</button>
+      <button id="next" aria-label="次の行">›</button>
+      <button id="close" aria-label="閉じる" autofocus>×</button>
+    </div>
+  </div>
+  <div class="adjust plate-adjust">
+    <label><input type="checkbox" id="plate-grid">補助線</label>
+    <label id="areas" hidden><input type="checkbox" id="plate-areas" checked>差の範囲</label>
+    <label id="match"><input type="checkbox" id="plate-align">文字図形番号で照合</label>
+    <label id="gj"><input type="checkbox" id="plate-gj">追加明朝を表示</label>
+    <label><span class="a11y">拡大図の比較方法</span><select id="layers">
+      <option value="">三書体を並べる</option>
+      <option value="previous" hidden>原字・前回・今回を並べる</option>
+      <option value="delta" hidden>前回と今回を重ねる</option>
+      <option value="ipa">IPAmjとOFLを重ねる</option>
+      <option value="kage">KAGEとOFLを重ねる</option>
+      <option value="ik">IPAmjとKAGEを重ねる</option>
+    </select></label>
+    <label id="mix-box" hidden>濃度<input type="range" id="mix" min="0" max="100" value="52"></label>
+  </div>
+  <div id="plate-body"></div>
+  <div id="fast" hidden>
+    <div class="actions">
+      <button id="fast-ok" aria-keyshortcuts="1"><kbd>1</kbd> 確認済み → 次</button>
+      <button id="fast-review" aria-keyshortcuts="2"><kbd>2</kbd> 要修正 → 次</button>
+      <button id="fast-undo" class="link" disabled>直前を取り消す</button>
+      <span id="fast-progress"></span>
+    </div>
+    <div id="fast-result" role="status"></div>
+  </div>
+  <div id="plate-notes"></div>
+  <div class="actions">
+    <button class="link" id="variants">異体字を並べる</button>
+    <button class="link" id="copy">文字をコピー</button>
+    <button class="link share">リンクをコピー</button>
+  </div>
+  <div id="record">
+    <label><span class="a11y">確認状態</span><select id="decision">
+      <option value="">未確認</option><option value="pending" hidden>旧版・再確認</option><option value="ok">確認済み</option><option value="review">要修正</option>
+    </select></label>
+    <input type="text" id="memo" placeholder="この行の校正メモ" aria-label="この行の校正メモ" maxlength="1000">
+    <button id="record-save" class="primary">記録</button>
+  </div>
+  <p id="notice" role="status"></p>
+</dialog>
+</body>
+</html>

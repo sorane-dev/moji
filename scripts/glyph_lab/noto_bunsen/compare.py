@@ -8,7 +8,6 @@ import json
 from pathlib import Path
 
 from fontTools.ttLib import TTFont
-
 from noto_parts import check, sha
 
 from .repertoire import FACES, equivalent, fingerprint, mapping
@@ -22,7 +21,7 @@ def rows(path):
         yield from csv.DictReader(f, delimiter="\t")
 
 
-def compare(reference, study, style):
+def compare(reference, study, style, *, append_only=False):
     result = {
         "published": reference.name,
         "study": study.name,
@@ -37,14 +36,17 @@ def compare(reference, study, style):
         ):
             expected = mapping(source)
             keys = mapping(actual)
-            equivalent(expected, keys)
+            if append_only and not index:
+                equivalent(expected, {k: n for k, n in keys.items() if k in expected})
+            else:
+                equivalent(expected, keys)
             combined.update(keys)
             count = len(actual.getBestCmap())
             result[face] = {
                 "scalars": count,
                 "variations": len(keys) - count,
                 "missing": 0,
-                "extra": 0,
+                "extra": len(keys.keys() - expected.keys()),
                 "changed_aliases": 0,
                 "alias_sha256": fingerprint(keys),
             }

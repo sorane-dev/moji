@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>@@TITLE@@　字形確認表</title>
+<style>
+@font-face{font-family:Bunsen;src:url(data:font/woff;base64,@@MJ@@) format("woff")}
+@font-face{font-family:Admin;src:url(data:font/woff;base64,@@GJ@@) format("woff")}
+*{box-sizing:border-box}
+:root{--fg:#1a2524;--mute:#58645f;--paper:#f9f8f4;--hair:#d4dad3;--green:#0b6357;--red:#a33824;--size:52px}
+body{margin:0;background:var(--paper);color:var(--fg);font:15px/1.65 system-ui,sans-serif}
+main{max-width:1216px;margin:auto;padding:28px 5% 64px}
+header,.spread,.tools,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{font-size:12px;letter-spacing:.07em;border-bottom:1px solid var(--fg);padding-bottom:10px}
+.header-label{color:var(--green);display:flex;align-items:center;gap:11px;font-weight:600}
+.header-label:before{content:"";display:inline-block;width:10px;height:10px;background:var(--red)}
+h1{font:400 clamp(35px,4.2vw,53px)/1.35 Bunsen,serif;letter-spacing:.06em;margin:26px 0 19px}
+p{margin:0}
+#scope{display:block;color:var(--green);font-variant-numeric:tabular-nums}
+.meta{color:var(--mute);font-size:13px;line-height:1.9}
+#donor{width:9em;font:inherit;color:inherit;border:1px solid #bdc5bd;border-radius:4px;padding:6px 8px;background:white}
+button,input,select,textarea{font:inherit;accent-color:var(--green)}
+button,select{background:white;border:1px solid #bdc5bd;padding:6px 13px;color:var(--fg);border-radius:4px;cursor:pointer}
+button:hover,select:hover{border-color:var(--green);color:var(--green)}
+button[aria-pressed=true],button.primary{background:var(--green);border-color:var(--green);color:white}
+button:disabled{opacity:.42;pointer-events:none}
+:focus-visible{outline:3px solid #bc6129;outline-offset:3px}
+textarea{font:20px/1.6 Bunsen,Admin,serif;width:100%;display:block;min-height:76px;resize:vertical;padding:12px 14px;line-height:1.6;border:1px solid #aeb9b1;border-radius:3px;background:#fff;color:var(--fg)}
+nav,.tools{justify-content:flex-start;gap:7px;font-size:13px}
+nav{margin:12px 0 23px}
+nav button{padding:5px 12px}
+h2{font-size:15px;letter-spacing:.055em;margin:0;color:var(--green);font-weight:600}
+.preview{display:flex;align-items:center;justify-content:center;min-height:171px;padding:18px 12px;margin:13px 0;border-top:1px solid var(--fg);border-bottom:1px solid var(--fg);overflow:auto;background:white}
+#sample{font:400 var(--size)/1.52 Bunsen;overflow-wrap:anywhere;white-space:pre-wrap;max-width:100%;min-width:0;max-height:520px;overflow:auto}
+.vertical #sample{writing-mode:vertical-rl;height:442px;max-height:65vh}
+.gj{font-family:Admin}
+.missing{font:14px/1.5 system-ui,sans-serif;padding:.25em .4em;border:1px dashed var(--red);color:var(--red);vertical-align:middle}
+#size{width:110px;vertical-align:middle;margin:0 7px}
+output{display:inline-block;min-width:43px;font-variant-numeric:tabular-nums}
+#statistics{font-size:13px;color:var(--mute)}
+#passage:not([hidden]){display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;margin-top:8px;font-size:13px;font-variant-numeric:tabular-nums}
+#coverage{color:var(--green);font-weight:600}
+#passage button{padding:3px 9px}
+#statistics strong,#message{color:var(--red)}
+#message{max-width:100%;overflow-wrap:anywhere;font-size:14px}
+.catalog{margin:26px 0 13px;gap:5px}
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(212px,1fr));gap:12px}
+article{position:relative;padding:14px 15px 13px;background:white;border:1px solid var(--hair);font-size:12px;overflow-wrap:anywhere}
+article .spread{gap:5px;line-height:1.5}
+article .kind{color:var(--green);font-weight:600}
+.glyph{height:136px;display:flex;justify-content:center;align-items:center;background:linear-gradient(transparent 49.75%,#eceee9 49.75%,#eceee9 50.25%,transparent 50.25%),linear-gradient(90deg,transparent 49.75%,#eceee9 49.75%,#eceee9 50.25%,transparent 50.25%);margin:10px auto 8px;width:136px}
+.glyph span{font:400 116px/1 Bunsen;white-space:pre}
+.glyph .gj{font-family:Admin}
+.vertical .glyph span{writing-mode:vertical-rl}
+code{font:12.5px/1.6 ui-monospace,monospace;color:var(--fg)}
+.detail{color:var(--mute);line-height:1.56;margin:8px 0 0}
+.detail small{font-size:inherit}
+article button{margin-top:9px;padding:4px 8px;color:var(--green)}
+footer{font-size:13px;border-top:1px solid var(--hair);padding-top:20px;margin-top:27px;align-items:flex-start}
+summary{cursor:pointer;color:var(--green)}
+details{margin-top:18px;font-size:13px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.55 monospace}
+.pending .preview,.pending #cards{visibility:hidden}
+[hidden]{display:none!important}
+dialog{color:var(--fg);background:var(--paper);border:0;border-top:3px solid var(--green);max-width:min(840px,95vw);width:100%;padding:25px;box-shadow:0 12px 55px #0003}
+dialog::backdrop{background:#17232199}
+#assembly{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;padding:22px 0;text-align:center}
+#assembly.triple{grid-template-columns:repeat(4,minmax(0,1fr))}
+#assembly.quad{grid-template-columns:repeat(5,minmax(0,1fr))}
+#assembly.many{grid-template-columns:repeat(3,minmax(0,1fr));max-width:615px;margin:auto}
+#assembly.many figure:nth-child(7){grid-column:2}
+#assembly.quad code,#assembly.many code{overflow-wrap:anywhere}
+@media(max-width:720px){
+ #assembly.quad,#assembly.many{grid-template-columns:repeat(2,minmax(0,1fr));max-width:400px;margin:auto}
+ #assembly.quad figure:last-child,#assembly.many figure:nth-child(7){grid-column:1/-1;width:calc(50% - 4px);justify-self:center}
+}
+#assembly figure{min-width:0;margin:0;container-type:inline-size}
+#assembly .plate{display:block;background:white;aspect-ratio:1;width:100%;font:92cqi/1.05 Bunsen;overflow:hidden}
+figcaption{font-size:13px;margin-top:8px}
+figcaption .detail{font-size:12px}
+#mechanism{font-size:13px;line-height:1.75}
+.plate svg{display:block;width:100%}
+#assembly svg{padding:3%}
+@media(max-width:540px){
+ dialog{padding:12px}
+ #assembly{gap:5px}
+ #assembly.triple{grid-template-columns:repeat(2,minmax(0,1fr));max-width:400px;margin:auto}
+ #assembly figcaption,#assembly code,#assembly .detail{font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+ dialog .tools{gap:4px}
+ dialog button{padding:4px 9px}
+}
+@media(max-width:650px){
+ main{padding:14px 4% 45px}
+ header{font-size:10px;gap:6px}
+ .mast{display:block}
+ .meta{font-size:12px;margin-bottom:12px}
+ h1{margin:19px 0 5px;font-size:36px}
+ nav{gap:5px;margin-bottom:18px}
+ nav button{padding:5px 8px}
+ #cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ article{padding:9px 9px 11px}
+ .glyph{width:100%;height:110px}
+ .glyph span{font-size:min(22vw,96px)}
+ .tools{font-size:12px}
+ .catalog .tools{width:100%;display:grid;grid-template-columns:auto 1fr auto auto auto;gap:5px}
+ .catalog .tools button,.catalog select{padding:5px 7px;min-width:0}
+ #page{min-width:0}
+ textarea{font-size:18px}
+ #sample{font-size:min(19vw,var(--size))}
+}
+@media print{
+ body,main{background:white;padding:0}textarea,nav,button,.tools,details,footer{display:none}
+ article{break-inside:avoid}#sample{max-height:none;overflow:visible}
+}
+</style>
+<main class="pending">
+<header><span class="header-label">BUNSEN MINCHO　 /　 字形校正</span><span>OFL　@@VERSION@@　 /　Regular 400</span></header>
+<div class="spread mast"><h1>文選明朝</h1><p class="meta">@@TITLE@@　字形確認表<br>@@SCALARS@@ 符号位置　・　@@VARIANTS@@ 異体字列<span id="scope"></span></p></div>
+<label for="query" class="meta">文字、U+番号、@@INPUT_IDS@@、追加明朝の GJ 番号を入力できます。</label>
+<textarea rows="1" lang="ja" id="query" maxlength="1500" placeholder="例　辻　U+5207 U+E0103　MJ007457　GJ007466" spellcheck="false"></textarea>
+<nav id="examples" aria-label="組見本と校正の例">
+<button class="primary" id="go">表示する</button>
+<button data-preset="typeset">本文</button>
+<button data-preset="parts">部品の再構成</button>
+<button data-preset="triple">三部品の例</button>
+<button data-preset="quad">四部品の例</button>
+<button data-preset="many">五・六部品の例</button>
+<button data-preset="regional">中国向けの字形</button>
+<button data-preset="zh">中国向けを使った全例</button>
+<button data-preset="earlier">旧版からの採用</button>
+<button data-preset="names">人名の4字</button>
+<button data-preset="ivs">異体字</button>
+<button data-preset="details">筆画の違い</button>
+<button data-preset="individual">個別に作字した例</button>
+<button data-preset="joints">画の接合部</button>
+<button data-preset="bars">横画の本数</button>
+<button data-preset="stems">具と判</button>
+<button data-preset="selected">部品の選び分け</button>
+<button data-preset="bmp">乄・㬧・旞・籧</button>
+<button data-preset="dots">点と冠の違い</button>
+<button data-preset="gj">追加明朝</button>
+<button data-preset="kana">変体仮名</button>
+<button data-preset="marks">結合文字</button>
+<button data-preset="same">同形の4組</button>
+<button data-preset="converted" hidden>004 からの置換</button>
+<button data-preset="pixels" hidden>小サイズの要確認</button>
+</nav>
+<div class="spread">
+<h2>組見本</h2>
+<div class="tools">
+<label for="size">大きさ<input id="size" type="range" min="9" max="128" value="52"><output for="size" id="amount">52 px</output></label>
+<button id="direction" aria-pressed="false">縦組み</button>
+</div>
+</div>
+<p id="loading" role="status">内蔵の書体を読み込んでいます。</p>
+<div class="preview"><div id="sample" lang="ja"></div></div>
+<p id="statistics" aria-live="polite"></p><p id="message" role="status"></p>
+<div id="passage" hidden>
+<output id="coverage" aria-live="polite"></output>
+<button id="gaps" aria-pressed="false">未収録の入力だけ</button>
+<button id="save">入力別の集計を保存（TSV）</button>
+</div>
+<div class="spread catalog">
+<h2>字形と出典</h2>
+<div class="tools">
+<label for="list">校正一覧</label>
+<select id="list" aria-label="一覧から選ぶ">
+<option value="">入力した文字</option>
+<option value="parts">部品からの再構成</option>
+<option value="individual">筆画を個別に調整した字形</option>
+<option value="triple">三つの部品からの再構成</option>
+<option value="quad">四つの部品からの再構成</option>
+<option value="many">五つ以上の部品からの再構成</option>
+<option value="zh">中国大陸・台湾・香港の合計</option>
+<option value="SC">中国大陸向けの字形・部品</option>
+<option value="TC">台湾向けの字形・部品</option>
+<option value="HK">香港向けの字形・部品</option>
+<option value="KR">韓国向けの字形・部品</option>
+<option value="regional">地域別・旧版の元字を採用</option>
+<option value="earlier">Noto Serif CJK 1.001 の字形・部品</option>
+<option value="newparts">今回の再構成</option>
+<option value="gj">追加明朝</option>
+<option value="kana">変体仮名と合成形</option>
+<option value="ivs">登録異体字</option>
+<option value="marks">結合文字</option>
+</select>
+<label id="filter" hidden>元字で絞る　<input type="search" id="donor" placeholder="例　烹、cid24978" maxlength="35" spellcheck="false" autocomplete="off"></label>
+<button id="before" aria-label="前の組">前へ</button>
+<output id="page">1 / 1</output>
+<button id="after" aria-label="次の組">次へ</button>
+</div>
+</div>
+<section aria-label="字形の出典" id="cards"></section>
+<footer>
+<p>画面上の字形は内蔵した試作フォントで表示します。未収録の文字は符号で示します。<br>
+本番の帳票や人名の照合には、根拠となる資料もご確認ください。</p>
+<p>インターネット接続は不要です。<br>入力はこのページ内で処理します。</p>
+</footer>
+<details><summary>見方と注意点</summary>
+<p>表示用書体は試作 OTC の各面を WOFF に変換したものです。カードの GID は配布用 OTC の番号です。表示用と配布用で字形番号は共通です。異体字列の表示にはブラウザーの対応が必要です。登録番号で検索できるのは、@@ID_SCOPE@@です。SCは中国大陸、TCは台湾、HKは香港、KRは韓国、JPは日本向けです。［1.001］は Noto Serif CJK の旧版です。表示のない元字は 2.003 です。地域別の一覧には、その地域の字形から部品を切り出した例も含みます。複数の一覧に同じ字形が出る場合があります。「中国向けを使った全例」は複数地域を併用した字を一度だけ数えます。一覧の「元字で絞る」には元字一文字か CID を入力できます。例えば「烹」または「cid24978」です。通常の文字や対応する異体字、私用符号が同じ字形を指す場合、カードに別の入力方法を表示します。</p>
+<p id="inventory-notes" hidden>「004 からの置換」は、試作 004 で文選 KAGE 明朝を使っていた行政事務標準文字のうち、今回までに Noto 由来の字形に切り替えた番号です。行政事務標準文字以外の欧文や記号は含みません。</p>
+<p>入力欄の集計は、改行を除き、異体字列と内蔵のかな合成形をそれぞれ 1 件として数えます。同じ入力の繰り返しは 1 種類です。同じ字形を指す異なる符号は別の種類に数えます。「未収録の入力だけ」は字形カードの絞り込みです。TSV には絞り込み前の符号、出現回数、収録状況を保存します。収録状況は内蔵の対応表による判定です。ブラウザーや印刷環境での表示は別途ご確認ください。</p>
+<p id="pixel-notes">一覧の「小サイズの要確認」は、収録字形を試作 004 と比べたときに白黒化で新たに同形になった異体字の組です。見本にはその組を並べ、検出したサイズを表示します。ここでのブラウザー表示と、検査で使った FreeType の描画位置・しきい値は異なります。</p>
+</details>
+<details><summary>出典・著作権・ライセンス</summary><pre>@@NOTICES@@</pre></details>
+<dialog id="plate" aria-labelledby="plate-title">
+<div class="spread"><h2 id="plate-title">Noto Serif CJK の部品</h2><button id="close">閉じる</button></div>
+<div id="assembly"></div>
+<button id="compare-jp" hidden>元字を日本向けと比較</button>
+<p id="mechanism"></p>
+<div class="spread" style="margin-top:20px">
+<p class="meta" id="here"></p>
+<div class="tools"><button id="prev-part">前の字</button><button id="next-part">次の字</button></div>
+</div>
+</dialog>
+<noscript>内蔵の字形を表示するには JavaScript を有効にしてください。</noscript>
+</main>
+<script type="application/json" id="index">@@INDEX@@</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const main=document.querySelector("main");
+const {glyphs,review,covered,replacements=[],recipes={},paths={},comparisons={},japanese={}}=JSON.parse($("index").textContent);
+const characters=new Map(), registry=new Map(), variations=new Map(), ids=new Map();
+const group={converted:[],individual:[],parts:[],earlier:[],triple:[],quad:[],many:[],regional:[],zh:[],SC:[],TC:[],HK:[],KR:[],newparts:[],marks:[],gj:[],kana:[],ivs:[],pixels:[]};
+const isVS=c=>c && /^[\uFE00-\uFE0F\u{E0100}-\u{E01EF}]$/u.test(c);
+const code=str=>[...str].map(c=>"U+"+c.codePointAt(0).toString(16).toUpperCase().padStart(4,"0")).join(" ");
+const char=n=>String.fromCodePoint(n);
+const kind={"parts-five-006":"五部品の再構成","parts-six-006":"六部品の再構成","parts-quad-006":"四部品の再構成","parts-triple-006":"三部品の再構成",name:"人名の個別調整",detail:"筆画の個別調整","noto-alt":"Noto 異体字","region-JP":"Noto 日本","region-KR":"Noto 韓国","region-SC":"Noto 中国大陸","region-TC":"Noto 台湾","region-HK":"Noto 香港","parts-006":"部品の再構成","parts-fit-006":"部品の調整",body:"Noto 和文",jis:"Noto 和文",linked:"Noto 異体字",mapped:"Noto 和文",jp90:"旧JIS字形",water:"湮の異体",registered:"Noto 異体字",svs:"互換漢字",manual:"個別調整",custom:"部品の再構成",parts:"部品の再構成","parts-fit":"部品の調整","parts-005":"部品の再構成",cjk:"かな・記号",compose:"記号の構成",latin:"Noto 欧文","latin-mark":"欧文の合成",kana:"かなの合成",hentaigana:"変体仮名","kana-mark":"変体仮名の合成","gj-original":"追加明朝",hint:"互換ヒント",space:"空白"};
+for(const r of glyphs){
+  const [gid,method,source,keys]=r;
+  if(method!=="gj-original")ids.set(gid,r);
+  for(const [s,label] of keys){
+    characters.set(s,r);
+    if(label && label!=="SVS" && label!=="ccmp")registry.set(label,s);
+    if(label==="ccmp")group.marks.push(s);
+    if(isVS([...s][1])){
+      const base=[...s][0];
+      if(!variations.has(base))variations.set(base,[base]);
+      variations.get(base).push(s);
+      group.ivs.push(s);
+    }
+  }
+  const alternate=keys.find(([k])=>isVS([...k][1]))?.[0]||keys[0][0];
+  if(method.startsWith("parts") || method==="custom" || (method==="water" && source==="湮 + 垔"))group.parts.push(alternate);
+  if(["manual","name","detail"].includes(method))group.individual.push(alternate);
+  if(source.includes("[1.001]"))group.earlier.push(alternate);
+  if(method.startsWith("region-") && (method!=="region-JP" || source.includes("[1.001]")))group.regional.push(alternate);
+  if(method==="parts-triple-006")group.triple.push(alternate);
+  if(method==="parts-five-006" || method==="parts-six-006")group.many.push(alternate);
+  if(method==="parts-quad-006")group.quad.push(alternate);
+  if(method.startsWith("parts-") && method.endsWith("006"))group.newparts.push(alternate);
+  for(const region of ["SC","TC","HK","KR"]){
+    if(method==="region-"+region || source.includes(" "+region+" cid"))group[region].push(alternate);
+  }
+  if(["SC","TC","HK"].some(region=>group[region].at(-1)===alternate))group.zh.push(alternate);
+  if(method==="gj-original")group.gj.push(keys[0][0]);
+  if(["hentaigana","kana-mark"].includes(method))group.kana.push(keys[0][0]);
+}
+const families=new Map([...variations].map(([ch,vs])=>[ch,vs.slice()]));
+const selectorOf=s=>[...s][1]?.codePointAt(0)||0;
+for(const vs of families.values())vs.sort((a,b)=>selectorOf(a)-selectorOf(b));
+const first=vs=>vs[3].find(([k])=>isVS([...k][1]))?.[0] || vs[3][0][0];
+for(const [a,b,px] of review)group.pixels.push([first(ids.get(a)),first(ids.get(b)),px]);
+if(covered){
+  $("scope").textContent="行政事務標準文字　"+covered.toLocaleString("ja-JP")+" / 68,549 件";
+  group.converted=replacements.map(id=>registry.get(id));
+  $("inventory-notes").hidden=!replacements.length;
+}
+for(const [key,title] of [["converted","004 から置換した行政文字"],["pixels","小サイズの要確認"]]){
+  if(group[key].length){
+    $("list").add(new Option(title,key));
+    document.querySelector('[data-preset="'+key+'"]').hidden=false;
+  }
+}
+$("pixel-notes").hidden=!review.length;
+const presets={
+  individual:"𠙹𠙿𠚃𨢺𮒹𮄿𮯛𮯜𮯝𮯞",
+  selected:"嗝"+char(0xe0102)+"翟"+char(0xe0102)+"鯽"+char(0xe0102)+"𥭖𩢽𪀛𨞓",
+  bmp:["乄","㬧","旞","籧"].flatMap(c=>variations.get(c).slice(1)).join(""),
+  dots:["蓮","寞","鏞","璣"].flatMap(c=>families.get(c).slice(1)).join(""),
+  marks:"あ\u3099い\u3099え\u3099お\u3099ん\u3099 ア\u3099イ\u3099エ\u3099オ\u3099ン\u3099",
+  typeset:"「橋の向こうに、小さな町がある。」",
+  parts:"𠂱𢁘𢜿𤰠𠮭𣳘",
+  triple:[...new Set([...["SC","TC","HK","JP"].map(k=>group.triple.find(s=>characters.get(s)[2].includes(" "+k+" cid"))),...group.triple])].filter(Boolean).slice(0,6).join(""),
+  many:[...new Set(["𪏍","𣀦","𤂸","𧭫",...group.many])].filter(s=>group.many.includes(s)).slice(0,6).join(""),
+  quad:[...new Set([char(0x24269),char(0x218e0),char(0x218e1),...group.quad])].filter(s=>group.quad.includes(s)).slice(0,6).join(""),
+  earlier:[..."柧鍮砉楖幯蠣"].map(c=>group.earlier.find(s=>s.startsWith(c))).filter(Boolean).join(""),
+  joints:["即","勒","勤","㡛"].flatMap((ch,i)=>[[1,2],[1,2],[4,5],[0,1]][i].map(n=>ch+char(0xe0100+n))).join(""),
+  bars:"𨚵𨛚𢨚",
+  stems:["具","判"].flatMap(c=>[2,3,4].map(n=>c+char(0xe0100+n))).join(""),
+  names:"MJ012919 MJ016838 MJ024400 MJ025173",
+  regional:[...["SC","TC","HK"].flatMap(key=>[
+    group[key].find(s=>characters.get(s)[1]==="region-"+key),
+    group[key].find(s=>characters.get(s)[1].startsWith("parts") && recipes[s]?.some(x=>x[0].includes(" "+key+" ")))
+      ||group[key].find(s=>characters.get(s)[1].startsWith("parts"))
+  ])].filter(Boolean).join(""),
+  details:[..."㔺朚䖟杗榣祮祴禬昋迬"].flatMap(c=>variations.get(c).slice(1)).join(""),
+  ivs:["切","湮","具","辻"].flatMap(c=>variations.get(c).slice(1)).join(""),
+  gj:"GJ000001 GJ000632 GJ003537 GJ007466 GJ007634 GJ000541 GJ000542 GJ000543",
+  kana:[0,1,2,3,4,5].map(i=>char(0x1b017+i)).map(c=>c+c+"\u3099").join(""),
+  same:[0x43d9,0x43e2,0x2314d,0x28119].flatMap(u=>variations.get(char(u)).slice(1)).join("")
+};
+const stride=12;
+let page=0,typed=[],ready=false,composing=false;
+function elem(name,text,cls=""){const e=document.createElement(name);e.className=cls;e.textContent=text;return e;}
+function parse(text){
+  const raw=[];
+  const pattern=/U\+([A-F0-9]{4,6})(?![A-F0-9])|(?:GJ|MJ)\d{6}\b|JB\d{4}\b|./gius;
+  let lastToken=false;
+  for(const m of text.matchAll(pattern)){
+    const tok=m[0].toUpperCase();
+    if(m[1]){
+      const n=parseInt(m[1],16);
+      raw.push(n<=0x10ffff && (n<0xd800||n>0xdfff)?char(n):{bad:tok});
+      lastToken=true;
+    }else if(tok.length>2){
+      raw.push(registry.has(tok)?registry.get(tok):{bad:tok});lastToken=true;
+    }else if(!(lastToken && /[ \t]/.test(m[0]))) {
+      raw.push(m[0]);lastToken=false;
+    }
+  }
+  const values=[];
+  for(const v of raw){
+    const last=values.at(-1);
+    if(typeof v==="string" && typeof last==="string" && [...last].length===1 && last!=="\n" && (isVS(v)||characters.get(last+v)?.[3][0][1]==="ccmp")){
+      values[values.length-1]=last+v;
+    }else values.push(v);
+  }
+  return values;
+}
+function label(s){return typeof s==="string"?code(s):s.bad;}
+function book(s){const r=characters.get(s);return r?.[3].find(([v])=>s===v)?.[1]||"";}
+let gapOnly=false,report=[];
+function summarize(){
+  const entries=new Map();
+  for(const s of typed){
+    if(s==="\n")continue;
+    const key=label(s);
+    if(entries.has(key)){entries.get(key).count++;continue;}
+    const r=characters.get(s);
+    const id=book(s)||r?.[3].find(([,id])=>/^MJ\d{6}$/.test(id))?.[1]||"";
+    entries.set(key,{key,s,id,found:!!r,count:1});
+  }
+  report=[...entries.values()];
+  const gaps=report.filter(r=>!r.found);
+  const n=report.length,t=n-gaps.length;
+  $("coverage").textContent=n?"重複を除いた入力　収録 "+t+" / "+n+" 種（"+(t*100/n).toFixed(1)+"%）":"";
+  $("gaps").disabled=!gaps.length;
+  $("gaps").setAttribute("aria-pressed",gapOnly);
+  $("gaps").textContent=gapOnly?"すべての入力に戻す":"未収録の入力だけ";
+  return gaps.map(r=>r.s);
+}
+$("gaps").onclick=()=>{gapOnly=!gapOnly;page=0;draw();};
+$("save").onclick=()=>{
+  const rows=[["入力列","登録番号等","出現回数","収録状況"]];
+  for(const r of report){
+    rows.push([r.key,r.id,r.count,r.found?"収録":"未収録"]);
+  }
+  const blob=new Blob(["\ufeff",rows.map(r=>r.join("\t")).join("\r\n"),"\r\n"],{type:"text/tab-separated-values;charset=utf-8"});
+  const link=elem("a","");
+  link.href=URL.createObjectURL(blob);
+  link.download="BunsenMinchoOFL-inputs.tsv";
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+function familyButton(box,s,keys=[]){
+  const family=families.get([...s][0])||keys.map(([k])=>families.get([...k][0])).find(x=>x);
+  if(!family || family.length<2)return;
+  const button=elem("button","異体字を並べる");
+  button.onclick=()=>showText(family.join(""));
+  box.append(button);
+}
+function card(s){
+  const r=characters.get(s),box=elem("article","");
+  if(!r){
+    box.append(elem("div","未収録","kind"),elem("code",label(s)));
+    return box;
+  }
+  const [gid,m,source,keys]=r,gj=m==="gj-original";
+  const other=keys.filter(([k])=>s!==k).map(([k,l])=>code(k)+(l?"  "+l:""));
+  const head=elem("div","","spread");
+  head.append(elem("span",kind[m] || m,"kind"),elem("span",book(s)||((gj?"GJ":"MJ")+" 面")));
+  const graph=elem("div","","glyph");
+  graph.append(elem("span",s,gj?"gj":""));
+  box.append(head,graph,elem("code",code(s)));
+  const detail=elem("p","","detail");
+  detail.append(elem("span",(gj?"GJ":"MJ")+" 面　GID "+gid),elem("br",""),elem("span",source));
+  if(other.length)detail.append(elem("br",""),elem("small","別の入力　"+other.join("、")));
+  box.append(detail);
+  if(comparisons[s]){
+    const button=elem("button","地域別の元字を比較");
+    button.onclick=()=>plate(s);
+    box.append(button);
+  }
+  if(recipes[s]){
+    const button=elem("button","元字と部品を見る");
+    button.onclick=()=>plate(s);
+    box.append(button);
+  }
+  familyButton(box,s,keys);
+  return box;
+}
+let current=0,collection=group.parts,filtered=null;
+const filterable=new Set(["parts","triple","quad","many","regional","earlier","zh","SC","TC","HK","KR","newparts"]);
+function filterDonor(key){
+  const allowed=filterable.has(key) && !!group.parts.some(s=>recipes[s]);
+  $("filter").hidden=!allowed;
+  if(!key)return typed;
+  const q=allowed?$("donor").value.trim():"";
+  if(!q)return group[key];
+  const id=q.toLowerCase();
+  return group[key].filter(s=>{
+    const candidates=recipes[s]||comparisons[s]?.slice(-1)||[];
+    return candidates.some(([donor])=>[...donor][0]===q || donor.toLowerCase().split(" ").includes(id));
+  });
+}
+function plate(s,reference=false){
+  const direct=!!comparisons[s];
+  const active=filtered;
+  const all=direct?group.regional:group.parts;
+  const subset=active?.filter(t=>direct?comparisons[t]:recipes[t]);
+  collection=subset?.some(t=>characters.get(t)===characters.get(s))?subset:all;
+  const selected=collection.find(t=>characters.get(t)===characters.get(s));
+  current=collection.indexOf(selected);
+  const old=direct && comparisons[s].at(-1)[0].includes("[1.001]");
+  $("plate-title").textContent=old?"Noto Serif CJK 1.001 からの採用":direct?"Noto Serif CJK の地域別字形":"Noto Serif CJK の部品";
+  const parts=direct?comparisons[s]:recipes[s],figures=$("assembly");
+  const toggle=$("compare-jp");
+  toggle.hidden=direct || !parts.some(([donor])=>japanese[donor]);
+  toggle.textContent=reference?"採用した元字に戻す":"元字を日本向けと比較";
+  toggle.onclick=()=>plate(s,!reference);
+  figures.classList.toggle("triple",parts.length===3);
+  figures.classList.toggle("quad",parts.length===4);
+  figures.classList.toggle("many",parts.length>4);
+  figures.replaceChildren();
+  const ns="http://www.w3.org/2000/svg";
+  for(let i=0;i<=parts.length;i++){
+    const fig=elem("figure","");
+    const caption=elem("figcaption","");
+    if(i===parts.length){
+      fig.append(elem("div",s,"plate"));
+      caption.append(elem("code",code(s)),elem("p","試作の字形","detail"));
+    }else{
+      const [chosen,rings,x,y]=parts[i];
+      const swapped=reference && !!japanese[chosen];
+      const source=swapped?japanese[chosen]:chosen,take=swapped?null:rings;
+      const svg=document.createElementNS(ns,"svg");
+      svg.setAttribute("viewBox","0 0 1000 1000");
+      svg.setAttribute("role","img");svg.setAttribute("aria-label",source+" の輪郭");
+      const all=paths[source];
+      for(const [ink,color] of [[all,"#d8dad6"],[take?take.map(j=>all[j]):all,["#11655c","#b3432c","#425695","#895300","#853674","#216384"][i]]]){
+        const path=document.createElementNS(ns,"path");
+        path.setAttribute("d",ink.join(" "));
+        path.setAttribute("transform","translate(0 880) scale(1 -1)");
+        path.setAttribute("fill",color);
+        svg.append(path);
+      }
+      const surface=elem("div","","plate");surface.append(svg);fig.append(surface);
+      const move=swapped?"比較用の日本向け既定字形":old?(x==="jp"?"2.003 の日本向け":x==="current"?"同じ地域の 2.003":"採用した 1.001 の字形") : direct?(i?"採用した地域の字形":"日本向けの既定字形"):typeof x==="string"?(x==="x"?"横方向を調整":x==="xy"?"幅と高さを調整":"縦方向を調整"):("移動 ("+x+", "+y+")");
+      const [ch,...suffix]=[...source];
+      const hint=suffix.join("").trim();
+      caption.append(elem("code",code(ch)+(hint&&hint!=="*"?" · "+hint:" · JP")),elem("p",move,"detail"));
+    }
+    fig.append(caption);figures.append(fig);
+  }
+  const stem={"𣀦":"上","𤂸":"下","𧭫":"上下"}[s];
+  const detail=stem?"「蔑」の二本の縦画を"+stem+"の横画につなぎました。「𣀦」は上、「𤂸」は下、「𧭫」は上下両方につながります。":s==="𡁖"?"「曗」の中央の縦画と横画を残し、外側の斜めの画を短い縦画に替えました。":[char(0x286da),char(0x22a1a)].includes(s)?"「酨」の左上に横画を一本加えて三本にしました。𨚵（MJ051233）は横画が二本です。":parts.some(p=>p[0]==="的*")?"「的」の内側の横画には Noto の異体字を使いました。":"";
+  $("mechanism").textContent=reference?"地域別字形や異体字を使った元字だけ、同じ版の日本向け既定字形に切り替えています。試作の字形は変わりません。":direct?(parts.length===3?"日本向けの既定字形、採用地域の現行字形、採用した旧版の元字、文選明朝の収録字形の順です。":"日本向けの既定字形、採用した元字、文選明朝の収録字形の順です。")+ "元字と収録字形で線の太さや位置にわずかな差が出ることがあります。":(parts.length===6?"六つの部品":parts.length===5?"五つの部品":parts.length===4?"緑・朱・藍・黄土色の四つの部品":parts.length===3?"緑・朱・藍の三つの部品":"緑と朱の二つの部品")+"を組み合わせました。移動量は全角を 1,000 とした横・縦の順で、右と上が正です。"+detail;
+  $("here").textContent=(current+1).toLocaleString("ja-JP")+" / "+collection.length.toLocaleString("ja-JP")+" 字";
+  if(!$("plate").open)$("plate").showModal();
+}
+function step(delta){const all=collection;plate(all[(current+delta+all.length)%all.length]);}
+$("prev-part").onclick=()=>step(-1);
+$("next-part").onclick=()=>step(1);
+$("close").onclick=()=>$("plate").close();
+$("plate").onkeydown=e=>{
+  if(e.key==="ArrowLeft" || e.key==="ArrowRight"){e.preventDefault();step(e.key==="ArrowLeft"?-1:1);}
+};
+function draw(){
+  if(!ready)return;
+  let key=$("list").value;
+  const gaps=key?[]:summarize();
+  $("passage").hidden=!!key || !report.length;
+  const only=!key && gapOnly;
+  const data=only?gaps:filterDonor(key);
+  filtered=key?data:null;
+  const total=Math.max(1,Math.ceil(data.length/(key==="pixels"?stride/2:stride)));
+  page=Math.max(0,Math.min(page,total-1));
+  const pairs=key==="pixels"?data.slice(page*stride/2,(page+1)*stride/2):[];
+  const shown=key==="pixels"?pairs.flatMap(([a,b])=>[a,b]):data.slice(page*stride,(page+1)*stride);
+  const line=key?shown:typed;
+  $("before").disabled=page===0;
+  $("after").disabled=page===total-1;
+  $("page").textContent=(page+1)+" / "+total;
+  $("sample").replaceChildren();
+  let run="",last="";
+  const flush=()=>{if(run)$("sample").append(elem("span",run,last));run="";};
+  const missing=[];
+  for(const s of line){
+    if(s==="\n"){run+=s;continue;}
+    const r=characters.get(s);
+    if(!r){
+      flush();
+      missing.push(label(s));
+      $("sample").append(elem("span",label(s),"missing"));
+      continue;
+    }
+    const cl=r[1]==="gj-original"?"gj":"";
+    if(last!==cl)flush();
+    last=cl;run+=s;
+  }
+  flush();
+  const totalLabel=key?$("list").selectedOptions[0].text+"　"+data.length.toLocaleString("ja-JP")+(key==="pixels"?" 組":" 件")+"中　":"";
+  const shownCount=line.filter(x=>x!=="\n").length;
+  const notes=[];
+  if(only)notes.push("うち未収録の入力 "+gaps.length+" 種");
+  if(missing.length)notes.push("収録を確認できない入力 "+missing.length+" 件");
+  $("statistics").textContent=totalLabel+[shownCount+" 件を表示",...notes].join("　／　");
+  $("message").textContent=[
+    !data.length && !$("filter").hidden?"この一覧に該当する元字はありません。":"",
+    missing.length?"収録を確認できません　"+[...new Set(missing)].slice(0,10).join("、"):""
+  ].filter(Boolean).join("　");
+  $("cards").replaceChildren();
+  shown.forEach((s,i)=>{
+    if(s==="\n")return;
+    const box=card(s);
+    if(key==="pixels")box.prepend(elem("p",(page*stride/2+1+Math.floor(i/2))+" 組目　"+pairs[Math.floor(i/2)][2].join("・")+" px","detail"));
+    $("cards").append(box);
+  });
+}
+function showText(s){gapOnly=false;$("donor").value="";if($("query").value!==s)$("query").value=s;$("list").value="";typed=parse(s);page=0;draw();}
+$("query").oncompositionstart=()=>{composing=true;};
+$("query").oncompositionend=()=>{composing=false;showText($("query").value);};
+$("query").oninput=()=>{if(!composing)showText($("query").value);};
+$("go").onclick=()=>showText($("query").value);
+$("examples").onclick=e=>{
+  const k=e.target.dataset.preset;
+  if(!k)return;
+  if(k in presets)showText(presets[k]);
+  else{$("donor").value="";$("list").value=k;page=0;draw();}
+};
+$("size").oninput=e=>{const x=e.target.value;$("amount").value=x+" px";main.style.setProperty("--size",x+"px");};
+$("direction").onclick=e=>{const v=main.classList.toggle("vertical");e.target.setAttribute("aria-pressed",v);};
+$("list").onchange=()=>{$("donor").value="";page=0;draw();};
+$("donor").oninput=()=>{page=0;draw();};
+$("before").onclick=()=>{--page;draw();};
+$("after").onclick=()=>{++page;draw();};
+function start(){
+  const raw=location.hash.slice(1,251);
+  let q="";
+  try{q=decodeURIComponent(raw).trim();}catch{}
+  if($("plate").open)$("plate").close();
+  if(/^(?:(?:(?:MJ|GJ)\d{6}|JB\d{4}|U\+[0-9A-F]{4,6})\s*)+$/i.test(q))showText(q);
+  else showText(presets.parts);
+}
+window.addEventListener("hashchange",start);
+start();
+Promise.all([document.fonts.load("52px Bunsen","文"),document.fonts.load("52px Admin",char(0x100000))]).then(fonts=>{
+  if(fonts.some(x=>!x.length))throw Error();
+  $("loading").hidden=true;ready=true;main.classList.remove("pending");draw();
+}).catch(()=>{$("loading").textContent="書体を読み込めませんでした。ファイルを保存して、最新のブラウザーで開いてください。";});
+</script>
+</html>

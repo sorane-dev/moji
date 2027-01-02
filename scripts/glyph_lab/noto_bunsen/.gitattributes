@@ -1,0 +1,5 @@
+# Empty final TSV fields (optional probes, contour indices and review notes)
+# are significant. A tab is the field separator even at the end of a row.
+figure-checks.tsv whitespace=-blank-at-eol
+mincho/bridges-400.tsv whitespace=-blank-at-eol
+mincho/civic/gj-reviewed.tsv whitespace=-blank-at-eol

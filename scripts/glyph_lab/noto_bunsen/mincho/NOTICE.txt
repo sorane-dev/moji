@@ -1,0 +1,61 @@
+Bunsen Mincho OFL, static Regular
+Copyright (c) 2026 moji contributors (https://github.com/sorane-dev/moji)
+The collection and the companion MJ font are distributed under the
+SIL Open Font License, Version 1.1.
+See OFL.txt, this notice and the notices in LICENSES. No new Reserved Font
+Name is declared. This is an independent modification for evaluation.
+
+Noto Serif CJK Regular 2.003 (JP, KR, SC, TC and HK)
+Copyright 2017-2024 Adobe (http://www.adobe.com/).
+Noto is a trademark of Google Inc.
+Additional attribution from the Debian fonts-noto-cjk package
+Copyright 2010-2012, Google Corporation
+https://github.com/notofonts/noto-cjk/tree/f8d157532fbfaeda587e826d4cd5b21a49186f7c/Serif
+
+Noto Serif CJK Regular 1.001 (JP, KR, SC and TC)
+Copyright © 2017 Adobe Systems Incorporated (http://www.adobe.com/).
+https://github.com/notofonts/noto-cjk/tree/32a5844539f2e348ed36b44e990f9b06d7fb89fe
+This earlier source is identified by version in the regional and component tables.
+
+Noto Serif Regular 2.004
+Copyright 2015 Google LLC. All Rights Reserved.
+Additional attribution from the Debian fonts-noto-core package
+Copyright 2010, 2012-2020, Google Inc.
+Copyright 2015-2020, Google LLC.
+https://github.com/notofonts/noto-fonts
+https://archive.ubuntu.com/ubuntu/pool/main/f/fonts-noto/fonts-noto-core_20201225-2build1_all.deb
+
+Noto Serif Hentaigana 1.000
+Copyright 2023 The Noto Project Authors (https://github.com/notofonts/hentaigana)
+https://github.com/google/fonts/tree/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/notoserifhentaigana
+
+Add Character_GJMincho (2026-08-18)
+Copyright (c) 2026, Digital Agency Government of Japan (https://www.digital.go.jp/),
+with Reserved Font Name "GJMincho", "GJ明朝", and "追加文字行政事務標準明朝".
+https://www.digital.go.jp/policies/local_governments/character-specification
+Used under the SIL Open Font License, Version 1.1.
+
+Modifications include selecting Japanese mappings, reassembling CJK
+components, positioning variants, adapting Latin and vertical layout,
+composing marks, fixing contour defects, scaling to 4096 units per em,
+renaming, and rebuilding the tables. The GJ drawings are adapted directly
+from the named administrative glyphs. Neither KAGE nor IPA font
+outlines are included. The earlier Bunsen study was used for mapping
+and comparison, and is not a build input.
+
+Unicode variation sequence data (IVD 2026-08-03)
+Copyright © 1991-2026 Unicode, Inc.
+https://www.unicode.org/ivd/data/2026-08-03/
+GlyphWiki alias and component names used for candidate selection
+Copyright 2009 GlyphWiki Project.
+https://glyphwiki.org/
+Data notices are enclosed separately in LICENSES. An entry marked
+with a "parts" prefix uses only Noto Serif CJK outlines. Component
+names do not denote an additional source of contours.
+The BabelStone IDS database (Andrew West, Unicode 16.0) was also
+consulted for descriptions of components during candidate selection.
+https://www.babelstone.co.uk/CJK/IDS.HTML
+The published character list of the Digital Agency was consulted
+for identification and quality review. No illustration or outline
+from the list is embedded.
+https://www.digital.go.jp/policies/local_governments/character-specification
