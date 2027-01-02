@@ -38,8 +38,11 @@ python scripts/glyph_lab/package_off5.py \
 
 ### 実験リリース（Pre-release）
 
-- タグ: [`bunsen-kage-off5-v0.14.0-preview.1`](https://github.com/sorane-dev/moji/releases/tag/bunsen-kage-off5-v0.14.0-preview.1)（Pre-release、安定版 `Latest` は未変更）
-- 配布物:
+- **`bunsen-kage-off5-v0.14.0-preview.2`**（Hybrid `VARC` + 3 次 `GLYF`）: [`bunsen-kage-off5-v0.14.0-preview.2`](https://github.com/sorane-dev/moji/releases/tag/bunsen-kage-off5-v0.14.0-preview.2)（Pre-release、安定版 `Latest` は未変更）
+  - `BunsenKAGEMincho-OFF5-Hybrid-v0.14.0.zip`（41,814,685 B、`sha256: 3cf5bc2f2d9a214ff6f16f29add5c5a82eb05309a951d4688478244b2a7dd24f`）
+  - `BunsenKAGEGothic-OFF5-Hybrid-v0.14.0.zip`（59,414,812 B、`sha256: f3d0dbb6916af205826eb0d7872b88a76b230bd84fed1320c4c306072c1282eb`）
+  - `SHA256SUMS.txt`（214 B）
+- **`bunsen-kage-off5-v0.14.0-preview.1`**（平文 2 次 `GLYF` OFF5）: [`bunsen-kage-off5-v0.14.0-preview.1`](https://github.com/sorane-dev/moji/releases/tag/bunsen-kage-off5-v0.14.0-preview.1)（Pre-release、安定版 `Latest` は未変更）
   - `BunsenKAGEMincho-OFF5-v0.14.0.zip`（124,691,352 B）
   - `BunsenKAGEGothic-OFF5-v0.14.0.zip`（118,907,110 B）
   - `SHA256SUMS.txt`（200 B）
@@ -275,7 +278,7 @@ GlyphWiki 最新ダンプ（`dump_newest_only.txt`, 2,105,516 エントリ）と
 
 ### 3.5 12〜24px 視認性 QA・全件監査・処理系/コンテナ互換・preview.2 パッケージ準備
 
-推奨構成 `mincho-mpu2-iup6` / `gothic-mpu2-iup6` に対して、全件非空白監査・全レパートリ HarfBuzz 照合・小サイズ視認性検証・コンテナ比較・配布用 ZIP のローカルステージング（`/tmp/moji-off5-exp/release_v2/`、未公開）を完了しました。
+推奨構成 `mincho-mpu2-iup6` / `gothic-mpu2-iup6` に対して、全件非空白監査・全レパートリ HarfBuzz 照合・小サイズ視認性検証・コンテナ比較・配布用 ZIP の検証を行い、GitHub Pre-release（[`bunsen-kage-off5-v0.14.0-preview.2`](https://github.com/sorane-dev/moji/releases/tag/bunsen-kage-off5-v0.14.0-preview.2)、`--prerelease --latest=false`）として公開しました。
 
 - **全 126,094 字形 非空白監査（FreeType 2.15.0, `px=32, wght=400`, unhinted）**:
   - 明朝: **`newly_blank=0, newly_inked=0`**（`both_blank=3`）
@@ -299,7 +302,7 @@ GlyphWiki 最新ダンプ（`dump_newest_only.txt`, 2,105,516 エントリ）と
 | **明朝 Hybrid** | 52.24 MB | 41.81 MB (`-66.5%` vs p1) | 38.23 MB | 37.71 MB | **35.75 MB** (`-71.0%`) | 118.9 KB → **63.5 KB** (151 g) | PNG 29 KB / PDF 16 KB (トーフ 0) |
 | **ゴシック Hybrid** | 70.65 MB | 59.41 MB (`-50.0%` vs p1) | 55.19 MB | 53.85 MB | **52.04 MB** (`-55.7%`) | 57.6 KB → **27.6 KB** (98 g) | PNG 25 KB / PDF 13 KB (トーフ 0) |
 
-- **ローカルステージング済みパッケージ**（`/tmp/moji-off5-exp/release_v2/`、`unzip -t` 検証済み・SIL OFL 1.1 / `NOTICE.txt` / `LICENSES/` / `DATA/` / リマップ済み `sources.tsv` / `QA/` / `SHA256SUMS.txt` 同梱）:
+- **公開済みパッケージ**（[`bunsen-kage-off5-v0.14.0-preview.2`](https://github.com/sorane-dev/moji/releases/tag/bunsen-kage-off5-v0.14.0-preview.2)、`unzip -t` 検証済み・SIL OFL 1.1 / `NOTICE.txt` / `LICENSES/` / `DATA/` / リマップ済み `sources.tsv` / `QA/` / `SHA256SUMS.txt` 同梱）:
   - `BunsenKAGEMincho-OFF5-Hybrid-v0.14.0.zip`: `41,814,685 B` (`sha256: 3cf5bc2f2d9a214ff6f16f29add5c5a82eb05309a951d4688478244b2a7dd24f`)
   - `BunsenKAGEGothic-OFF5-Hybrid-v0.14.0.zip`: `59,414,812 B` (`sha256: f3d0dbb6916af205826eb0d7872b88a76b230bd84fed1320c4c306072c1282eb`)
   - ※ `fontTools 4.69.1` の `woff2` 変換は成功するが、ブラウザ（OTS / WOFF2 デコーダ）は OFF5 `VARC` / `flagCubic` / 32-bit テーブルに未対応のため、Web 配布は引き続きサブセット降格または従来 `.otc`/`.woff2` を利用する。
@@ -461,3 +464,40 @@ bash scripts/build_off5_hybrid.sh \
   --python /path/to/python3.12 \
   --allow-rolling-glyphwiki
 ```
+
+---
+
+## 6. 上流エコシステムへの知見・既知の制約と改善提案メモ
+
+Track A〜B および Step 1〜3 の実装・全件検証で得た、各処理系・仕様の具体的な注意点と回避策をまとめます。
+
+### `fontTools 4.69.1`
+
+- **`head.compile()` + `ttGlyphSet` の `O(N^2)` bbox 再計算**: 9 万件超の `VARC` を含むフォントを `font.save()` すると、`ttGlyphSet` が `glyphName in varc.Coverage.glyphs`（線形探索）を繰り返して保存に数十分かかる。
+  - 回避策: `TTFont(..., recalcBBoxes=False)` を指定する（数秒へ短縮）。
+  - 上流改善案: `varc.Coverage.glyphs` をキャッシュした `set`/インデックスで参照する。
+- **`Subsetter` 実行後の stale `maxp.numGlyphs`**: `fontTools.subset.Subsetter` は `save()` 前だとメモリ上の `maxp.numGlyphs` を更新しない。
+  - 回避策: `beyond64k.lower_tables()` 前に `tt["maxp"].numGlyphs = len(tt.getGlyphOrder())` を明示設定する。
+- **`beyond64k.lower_tables()` の対象外テーブル・曲線**: `VARC` および `flagCubic`（3 次 `GLYF`）はそのままでは 16-bit OpenType 1.x へ降格できない。
+  - 回避策: [bunsen_off5_lower.py](../scripts/glyph_lab/bunsen_off5_lower.py) で、読み取り専用の 2 パス展開（`DecomposingRecordingPen` + `Cu2QuPen`）と `hmtx`/`vmtx`（`aw_m`・`vertOriginY`）保持を行ってから `lower_tables()` を通す。
+- **OFF5 バイナリレイアウトの注意点**:
+  - `GSUB`/`GPOS v0x10002` は `FeatureList`/`LookupList` ではなく `FeatureList2`/`LookupList2` を格納する（`LookupType == 7` `ExtensionSubst` アンラップにも注意）。
+  - `GVAR` ヘッダーは 22 バイト（`glyphCount` が `uint32`）。
+  - `fsSelection=0x00C0`（`USE_TYPO_METRICS`）を使うには `OS/2 v4`、`sstruct.pack` のためには `panose` 全 10 キー、`PairPos` を持つフォントで `verify-font` を通すには `OS/2.usMaxContext=2` が必要。
+
+### HarfBuzz 15.x / FreeType 2.15.0
+
+- **`GLYF` 複合グリフの子を `VARC` 化した際の空白描画**: テンプレート内の `GLYF` 複合グリフ（`numberOfContours == -1`）が参照する子グリフを `VARC`（空 `GLYF`）へ置換すると空白描画になる（明朝 629 件・ゴシック 356 件で再現）。
+  - 回避策: `protected_gns` で複合グリフの参照子を `VARC` 置換から保護するか、親側も `VARC` へ統一する。
+- **空 `GLYF` `VARC` グリフの縦書き原点**: `VARC` グリフは `GLYF` 自体が空のため、HarfBuzz の縦書き原点計算（`vertOriginY = gl.yMax + tsb`）に合わせるには `vmtx.tsb = orig_tsb + orig_ymax` を設定する必要がある。
+- **入れ子 `VARC` と混在曲線 `GLYF`**: 2 段入れ子 `VARC` の軸伝播および `flagCubic = 0x80` 混在 `GLYF` は、FreeType 2.15.0・HarfBuzz 15.2・`skrifa 0.50` の 3 処理系で整合動作を確認済み。
+
+### Fontations（`read-fonts 0.47+` / `skrifa 0.50+` / `write-fonts 0.56`）
+
+- 読み取り・描画・可変軸・`VARC`・24-bit `GSUB`/`GPOS` 検証は完全動作（~186K グリフ規模の `moji-kage verify-font` でエラー 0）。
+- 一方 `write-fonts 0.56` は OFF5 大文字テーブル（`GLYF`/`GVAR`/`VARC`/24-bit `GSUB`/`GPOS`）の書き出しに未対応のため、現時点では「Rust エクスポート → Python `fontTools` 組み立て」のハイブリッド構成を採っている。
+
+### OS / ブラウザ / WOFF2
+
+- `fontTools 4.69.1` による OFF5 WOFF2 変換は動作し、Step 3 フル ~126K でも **明朝 26.04 MB / ゴシック 23.69 MB** まで圧縮できる。
+- ただし OTS 9.3・ブラウザ WOFF2 デコーダ・DirectWrite・CoreText・Skia は依然 16-bit OpenType 1.x のみの対応であるため、標準環境が OFF5 に対応するまでは「OFF5 単一正本 + [bunsen_off5_lower.py](../scripts/glyph_lab/bunsen_off5_lower.py) による文書・ページ単位の 16-bit 降格」で運用する。

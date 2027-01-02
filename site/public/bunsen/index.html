@@ -95,6 +95,15 @@
       </dl>
       <p>この3書体は旧版から名称と版情報を更新しています。文字の対応、輪郭、太さの変化、各面のライセンスは旧版と同じです。</p>
     </details>
+    <details>
+      <summary>実験版：OFF 第5版（Beyond 64K / VARC）単一フォント</summary>
+      <p>全3面が SIL OFL 1.1 の文選KAGE明朝・文選KAGEゴシックを、ISO/IEC 14496-22:2026（Open Font Format 第5版）の 24-bit GID・<code>VARC</code>・3次 <code>GLYF</code> で 1 ファイル 126,094 グリフへ統合した実験用 Pre-release を公開しています（安定版の案内は上記の <code>.otc</code> のままです）。</p>
+      <dl class="versions">
+        <dt>preview.2（Hybrid）</dt><dd><a href="https://github.com/sorane-dev/moji/releases/tag/bunsen-kage-off5-v0.14.0-preview.2">bunsen-kage-off5-v0.14.0-preview.2</a><br>明朝 ZIP 41.81 MB / ゴシック ZIP 59.41 MB（<code>VARC</code> + 3次 <code>GLYF</code>）</dd>
+        <dt>対応環境と降格</dt><dd>HarfBuzz 15+ / FreeType 2.15+ / Pango 1.59+ + Cairo（<code>fc</code>）で動作します。Windows / macOS 標準描画やブラウザは未対応のため、既存環境では上記の <code>.otc</code> または 16-bit 降格スクリプト（<code>bunsen_off5_lower.py</code>）をご利用ください。</dd>
+      </dl>
+      <p>文選明朝（Duo）は面ごとのライセンス分離のため非対象です。実測値・再現手順・エコシステム対応状況は <a href="https://github.com/sorane-dev/moji/blob/main/docs/off5-beyond64k.md">docs/off5-beyond64k.md</a> をご覧ください。</p>
+    </details>
   </div>
   <section id="articles">
     <h2>活字の作り方</h2>
