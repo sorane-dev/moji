@@ -36,7 +36,10 @@ jobs:
         run: |
           python -m unittest scripts/glyph_lab/test_bunsen_mincho.py \
             scripts/glyph_lab/test_promote_bunsen_version.py scripts/glyph_lab/test_bunsen_preview.py \
-            scripts/glyph_lab/test_bunsen_candidates.py scripts/glyph_lab/test_noto_parts.py -v
+            scripts/glyph_lab/test_bunsen_candidates.py scripts/glyph_lab/test_noto_parts.py \
+            scripts/glyph_lab/test_noto_mincho.py scripts/glyph_lab/test_mincho_inspection.py \
+            scripts/glyph_lab/test_mincho_quickproof.py scripts/glyph_lab/test_mincho_components.py \
+            scripts/glyph_lab/test_mincho_civic.py -v
       - name: Test OFF5 with the pinned fontTools and beyond64k support
         run: python -m unittest scripts/test_bunsen_off5.py -v
 
@@ -93,7 +96,7 @@ jobs:
         run: |
           python3 scripts/check_kage_reviews.py
           python3 -m unittest scripts/test_package_bunsen_release.py scripts/test_bunsen_families.py scripts/test_mj_inverse.py scripts/test_bunsen_jis2013_pup.py scripts/test_bunsen_local_toyo.py scripts/glyph_lab/test_bunsen_enhance.py
-          node --test site/worker.test.mjs site/reviews.test.mjs site/webmcp.test.mjs site/bunsen-ui.test.mjs site/bunsen-study.test.mjs site/relate-worker.test.mjs
+          node --test site/worker.test.mjs site/reviews.test.mjs site/webmcp.test.mjs site/bunsen-ui.test.mjs site/bunsen-study.test.mjs site/mincho-inspection.test.mjs site/relate-worker.test.mjs
           cargo check --locked --manifest-path preview/Cargo.toml --target wasm32-unknown-unknown
           cargo check --locked --manifest-path preview/Cargo.toml --target wasm32-unknown-unknown --features editorial-preview
 

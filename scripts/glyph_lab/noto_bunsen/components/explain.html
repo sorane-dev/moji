@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文選明朝　別の字から組む</title>
+<link rel="stylesheet" href="viewer.css">
+<style>
+#initial,#evidence{background:#fff;border:1px solid var(--line);padding:1rem;border-radius:.4rem;margin-block:1rem}
+#initial .pair{max-width:34rem;grid-template-columns:repeat(3,minmax(0,1fr));margin:.65rem auto 0}
+#initial{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);align-items:center;gap:1.5rem}
+#evidence{border-left:.28rem solid var(--green)}
+#evidence.flag{border-left-color:var(--rose)}
+#evidence p,#initial p{margin-top:.4rem}
+#jump{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.45rem}
+#jump a{color:var(--ink);display:block;min-width:3rem;background:#fff;border:1px solid var(--line);padding:.3rem .65rem;border-radius:.24rem;text-decoration:none}
+#jump a[aria-current]{background:var(--green);color:white}
+#jump a:hover{border-color:var(--green)}
+#examples{font-size:.86rem;padding-block:.9rem .4rem}
+#assessment{color:var(--green)}
+#disclaimer{margin:.75rem 0 1.1rem}
+#basis{font-size:.9rem}
+#region{font-variant-numeric:tabular-nums}
+#empty{padding:1rem 0}
+.blank{display:grid;place-items:center;color:var(--ink2);background-color:var(--paper);font-size:.93rem}
+details{margin:.8rem 0}
+@media (max-width:820px){#initial{display:block}}
+#evidence.flag #assessment{color:var(--rose)}
+.name-glyph{width:1.28em;height:1.28em;vertical-align:-.24em;object-fit:contain;mix-blend-mode:multiply}
+#jump a[aria-current] img{mix-blend-mode:screen;filter:invert(1)}
+#features{padding:.75rem 1rem;border:1px solid var(--line);background:white;border-radius:.36rem}
+#features>div{display:grid;grid-template-columns:minmax(10rem,1fr) minmax(16rem,1.1fr);align-items:center;gap:2rem;max-width:64rem;margin:.8rem auto 0}
+#features p,#scores{margin:.65rem 0}
+#scores{font-size:.94rem;list-style:none;padding:0}
+#scores>li{display:flex;gap:.75rem;align-items:center;padding:.4rem 0;border-bottom:1px solid var(--line)}
+#scores img{width:4rem;height:4rem}
+#scores small{display:block;color:var(--ink2);font-size:.82rem}
+#matrix {width:100%;max-width:25rem;margin:auto;display:grid;grid-template-columns:1.15rem minmax(0,1fr);grid-template-rows:auto auto;align-items:center;gap:.3rem;font-size:.8rem;text-align:center}
+#matrix>div{grid-column:2;display:grid;grid-template-columns:repeat(3,1fr)}
+#matrix>span{writing-mode:vertical-rl;display:grid;grid-template-columns:repeat(3,1fr);height:100%;align-items:center;justify-items:center;grid-row:2}
+#matrix img{grid-column:2;grid-row:2;width:100%;image-rendering:pixelated;display:block}
+#matrix figure{grid-row:2;grid-column:2;border:1px solid var(--line);background:linear-gradient(90deg,transparent 33%,var(--line) 33%,var(--line) 33.333%,transparent 33.333%,transparent 66.5%,var(--line) 66.5%,var(--line) 66.833%,transparent 66.833%),linear-gradient(0deg,transparent 33%,var(--line) 33%,var(--line) 33.333%,transparent 33.333%,transparent 66.5%,var(--line) 66.5%,var(--line) 66.833%,transparent 66.833%);pointer-events:none;align-self:stretch}
+@media (max-width:780px){#features>div{grid-template-columns:1fr;gap:.4rem}}
+</style>
+<script src="data.js" defer></script>
+<script src="explain.js" defer></script>
+</head>
+<body>
+<header>
+  <div>
+    <p class="kicker">文選明朝 OFL　/　Regular 400　部品の検証</p>
+    <h1>別の字から組む</h1>
+  </div>
+  <p id="intro"></p>
+</header>
+<nav aria-label="字形の選択">
+  <select id="filter" aria-label="対象の絞り込み"></select>
+  <input type="search" id="query" placeholder="MJ番号・文字・部品・U+…" aria-label="番号、文字、部品、符号位置で検索" autocomplete="off" spellcheck="false">
+  <div class="pager">
+    <button id="back" aria-label="前の字形" title="前の字形（←）">←</button>
+    <output id="position"></output>
+    <button id="next" aria-label="次の字形" title="次の字形（→）">→</button>
+  </div>
+  <label><input type="checkbox" id="color" checked> 部品を色分け</label>
+  <a href="#about">読み方</a>
+</nav>
+<noscript>字形の切り替えにはJavaScriptを使います。</noscript>
+<p id="empty" hidden>該当する字形がありません。<button id="reset">全件に戻る</button></p>
+<main id="study">
+  <section class="subject" aria-live="polite">
+    <h2 id="key"></h2>
+    <code id="sequence"></code>
+    <strong id="operation"></strong>
+    <a id="inspect">三書体を比較 ↗</a>
+  </section>
+  <div class="stages">
+    <section>
+      <h3><span>01</span> 構造を読む</h3>
+      <div class="pair" id="read"></div>
+      <p id="meaning"></p>
+      <p class="note" id="details"></p>
+    </section>
+    <section>
+      <h3><span>02</span> 部品を取り出す</h3>
+      <div class="pair" id="take"></div>
+      <p id="donation"></p>
+      <p class="note" id="source"></p>
+    </section>
+    <section>
+      <h3><span>03</span> 組んで比べる</h3>
+      <div class="pair" id="build"></div>
+      <p id="result"></p>
+      <p class="note" id="metric"></p>
+    </section>
+  </div>
+  <details id="features">
+    <summary>旁の第一候補と次点を見比べる</summary>
+    <div>
+      <section>
+        <h3>照合に使ったIPAmjの見本</h3>
+        <ol id="scores"></ol>
+        <p id="margin"></p>
+        <p class="note">表の各行は、切り出した旁と見本二つです。左列は外接枠を48画素四方にそろえた画像、中央は黒みの偏りを補正した画像です。</p>
+        <p class="note">右列は補正後の画像を縦横8区画ずつに分けたものです。各区画の中心から見て、どの方向に黒みが増すかを周囲8点の濃さで表します。3行とも同じ濃度の範囲を使用しています。</p>
+      </section>
+      <div id="matrix">
+        <div><span>切り出し</span><span>補正後</span><span>輪郭の向き</span></div>
+        <span><span>対象</span><span>第一候補</span><span>次点</span></span>
+        <img id="chart" alt="照合した旁と二つの見本の特徴">
+        <figure aria-hidden="true"></figure>
+      </div>
+    </div>
+  </details>
+  <section id="initial" hidden>
+    <div><h3 id="retry"></h3><p id="diff"></p></div>
+    <div class="pair" id="second"></div>
+  </section>
+  <section id="evidence">
+    <h3 id="assessment"></h3>
+    <p id="criteria"></p>
+    <p class="note" id="bounds"></p>
+  </section>
+  <section id="examples">
+    <h3>前後の字形</h3>
+    <div id="jump"></div>
+  </section>
+</main>
+<div class="downloads">
+  <a href="audit.tsv" download>照合一覧 TSV</a>
+  <a id="manifest" download>部品指定 TSV</a>
+  <a id="goal" download>構造 JSONL</a>
+  <a id="full" download>合成試験用 TTF</a>
+  <a id="note">出典</a>
+  <a id="license">ライセンス</a>
+</div>
+<footer id="about">
+  <h2>この試験の読み方</h2>
+  <p id="basis"></p>
+  <p>IPAmjは文字図形番号で引いた参照画像です。緑は偏、青は旁を表します。境界は同じ書体の別の偏を参考に、線を横切る量と偏の形のずれが小さくなるように選んでいます。色が分かれても輪郭まで分離できるとは限りません。</p>
+  <p id="region"></p>
+  <p>「検査一致」は登録した特徴がそろったことを示します。検査が偏に限られる字や、旁の細部をまだ区別できない字があります。文字図形の見本は指定のグリフ番号で描いています。部品名の一部は端末のフォントで表示されます。判断には画像を使ってください。</p>
+  <details><summary>照合の条件と数値</summary>
+    <p><span id="distance-note">明暗と輪郭の向き、行と列の局所的なずれを距離にしています。</span>第一候補の距離を次点の距離で割った値が小さいほど、両者の差が大きくなります。確率としては読めません。接触数は160 ppemで両側の黒みが隣接する偏側の画素数、最短距離は512 ppemで部品間の隙間を調べた値です。</p>
+    <p>検査は原則として160 ppemで行い、出力後にフォントを読み直しています。比較用のTTFには保留を除いた試験結果だけが入ります。実際の文選明朝は右端に表示しています。</p>
+  </details>
+  <p id="disclaimer"></p>
+</footer>
+</body>
+</html>

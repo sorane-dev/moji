@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' file:; style-src 'self' 'unsafe-inline' file:; img-src 'self' file:; connect-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>GJ 字形校正 | 文選明朝 OFL</title>
+    <link rel="stylesheet" href="review.css" />
+    <script defer src="figures.js"></script>
+    <script defer src="review.js"></script>
+  </head>
+  <body>
+    <header>
+      <div>
+        <span class="eyebrow">文選明朝 OFL　／　自治体試作　400</span>
+        <h1>GJ 字形校正</h1>
+      </div>
+      <div class="actions">
+        <span id="summary"></span>
+        <label class="button" for="import">判定を読む</label
+        ><input
+          type="file"
+          id="import"
+          accept=".tsv,text/tab-separated-values"
+        />
+        <button id="export" class="filled">判定TSVを保存</button>
+      </div>
+    </header>
+    <div id="message" role="status" aria-live="polite"></div>
+    <div class="workspace">
+      <aside>
+        <select id="assignment" aria-label="校正の担当範囲"></select>
+        <label for="find">文字図形名・符号・部品</label>
+        <input
+          id="find"
+          type="search"
+          placeholder="例　9348　U+10FFD7　隹"
+          autocomplete="off"
+        />
+        <select id="filter" aria-label="絞り込み"></select>
+        <div id="railinfo">
+          <span id="total"></span><button id="clear">全件に戻す</button>
+        </div>
+        <nav id="rail" aria-label="文字図形名一覧"></nav>
+        <div class="pager">
+          <button id="prevpage" aria-label="前の一覧">‹</button
+          ><span id="page"></span
+          ><button id="nextpage" aria-label="次の一覧">›</button>
+        </div>
+      </aside>
+      <main>
+        <div class="heading">
+          <div>
+            <span class="eyebrow" id="current"></span>
+            <h2 id="name"></h2>
+            <span id="sequence"></span>
+          </div>
+          <div class="actions">
+            <button id="prev">← 前</button><button id="next">次 →</button>
+          </div>
+        </div>
+        <article id="review">
+          <section class="toolbar">
+            <div id="mode" class="actions" role="group" aria-label="表示方法">
+              <button value="compare">経過</button
+              ><button value="final">実収録</button
+              ><button value="closest">類似字</button
+              ><button value="overlay">重ねる</button>
+            </div>
+            <label><input type="checkbox" id="grid" /> 補助線</label>
+          </section>
+          <div id="proof"></div>
+          <div id="overlay" hidden>
+            <span>原字</span
+            ><input
+              type="range"
+              id="opacity"
+              min="0"
+              max="100"
+              value="50"
+              aria-label="原字と校正案の混合比率"
+            /><span id="right"></span>
+          </div>
+          <section id="status"></section>
+          <section class="editor">
+            <h3>次の版への判定</h3>
+            <p id="default"></p>
+            <div
+              id="vote"
+              role="group"
+              aria-label="字形判定"
+              class="actions"
+            ></div>
+            <label for="memo">校正メモ</label>
+            <input
+              id="memo"
+              type="text"
+              maxlength="1000"
+              placeholder="部位と気づいた点を記録"
+              autocomplete="off"
+            />
+            <div class="actions">
+              <button id="undo">初期判定に戻す</button><span id="stored"></span>
+            </div>
+          </section>
+          <details>
+            <summary>GID・部品と検査結果</summary>
+            <dl id="detail"></dl>
+          </details>
+        </article>
+      </main>
+    </div>
+    <footer>
+      <p id="build"></p>
+      <details>
+        <summary>照合と保存について</summary>
+        <p>
+          各欄は同じ文字図形名で揃えています。原字は追加明朝、初案は組み立て直後、校正案は検査後、実収録は比較用の2面版から描画しています。統合版とは輪郭・位置・幅を照合しています。類似字だけは意図して異なる番号の原字を表示します。
+        </p>
+        <p>
+          採用は検査に通った案に限ります。初期判定は試作のためのAIによる画像照合を含み、自治体による確認や正式な校了を意味しません。判定を変えても収録済みのフォントは変わりません。保存したTSVを次のビルドに渡してください。
+        </p>
+        <p>
+          分担時は担当番号を選び、判定を保存したTSVはファイル名を変えずに返してください。検索や絞り込みをしていても、担当内の判定済みの行をすべて出力します。担当外の類似字は閲覧のみです。
+        </p>
+        <p>
+          矢印キーで前後に移動し、数字の1〜4で判定できます。編集内容はこのブラウザ内で保持します。重要な変更は必ずTSVにも保存してください。読込時はファイル内にある行を反映します。判定を記録する際に個人情報を入力しないでください。
+        </p>
+        <p>
+          GJの私用符号の利用範囲と対応表を共有し、同定には文字図形名を使ってください。試験の対象は自治体の帳票・文字表示の検証です。<a
+            href="NOTICE.txt"
+            >由来</a
+          >　<a href="OFL.txt">OFL 1.1</a>
+        </p>
+      </details>
+    </footer>
+  </body>
+</html>
