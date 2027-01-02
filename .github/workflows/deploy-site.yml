@@ -115,7 +115,7 @@ jobs:
         with:
           path: site/public/bunsen/study/data
           key: bunsen-study-v6-${{ hashFiles('scripts/build_bunsen_study_site.sh', 'scripts/gj_cursive.py', 'scripts/glyph_lab/noto_bunsen/*.*', 'scripts/glyph_lab/noto_bunsen/harai/*.*', 'scripts/glyph_lab/noto_bunsen/joins/*.*', 'scripts/glyph_lab/noto_bunsen/contacts/*.*', 'scripts/glyph_lab/noto_bunsen/spacing/*.*', 'scripts/glyph_lab/noto_bunsen/strokes/*.*', 'scripts/glyph_lab/noto_bunsen/contours/*.*', 'scripts/glyph_lab/noto_parts.py', 'scripts/glyph_lab/bunsen_gothic/*.{py,cc}', 'scripts/glyph_lab/*.h', 'scripts/glyph_lab/compact_collection.py', 'scripts/glyph_lab/duo_otc.py', 'scripts/glyph_lab/pan_registry.py', 'scripts/glyph_lab/requirements-replay.txt', 'data/backward-compat-pup.json', 'data/sources.json', 'OFL.txt') }}
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         if: steps.study-cache.outputs.cache-hit != 'true'
         with:
           python-version: '3.12'
