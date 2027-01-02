@@ -38,6 +38,10 @@ python scripts/glyph_lab/package_off5.py \
 
 ### 実験リリース（Pre-release）
 
+- **`bunsen-kage-off5-v0.14.0-preview.3`**（NativePanCJK Step 3: 部分 `VARC` + 1 軸残差 + Plane-16 PUP + 狭小軸畳み込み、OTC テンプレート不使用・100% 純 KAGE）: [`bunsen-kage-off5-v0.14.0-preview.3`](https://github.com/sorane-dev/moji/releases/tag/bunsen-kage-off5-v0.14.0-preview.3)（Pre-release、安定版 `Latest` は未変更）
+  - `BunsenKAGEMincho-OFF5-Native-v0.14.0.zip`（32,545,492 B、`sha256: 17e50fdfa5ef7b1cc02f243cf556c39714ddd8e4f6681ab9617c015425b85c9c`）
+  - `BunsenKAGEGothic-OFF5-Native-v0.14.0.zip`（29,897,961 B、`sha256: ebc9a5ea4d330c6db45411a71968a0d641e437b9e07a10b0feea1d866d337bc9`）
+  - `SHA256SUMS.txt`（214 B）
 - **`bunsen-kage-off5-v0.14.0-preview.2`**（Hybrid `VARC` + 3 次 `GLYF`）: [`bunsen-kage-off5-v0.14.0-preview.2`](https://github.com/sorane-dev/moji/releases/tag/bunsen-kage-off5-v0.14.0-preview.2)（Pre-release、安定版 `Latest` は未変更）
   - `BunsenKAGEMincho-OFF5-Hybrid-v0.14.0.zip`（41,814,685 B、`sha256: 3cf5bc2f2d9a214ff6f16f29add5c5a82eb05309a951d4688478244b2a7dd24f`）
   - `BunsenKAGEGothic-OFF5-Hybrid-v0.14.0.zip`（59,414,812 B、`sha256: f3d0dbb6916af205826eb0d7872b88a76b230bd84fed1320c4c306072c1282eb`）
@@ -411,7 +415,9 @@ Step 2（NativePanCJK 明朝 `61.50 MB`）の内訳で、`gj_pup_flat`（19,831 
 
 使用回数 2 回の部品は 4 軸 `GLYF`+`GVAR` で約 `1,356 B/part` を消費するため、`--partial-varc` 併用時は `min_part_uses=3` として高頻度部品＋ 1 軸残差へ寄せる方が、**容量・IoU の双方で `min_part_uses=2` を上回ります**。
 
-#### フルスケール ~126K NativePanCJK Step 3 実測（`preview.1` → `preview.2` → Step 2 → Step 3）
+#### フルスケール ~126K NativePanCJK Step 3 実測（`preview.1` → `preview.2` → Step 2 → `preview.3`）
+
+本ビルドは [`bunsen-kage-off5-v0.14.0-preview.3`](https://github.com/sorane-dev/moji/releases/tag/bunsen-kage-off5-v0.14.0-preview.3)（Pre-release、`--prerelease --latest=false`）として公開しています（配布 ZIP: 明朝 `32,545,492 B` / ゴシック `29,897,961 B`）。
 
 | 書体・段階 | `.ttf` 総容量 | `.zip` (`-9`) | `.zst` (`-19`) | `.woff2` | `GLYF` / `GVAR` / `VARC` | 総グリフ（`VARC` [部分] / Flat / 部品 [角]） |
 | :--- | ---: | ---: | ---: | ---: | :--- | :--- |

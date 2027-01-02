@@ -352,18 +352,291 @@ def package_hybrid(
     }
 
 
+def _make_native_notice(style: str, version_tag: str, commit_sha: str | None) -> str:
+    family_en = "Bunsen KAGE Gothic" if style == "gothic" else "Bunsen KAGE Mincho"
+    commit_line = f"Source commit: {commit_sha}\n" if commit_sha else ""
+    return (
+        f"{family_en} OFF5 Native ({version_tag})\n"
+        f"Copyright (c) 2026 moji contributors (https://github.com/sorane-dev/moji)\n"
+        f"{commit_line}"
+        f"Licensed under the SIL Open Font License, Version 1.1. See OFL.txt.\n"
+        f"No Reserved Font Name is declared.\n"
+        f"\n"
+        f"This experimental single-file Open Font Format 5th Edition (ISO/IEC 14496-22:2026)\n"
+        f"variable TrueType font is built natively from GlyphWiki KAGE definitions using\n"
+        f"moji-kage export-off5-hybrid --native-pancjk with VARC variable components,\n"
+        f"partial VARC 1-axis residuals, and cubic GLYF outlines (UPEM=4096).\n"
+        f"\n"
+        f"No IPAmj Mincho, Noto CJK, or Additional Administrative Standard Mincho (acgjm)\n"
+        f"outline geometry is copied into this native build. IPAmj Mincho and acgjm were\n"
+        f"referenced solely for target codepoint / IVS repertoire planning.\n"
+        f"\n"
+        f"Upstream data & project notices:\n"
+        f"- GlyphWiki KAGE data, Copyright 2009 GlyphWiki Project.\n"
+        f"  See LICENSES/GLYPHWIKI-LICENSE.txt.\n"
+        f"- Unicode character and variation sequence data (UCD / IVD / SVS).\n"
+        f"  See LICENSES/UNICODE-LICENSE-V3.txt.\n"
+        f"- moji public KAGE patches, part substitution profile (bunsen-aesthetic),\n"
+        f"  JIS X 0213 overrides, backward-compat PUP table, and AI catalog (gj-catalog.json).\n"
+        f"  See DATA/ and CODE/LICENSE (MIT OR Apache-2.0).\n"
+        f"\n"
+        f"The bundled helper script bunsen_off5_lower.py is separate software licensed under\n"
+        f"MIT OR Apache-2.0; see CODE/LICENSE, CODE/LICENSE-MIT, and CODE/LICENSE-APACHE.\n"
+    )
+
+
+def _make_native_readme(
+    qa: dict | None,
+    verify: dict | None,
+    build_report: dict | None,
+    ttf_name: str,
+    ttf_bytes: int,
+    version_tag: str,
+    style: str,
+) -> str:
+    family_ja = "文選KAGEゴシック" if style == "gothic" else "文選KAGE明朝"
+    family_en = "Bunsen KAGE Gothic" if style == "gothic" else "Bunsen KAGE Mincho"
+    preset = "presets/gothic-v7-bunsen.json" if style == "gothic" else "presets/mincho-v10-bunsen.json"
+    finish_flags = "" if style == "gothic" else " \\\n    --finish-book --finish-feet --finish-crossbar"
+
+    stats_lines: list[str] = []
+    if build_report:
+        es = build_report.get("export_stats") or {}
+        stats_lines.append(
+            f"グリフ数: {build_report.get('total_glyphs', 0):,} "
+            f"(base=126,095, VARC={build_report.get('varc_glyphs', 0):,}, "
+            f"partial={es.get('partial_varc_glyphs', 0):,}, "
+            f"parts={build_report.get('parts_added', 0):,}, "
+            f"flat={build_report.get('flat_glyphs', 0):,})"
+        )
+        stats_lines.append(
+            f"収録符号: cmap Format 12 ({build_report.get('cmap12_count', 0):,} 件) + "
+            f"Format 15 UVS ({build_report.get('uvs_count', 0):,} 件)"
+        )
+        stats_lines.append(
+            f"GSUB/GPOS: v0x10002 (GSUB features={build_report.get('gsub_features', 0)}, "
+            f"GPOS features={build_report.get('gpos_features', 0)}, iup_tol={build_report.get('iup_tol')})"
+        )
+    elif verify:
+        stats_lines.append(f"グリフ数: {verify.get('num_glyphs', 0):,}")
+        stats_lines.append(
+            f"収録符号: cmap ({verify.get('cmap_mappings', 0):,} 件) + "
+            f"IVS ({verify.get('ivs_mappings', 0):,} 件)"
+        )
+
+    qa_lines: list[str] = []
+    if verify:
+        v_var = verify.get("variable") or {}
+        qa_lines.append(
+            f"- Rust moji-kage verify-font (skrifa 0.50): "
+            f"outline_draw_errors={verify.get('outline_draw_errors')}, "
+            f"hinted_draw_errors={verify.get('hinted_draw_errors')}, "
+            f"non_finite_coords={verify.get('non_finite_coords')}, "
+            f"sampled_draw_errors={v_var.get('sampled_draw_errors')}"
+        )
+    if qa:
+        lr = qa.get("lower_roundtrip") or {}
+        lr_ok = all(isinstance(v, dict) and v.get("h_match") and v.get("v_match") and v.get("verify_ok") for v in lr.values())
+        qa_lines.append(
+            f"- broken GLYF->VARC composites: {qa.get('broken_glyf_varc_composites')} / "
+            f"blank_cmap_glyphs={qa.get('blank_cmap_glyphs')} (U+2002, U+2003)"
+        )
+        qa_lines.append(f"- 16-bit 降格往復 (wght=400/700): H+V+verify passed={lr_ok}")
+        qa_lines.append(
+            f"- Pango 1.59 + Cairo 1.18.6 (fc): PNG={qa.get('pango_png_bytes', 0):,} B / "
+            f"PDF={qa.get('pango_pdf_bytes', 0):,} B"
+        )
+
+    stats_block = ("\n".join(stats_lines) + "\n") if stats_lines else ""
+    qa_block = ("\n".join(qa_lines) + "\n") if qa_lines else "- 同梱 QA/*.json を参照してください。\n"
+    return (
+        f"{family_ja} ({family_en}) — Experimental OFF 5th Edition Native (Step 3)\n"
+        f"Repertoire base: {version_tag} (OTC template unused; 100% pure KAGE + SIL OFL 1.1)\n"
+        f"\n"
+        f"概要 / Overview\n"
+        f"---------------\n"
+        f"ISO/IEC 14496-22:2026（OFF 第5版 / Beyond 64K + VARC + 部分 1 軸残差 + 3 次 GLYF）形式の\n"
+        f"完全ネイティブ単一ソース可変 TrueType フォント実験パッケージです。\n"
+        f"既存 OTC テンプレートおよび外部アウトライン（IPAmj・Noto CJK・acgjm）の輪郭流用を行わず、\n"
+        f"GlyphWiki KAGE データと moji 公開パッチから直接生成しています。\n"
+        f"ライセンスは SIL Open Font License 1.1（OFL.txt / NOTICE.txt / LICENSES/ 参照）です。\n"
+        f"\n"
+        f"ファイル: {ttf_name}\n"
+        f"サイズ:   {ttf_bytes:,} bytes\n"
+        f"{stats_block}"
+        f"\n"
+        f"対応・非対応環境\n"
+        f"----------------\n"
+        f"[動作確認済み]\n"
+        f"- HarfBuzz 15.2+ / FreeType 2.15.0+ / fontTools 4.69.1+\n"
+        f"- Fontations (read-fonts 0.47+ / skrifa 0.50+)\n"
+        f"- Linux Pango 1.59+ / Cairo 1.18.6+ (PANGOCAIRO_BACKEND=fc)\n"
+        f"\n"
+        f"[非対応（一般配布には従来の 3 面 .otc または下記降格スクリプトを使用）]\n"
+        f"- Windows 標準 (DirectWrite / GDI) / macOS・iOS 標準 (CoreText) / Skia\n"
+        f"- ブラウザ Web フォント (@font-face / OTS / WOFF2)\n"
+        f"\n"
+        f"既存環境向け 16-bit OpenType 1.x / WOFF2 降格レシピ（ワンコマンド）\n"
+        f"--------------------------------------------------------------------\n"
+        f"  python bunsen_off5_lower.py {ttf_name} \\\n"
+        f"    --text-file doc.txt --wght 400 -o out.ttf --woff2 out.woff2\n"
+        f"\n"
+        f"QA 結果 (QA/native-qa.json, QA/verify-font.json)\n"
+        f"------------------------------------------------\n"
+        f"{qa_block}"
+        f"\n"
+        f"再現フラグ（Step 3）\n"
+        f"--------------------\n"
+        f"  moji-kage export-off5-hybrid --native-pancjk --style {style} \\\n"
+        f"    --params {preset} \\\n"
+        f"    --mode hybrid --flatten-leaves --partial-varc --partial-min-shared-strokes 2 \\\n"
+        f"    --axis-min-span 4.0 --min-part-uses 3 --skip-fallback-parts --corner-min-uses 15{finish_flags}\n"
+        f"\n"
+        f"  python scripts/glyph_lab/bunsen_off5_hybrid.py --native --two-weight --iup-tol 6.0 ...\n"
+    )
+
+
+def package_native(
+    off5_ttf: Path,
+    out_zip: Path,
+    *,
+    ttf_name: str | None = None,
+    style: str = "mincho",
+    version_tag: str = "v0.14.0",
+    glyphwiki_license: Path,
+    unicode_license: Path,
+    qa_json_path: Path | None = None,
+    verify_json_path: Path | None = None,
+    build_report_path: Path | None = None,
+    repo_root: Path | None = None,
+    commit_sha: str | None = None,
+) -> dict:
+    """Package a standalone native-PanCJK OFF5 font with SIL OFL 1.1 notices and QA JSONs."""
+    root = repo_root or LAB.parent.parent
+    style_norm = style.strip().lower()
+    if style_norm not in {"mincho", "gothic"}:
+        raise ValueError(f"Unsupported style: {style}")
+
+    packed_ttf_name = ttf_name or off5_ttf.name
+    ttf_bytes = off5_ttf.read_bytes()
+    ttf_sha = sha256_bytes(ttf_bytes)
+
+    qa = json.loads(qa_json_path.read_text(encoding="utf-8")) if qa_json_path and qa_json_path.exists() else None
+    verify = json.loads(verify_json_path.read_text(encoding="utf-8")) if verify_json_path and verify_json_path.exists() else None
+    build_report = (
+        json.loads(build_report_path.read_text(encoding="utf-8"))
+        if build_report_path and build_report_path.exists()
+        else None
+    )
+
+    files: dict[str, bytes] = {
+        packed_ttf_name: ttf_bytes,
+        "OFL.txt": (root / "OFL.txt").read_bytes(),
+        "NOTICE.txt": _make_native_notice(style_norm, version_tag, commit_sha).encode("utf-8"),
+        "CODE/LICENSE": (root / "LICENSE").read_bytes(),
+        "CODE/LICENSE-MIT": (root / "LICENSE-MIT").read_bytes(),
+        "CODE/LICENSE-APACHE": (root / "LICENSE-APACHE").read_bytes(),
+        "LICENSES/GLYPHWIKI-LICENSE.txt": glyphwiki_license.read_bytes(),
+        "LICENSES/UNICODE-LICENSE-V3.txt": unicode_license.read_bytes(),
+        "bunsen_off5_lower.py": (LAB / "bunsen_off5_lower.py").read_bytes(),
+        "README.txt": _make_native_readme(
+            qa, verify, build_report, packed_ttf_name, len(ttf_bytes), version_tag, style_norm
+        ).encode("utf-8"),
+    }
+
+    for data_name in (
+        "jisx0213-default-overrides.json",
+        "backward-compat-pup.json",
+        "public-kage-patches.json",
+        "part-substitution-profiles.json",
+    ):
+        data_path = root / "data" / data_name
+        if data_path.exists():
+            files[f"DATA/{data_name}"] = data_path.read_bytes()
+
+    if qa_json_path and qa_json_path.exists():
+        files["QA/native-qa.json"] = qa_json_path.read_bytes()
+    if verify_json_path and verify_json_path.exists():
+        files["QA/verify-font.json"] = verify_json_path.read_bytes()
+    if build_report_path and build_report_path.exists():
+        files["QA/build-report.json"] = build_report_path.read_bytes()
+
+    sums_lines = [
+        f"{sha256_bytes(files[rel])}  {rel}\n" for rel in sorted(files.keys())
+    ]
+    files["SHA256SUMS.txt"] = "".join(sums_lines).encode("utf-8")
+
+    zip_root = out_zip.stem
+    out_zip.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=out_zip.parent) as td:
+        tmp_zip = Path(td) / out_zip.name
+        with ZipFile(tmp_zip, "w", compression=ZIP_DEFLATED, compresslevel=9) as zout:
+            for rel in sorted(files.keys()):
+                zi = ZipInfo(f"{zip_root}/{rel}", date_time=(2027, 1, 1, 0, 0, 0))
+                zi.compress_type = ZIP_DEFLATED
+                zout.writestr(zi, files[rel], compresslevel=9)
+        os.replace(tmp_zip, out_zip)
+
+    return {
+        "zip": out_zip.name,
+        "bytes": out_zip.stat().st_size,
+        "sha256": sha256_file(out_zip),
+        "file_count": len(files),
+        "ttf_name": packed_ttf_name,
+        "ttf_bytes": len(ttf_bytes),
+        "ttf_sha256": ttf_sha,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("source_zip", type=Path)
-    p.add_argument("off5_ttf", type=Path)
-    p.add_argument("--gid-map", type=Path, required=True)
-    p.add_argument("--qa-json", type=Path, required=True)
+    p.add_argument("source_zip", type=Path, nargs="?", help="Upstream v0.14.0 ZIP (omit in --native mode)")
+    p.add_argument("off5_ttf", type=Path, nargs="?", help="OFF5 TTF file")
+    p.add_argument("--off5-ttf", dest="off5_ttf_opt", type=Path, default=None, help="OFF5 TTF file (optional flag form for --native)")
+    p.add_argument("--gid-map", type=Path, default=None)
+    p.add_argument("--qa-json", type=Path, default=None)
     p.add_argument("--out-zip", type=Path, required=True)
     p.add_argument("--version-tag", default="v0.14.0")
     p.add_argument("--hybrid", action="store_true", help="Package a Hybrid OFF5 TTF (with bunsen_off5_lower.py)")
+    p.add_argument("--native", action="store_true", help="Package a standalone NativePanCJK OFF5 TTF (no OTC/source ZIP)")
+    p.add_argument("--style", choices=["mincho", "gothic"], default="mincho")
+    p.add_argument("--ttf-name", default=None, help="Override TTF filename inside the packaged ZIP")
+    p.add_argument("--glyphwiki-license", type=Path, default=None)
+    p.add_argument("--unicode-license", type=Path, default=None)
+    p.add_argument("--commit-sha", default=None)
     p.add_argument("--verify-json", type=Path, default=None)
     p.add_argument("--build-report-json", type=Path, default=None)
     args = p.parse_args(argv)
+
+    if args.native:
+        ttf_path = args.off5_ttf_opt or args.off5_ttf or args.source_zip
+        if ttf_path is None:
+            p.error("--native requires an OFF5 TTF path (positional or --off5-ttf)")
+        if args.glyphwiki_license is None or args.unicode_license is None:
+            p.error("--native requires --glyphwiki-license and --unicode-license")
+        res = package_native(
+            ttf_path,
+            args.out_zip,
+            ttf_name=args.ttf_name,
+            style=args.style,
+            version_tag=args.version_tag,
+            glyphwiki_license=args.glyphwiki_license,
+            unicode_license=args.unicode_license,
+            qa_json_path=args.qa_json,
+            verify_json_path=args.verify_json,
+            build_report_path=args.build_report_json,
+            commit_sha=args.commit_sha,
+        )
+        print(
+            f"Packaged {res['zip']} ({res['bytes']:,} bytes, sha256={res['sha256'][:16]}..., "
+            f"files={res['file_count']}, ttf={res['ttf_name']} [{res['ttf_bytes']:,} B])"
+        )
+        return 0
+
+    if args.source_zip is None or args.off5_ttf is None:
+        p.error("source_zip and off5_ttf are required unless --native is specified")
+    if args.gid_map is None or args.qa_json is None:
+        p.error("--gid-map and --qa-json are required unless --native is specified")
 
     if args.hybrid:
         res = package_hybrid(

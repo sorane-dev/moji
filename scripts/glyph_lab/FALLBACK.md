@@ -14,7 +14,7 @@
    - 文選明朝の MJ 面は [IPAフォントライセンスv1.0](https://moji.or.jp/ipafont/license/)、GJ 面は [SIL Open Font License 1.1](https://openfontlicense.org/open-font-license-official-text/) です。配布ファイルでは各面を独立したフォントとして分離し、それぞれのライセンスを維持しています。
 4. **次世代規格 OpenType「Beyond 64K」（ISO/IEC 14496-22:2026 / 24-bit GID）について**
    - 2026年7月に第5版が発行され、HarfBuzz 15.0+ / FreeType 2.15.0+ / fontTools 4.69.0+ / Fontations (`read-fonts 0.47+` / `skrifa 0.50+`) は対応済みです。一方、Windows / macOS 標準描画、Skia、ブラウザ（OTS / WOFF2）はまだ非対応のため、一般配布は従来の `.otc` を維持します。
-   - 文選KAGE明朝・ゴシック（全3面 SIL OFL 1.1）を 1 ファイル化した実験 Pre-release（[`bunsen-kage-off5-v0.14.0-preview.2`](https://github.com/sorane-dev/moji/releases/tag/bunsen-kage-off5-v0.14.0-preview.2)）と、文書・Web ページ単位の 16-bit OpenType 1.x / WOFF2 降格 CLI（[bunsen_off5_lower.py](bunsen_off5_lower.py)）、および `VARC` 圧縮実験の詳細は [docs/off5-beyond64k.md](../../docs/off5-beyond64k.md) を参照してください（文選明朝 Duo のライセンス分離制約は別途残ります）。
+   - 文選KAGE明朝・ゴシック（全3面 SIL OFL 1.1）を 1 ファイル化した実験 Pre-release（[`bunsen-kage-off5-v0.14.0-preview.3`](https://github.com/sorane-dev/moji/releases/tag/bunsen-kage-off5-v0.14.0-preview.3)、NativePanCJK 純 KAGE 版）と、文書・Web ページ単位の 16-bit OpenType 1.x / WOFF2 降格 CLI（[bunsen_off5_lower.py](bunsen_off5_lower.py)）、および `VARC` 圧縮実験の詳細は [docs/off5-beyond64k.md](../../docs/off5-beyond64k.md) を参照してください（文選明朝 Duo のライセンス分離制約は別途残ります）。
 
 ## v0.14.0 全4書体・10面の書体名と符号範囲
 

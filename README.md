@@ -97,6 +97,7 @@ v0.14.0 の後処理（[bunsen_jis2013_pup.py](scripts/glyph_lab/bunsen_jis2013_
 
 全 3 面が SIL OFL 1.1 の文選KAGE明朝・文選KAGEゴシックを、ISO/IEC 14496-22:2026（OFF 第5版）の 24-bit GID・`VARC`・3 次 `GLYF` により **1 ファイル 126,094 グリフ**へ統合した実験版 Pre-release を公開しています（安定版 `Latest` は未変更）。
 
+- **Pre-release（NativePanCJK Step 3・OTC テンプレート不使用 / 100% 純 KAGE）**: [`bunsen-kage-off5-v0.14.0-preview.3`](https://github.com/sorane-dev/moji/releases/tag/bunsen-kage-off5-v0.14.0-preview.3)（明朝 ZIP 32.55 MB / ゴシック ZIP 29.90 MB、本体 49.44 MB / 46.25 MB）
 - **Pre-release（Hybrid `VARC` + 3 次 `GLYF`）**: [`bunsen-kage-off5-v0.14.0-preview.2`](https://github.com/sorane-dev/moji/releases/tag/bunsen-kage-off5-v0.14.0-preview.2)（明朝 ZIP 41.81 MB / ゴシック ZIP 59.41 MB）
 - **Pre-release（平文 2 次 `GLYF`）**: [`bunsen-kage-off5-v0.14.0-preview.1`](https://github.com/sorane-dev/moji/releases/tag/bunsen-kage-off5-v0.14.0-preview.1)（明朝 ZIP 124.69 MB / ゴシック ZIP 118.91 MB）
 - **単一ソース最新実測（Step 3・部分 `VARC` 残差 + Plane-16 PUP + 狭小軸畳み込み）**: 明朝 **49.44 MB**（WOFF2 26.04 MB） / ゴシック **46.25 MB**（WOFF2 23.69 MB）

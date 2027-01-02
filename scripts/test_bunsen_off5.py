@@ -60,6 +60,114 @@ class TestOff5Helpers(unittest.TestCase):
         self.assertIn("GJ\t4\tU+100000\t\tGJ000001\tacgjm\t2\t2\t", lines)
         self.assertIn("EX\t5\tU+30000\t\t\tnoto\t1\t1\t2", lines)
 
+    def test_package_native_zip_contents(self):
+        import hashlib
+        import json
+        from zipfile import ZipFile
+
+        with TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            ttf = d / "dummy-step3.ttf"
+            ttf.write_bytes(b"FAKE-OFF5-TTF-DATA")
+            gw_lic = d / "GLYPHWIKI-LICENSE.txt"
+            gw_lic.write_text("Copyright 2009 GlyphWiki Project.\n", encoding="utf-8")
+            uni_lic = d / "UNICODE-LICENSE-V3.txt"
+            uni_lic.write_text("UNICODE LICENSE V3\n", encoding="utf-8")
+            qa_json = d / "qa.json"
+            qa_json.write_text(
+                json.dumps(
+                    {
+                        "broken_glyf_varc_composites": 0,
+                        "blank_cmap_glyphs": 2,
+                        "lower_roundtrip": {"400": {"h_match": True, "v_match": True, "verify_ok": True}},
+                        "pango_png_bytes": 1234,
+                        "pango_pdf_bytes": 567,
+                    }
+                ),
+                encoding="utf-8",
+            )
+            verify_json = d / "verify.json"
+            verify_json.write_text(
+                json.dumps(
+                    {
+                        "num_glyphs": 100,
+                        "cmap_mappings": 90,
+                        "ivs_mappings": 10,
+                        "outline_draw_errors": 0,
+                        "hinted_draw_errors": 0,
+                        "non_finite_coords": 0,
+                        "variable": {"sampled_draw_errors": 0},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            build_json = d / "build.json"
+            build_json.write_text(
+                json.dumps(
+                    {
+                        "total_glyphs": 100,
+                        "varc_glyphs": 80,
+                        "parts_added": 10,
+                        "flat_glyphs": 10,
+                        "cmap12_count": 90,
+                        "uvs_count": 10,
+                        "gsub_features": 2,
+                        "gpos_features": 7,
+                        "iup_tol": 6.0,
+                        "export_stats": {"partial_varc_glyphs": 30},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            out_zip = d / "BunsenKAGEMincho-OFF5-Native-v0.14.0.zip"
+            res = pkg.package_native(
+                ttf,
+                out_zip,
+                ttf_name="BunsenKAGEMincho-OFF5-Native-VF.ttf",
+                style="mincho",
+                version_tag="v0.14.0",
+                glyphwiki_license=gw_lic,
+                unicode_license=uni_lic,
+                qa_json_path=qa_json,
+                verify_json_path=verify_json,
+                build_report_path=build_json,
+                commit_sha="b8dd2bd",
+            )
+            self.assertEqual(res["ttf_name"], "BunsenKAGEMincho-OFF5-Native-VF.ttf")
+            self.assertEqual(res["ttf_bytes"], len(b"FAKE-OFF5-TTF-DATA"))
+            with ZipFile(out_zip, "r") as z:
+                root = out_zip.stem + "/"
+                names = set(z.namelist())
+                for req in (
+                    f"{root}BunsenKAGEMincho-OFF5-Native-VF.ttf",
+                    f"{root}OFL.txt",
+                    f"{root}NOTICE.txt",
+                    f"{root}CODE/LICENSE",
+                    f"{root}CODE/LICENSE-MIT",
+                    f"{root}CODE/LICENSE-APACHE",
+                    f"{root}LICENSES/GLYPHWIKI-LICENSE.txt",
+                    f"{root}LICENSES/UNICODE-LICENSE-V3.txt",
+                    f"{root}DATA/jisx0213-default-overrides.json",
+                    f"{root}DATA/backward-compat-pup.json",
+                    f"{root}DATA/public-kage-patches.json",
+                    f"{root}DATA/part-substitution-profiles.json",
+                    f"{root}QA/native-qa.json",
+                    f"{root}QA/verify-font.json",
+                    f"{root}QA/build-report.json",
+                    f"{root}bunsen_off5_lower.py",
+                    f"{root}README.txt",
+                    f"{root}SHA256SUMS.txt",
+                ):
+                    self.assertIn(req, names, f"missing {req}")
+                notice = z.read(f"{root}NOTICE.txt").decode("utf-8")
+                self.assertIn("SIL Open Font License, Version 1.1", notice)
+                self.assertIn("outline geometry is copied into this native build", notice)
+                sums_txt = z.read(f"{root}SHA256SUMS.txt").decode("utf-8")
+                for line in sums_txt.splitlines():
+                    expected_sha, rel = line.split("  ", 1)
+                    actual_sha = hashlib.sha256(z.read(f"{root}{rel}")).hexdigest()
+                    self.assertEqual(actual_sha, expected_sha, f"SHA mismatch for {rel}")
+
 
 @unittest.skipUnless(HAS_BEYOND64K, "fontTools >= 4.69 with beyond64k required")
 class TestOff5MergeIntegration(unittest.TestCase):
