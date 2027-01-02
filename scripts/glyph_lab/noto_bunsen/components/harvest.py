@@ -167,7 +167,7 @@ def regional_shortlist(tiles, labels, index):
     starts = np.cumsum([0] + [len(ids) for ids in groups.values()][:-1])
     best = [[] for _ in groups]
     for first in range(0, len(tiles), 192):
-        batch = orientation.encode(tiles[first : first + 192])
+        batch = orientation.encode(tiles[first : first + 192], soft=index.soft)
         costs = profiles.distances(query, batch, (batch * batch).sum(1))
         for row, d in zip(
             best, np.minimum.reduceat(costs, starts, axis=0), strict=True
@@ -181,12 +181,23 @@ def regional_shortlist(tiles, labels, index):
 
 
 def right_parts(
-    font, names, render, goals, keys, tiles, rejections, *, regional_font=None
+    font,
+    names,
+    render,
+    goals,
+    keys,
+    tiles,
+    rejections,
+    *,
+    regional_font=None,
+    soft=False,
 ):
     native = identify.alphabet(font)
     angular = regional_font is not None
     if angular:
-        native, _ = orientation.expand(native, font, regional_font)
+        native, _ = orientation.expand(
+            native, font, regional_font, prefer_unified=soft
+        )
     # Apply the same five-face exclusions to the *recognition* templates.
     alphabet = [(ch, gid) for ch, gid in native if gid in names]
     lookup = dict(alphabet)
@@ -194,7 +205,7 @@ def right_parts(
     if not labels:
         return
     if angular:
-        index = orientation.Index.create(alphabet, render)
+        index = orientation.Index.create(alphabet, render, soft=soft)
         groups = regional_shortlist(tiles, labels, index)
     else:
         queries = profiles.encode(
@@ -284,7 +295,8 @@ def harvest(args):
     def render(gid):
         return impression(face, gid)
 
-    angular = args.matcher == "angular"
+    soft = args.matcher == "soft"
+    angular = args.matcher in ("angular", "soft")
     rejected = Counter()
     with records.destination(args.dest, "harvest") as (out, meta):
         records.lines(
@@ -314,6 +326,7 @@ def harvest(args):
                     tiles,
                     rejected,
                     regional_font=args.font if angular else None,
+                    soft=soft,
                 )
             )
         # A neighbouring mark can travel with a side and still win the same

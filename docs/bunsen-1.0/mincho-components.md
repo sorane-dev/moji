@@ -57,3 +57,18 @@ python -m noto_bunsen.components benchmark "$noto" "$ids" "$run/test2" --groups 
 4. 局所差は `gj_signs.py`、`gj_marks.py`、配置は `gj_balance.py`、個別の字形修正は `gj_adjust.py`、`gj_patch.py`、`gj_strokes.py` で扱います。対象名だけでなく軸・供給元・輪郭を確かめ、同系字や混同しそうな別字を一緒に比較します。警告を緩めて通すことはしません。
 5. 部品を更新したときは `gj-refine` まで再計算します。署名は入力フォント・番号・符号・構成・加工指示・結果の輪郭を結びます。古い採用票でビルドが停止した場合は、新旧の `figures.jsonl` を照合し、変更された案をいったん採用から外して校正し直します。旧票の署名だけを差し替えると再確認を迂回するので避けます。
 6. [判定票を統合](mincho-civic.md)した後、台帳と実ファイルを再度開き、狙った図形だけが変わったことを確認します。GID の比較には各面の対応表を使います。試作用の承認、目視での校了、実機での動作確認は区別します。
+
+## 拡張認識と GJ 追加候補の検証（実験・オプトイン）
+
+007 の既定再現と `gj-reviewed.tsv` の署名を保ったまま、精度と GJ 候補カバレッジを拡張するためのオプトイン経路を追加しています。
+
+- **ソフト双線形ビニング（`--soft` / `--matcher soft`）**: `orientation.py` に分母 12 の完全整数 `int64` 双線形空間補間（512 次元）を追加しました。生距離が約 0.54 倍に縮小するため、校正済み閾値（`SOFT_LIMIT=28,000`・`SOFT_MARGIN=620`、GJ 部品側は `SOFT_LIMIT=17,300`・`SOFT_LOW=12,000`）を既定適用します。`benchmark --soft --prefer-unified` では互換漢字補遺より統合漢字を優先名にし、誤採用を増やさず保留を削減します。
+- **連続 24×24 シフト許容＋局所 6×6 最悪パッチ検査（`fine.py`）**: 細線化を使わず整数平滑した 24×24×8 勾配マップで `±2 px` シフト許容照合と局所パッチ最大差を計算します。`gj_eval.audit(..., fine_limit=8400)` で微細な 1 点・1 画差を `"local"` 警告として検出します。
+- **GJ 拡張探索・単独ドナー作字（`gj-match-ext`・`gj-compose-ext`）**: 通常の 2 部品探索に加え、単独 Noto 字形辞書（47,927 字）へのフォールバック、1 段階再帰の 3 部品探索（`⿰(L, ⿱(T,B))` 等）、未分割字に対する参照 TTF 閉輪郭グループ発見（認識専用、輪郭は出力へ持ち込まない）を実行します。`gj-compose-ext` は単独ドナーを `regional.piece` 互換の単調 2 ノット `axis="xy"` で配置し、輪郭幾何・4 サイズ検査・全 9,420 GJ 混同検査・局所パッチ検査を一括で通します。校正済み `SOFT_LIMIT=17,300` での実測では、GJ 全ペア候補が 3,243 件から 4,438 件（2 部品 3,340・単独 Noto 590・3 部品 337・参照輪郭分割 171）に増え、単独 Noto 590 件の作字で 264 件を作字・うち 86 件が全検査を無警告通過しました。
+- **全字クロスフォント射影（`fit-projection`）**: `body.txt` の検証済み IPAmj↔Noto 対応から閉形式 Ridge 射影行列（`.npz`）を生成します。全字検索では Top-1 誤率を大きく減らす一方、半側切り出し部品には空間分布が異なるため転用せず、全字照合の Stage-1 用途に限定します。
+
+```bash
+python -m noto_bunsen.components benchmark "$noto" "$ids" "$run/bench-soft" --groups 扌女訁釒 --soft --prefer-unified
+python -m noto_bunsen.components gj-match-ext "$noto" "$acgjm" "$run/gj-ext" --soft --standalone --three-part --vector-hints
+python -m noto_bunsen.components gj-compose-ext "$noto" "$acgjm" "$run/gj-ext" "$run/gj-ext-proof" --jobs 4
+```

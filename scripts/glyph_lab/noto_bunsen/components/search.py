@@ -18,6 +18,7 @@ from .profiles import Match
 class Reading:
     side: repeated.Proposal
     hits: tuple[Match, ...]
+    soft: bool = False
 
     @property
     def score(self):
@@ -33,26 +34,27 @@ class Reading:
 
     @property
     def accepted(self):
-        return orientation.accepted(self.best, self.other)
+        return orientation.accepted(self.best, self.other, soft=self.soft)
 
 
-def resolve(cuts, lists, count):
+def resolve(cuts, lists, count, *, soft=False):
     best = [None] * count
     for (i, side), hits in zip(cuts, lists, strict=True):
         check(0 <= i < count and len(hits) >= 2, "Invalid search result")
-        guess = Reading(side, hits)
+        guess = Reading(side, hits, soft=soft)
         if best[i] is None or guess.score < best[i].score:
             best[i] = guess
     return best
 
 
 class Search:
-    def __init__(self, native, extended, render):
+    def __init__(self, native, extended, render, *, soft=False):
         check(extended[: len(native)] == native, "Expected the native slots first")
         self.pool = repeated.Pool.create([gid for _, gid in native], render)
-        self.index = orientation.Index.create(extended, render)
+        self.index = orientation.Index.create(extended, render, soft=soft)
         self.prefix = len(native)
         self.render = render
+        self.soft = soft
 
     def predict(self, gids, *, compare=False):
         """Return one result per GID or None when there is no viable split.
@@ -64,9 +66,14 @@ class Search:
             batch = gids[start : start + 512]
             cuts = list(self.pool.partitions(batch, self.render))
             tiles = [side.tile for _, side in cuts]
-            results = resolve(cuts, self.index.search(tiles), len(batch))
+            results = resolve(cuts, self.index.search(tiles), len(batch), soft=self.soft)
             local = (
-                resolve(cuts, self.index.search(tiles, prefix=self.prefix), len(batch))
+                resolve(
+                    cuts,
+                    self.index.search(tiles, prefix=self.prefix),
+                    len(batch),
+                    soft=self.soft,
+                )
                 if compare
                 else [None] * len(batch)
             )
