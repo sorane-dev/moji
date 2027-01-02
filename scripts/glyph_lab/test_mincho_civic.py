@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import check_mincho_kana as kana
 import numpy as np
 from noto_bunsen import supplements
 from noto_bunsen.components import (
@@ -311,6 +312,71 @@ class Sheets(unittest.TestCase):
                 ],
                 "保留",
             )
+
+
+class HistoricalKana(unittest.TestCase):
+    def test_duplicate_has_to_be_a_recorded_merger(self):
+        ipa = SimpleNamespace(
+            getBestCmap=lambda: {0x1B022: "mj090053"},
+            getReverseGlyphMap=lambda: {
+                "mj090028": 11,
+                "mj090053": 12,
+                "mj090028_3099": 21,
+                "mj090053_3099": 22,
+            },
+        )
+        current = {"MJ090028": 0x1B022}
+        merged = {"MJ090053": "MJ090028"}
+        with self.assertRaisesRegex(ValueError, "Unexplained"):
+            kana.historical(ipa, current, {})
+        with patch.object(kana, "drawing", side_effect=lambda _font, gid: gid // 10):
+            self.assertEqual(
+                kana.historical(ipa, current, merged),
+                [
+                    ("MJ090028", "U+1B022", "mj090028", 11, "mj090053", 12),
+                    (
+                        "MJ090028",
+                        "U+1B022 U+3099",
+                        "mj090028_3099",
+                        21,
+                        "mj090053_3099",
+                        22,
+                    ),
+                ],
+            )
+        with (
+            patch.object(kana, "drawing", side_effect=lambda _font, gid: gid == 22),
+            self.assertRaisesRegex(ValueError, "mj090028_3099"),
+        ):
+            kana.historical(ipa, current, merged)
+
+    def test_compare_clusters_and_positions_within_the_pilot(self):
+        def trace(font, seq, direction):
+            return ((font, 0, 1, 2, 3, 4),)
+
+        key = "MJ090028"
+        inputs, slots = (
+            {key: 0x1B022},
+            {key: {"sequence": "U+1B022", "gid": "17", "off5_gid": "17"}},
+        )
+        with patch.object(kana, "shape", side_effect=trace):
+            log, _ = kana.routes([13, 17, 17, 17], inputs, slots, {"U+1B022": 13})
+            self.assertEqual(len(log), 6)
+            self.assertEqual({r[2] for r in log}, {"ltr", "ttb"})
+            with self.assertRaisesRegex(ValueError, "Unexpected alias"):
+                kana.routes([13, 17, 17, 17], inputs, slots, {"U+1B022": 12})
+            with self.assertRaisesRegex(ValueError, "shaping"):
+                kana.routes([13, 17, 17, 0], inputs, slots, {})
+
+        def offset(font, seq, direction):
+            changed = font == "off" and seq[-1] == 0x3099 and direction == "ttb"
+            return ((17, 0, 1, 2, 3, int(changed)),)
+
+        with (
+            patch.object(kana, "shape", side_effect=offset),
+            self.assertRaisesRegex(ValueError, "3099 ttb"),
+        ):
+            kana.routes(["ipa", "base", "civic", "off"], inputs, slots, {})
 
 
 class SingleFace(unittest.TestCase):
