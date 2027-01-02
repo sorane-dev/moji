@@ -20,6 +20,9 @@ from .profiles import Match
 # sum of pixel, density and strip costs used by profiles.Index.
 LIMIT = 52_000
 MARGIN = 670
+# Soft bilinear spatial pooling shrinks raw L2^2 by ~0.54x while sharpening d1/d2.
+SOFT_LIMIT = 28_000
+SOFT_MARGIN = 620
 RETRIEVE = 24
 
 
@@ -52,6 +55,32 @@ def votes(x, y):
     )
 
 
+def _bilinear_weights(side=48, grid=8):
+    """Exact integer bilinear spatial weights for 48 -> 8 cells (step=6, denom=12).
+
+    Cell centers sit at 6*g + 2.5. Multiplying fractional offsets by 12 gives
+    exact integers in 0..12 with column sums identically equal to 12, so 2D
+    pooling uses int64 arithmetic with zero floating-point drift.
+    """
+    check(side == 48 and grid == 8, "Expected 48x48 -> 8x8 bilinear grid")
+    w = np.zeros((grid, side), dtype=np.int64)
+    for px in range(side):
+        # 2 * px - 5 relative to cell 0 center (2.5); cell spacing is 12 in half-pixels
+        pos = 2 * px - 5
+        if pos <= 0:
+            w[0, px] = 12
+        elif pos >= 12 * (grid - 1):
+            w[grid - 1, px] = 12
+        else:
+            lo, rem = divmod(pos, 12)
+            w[lo, px] = 12 - rem
+            w[lo + 1, px] = rem
+    return w
+
+
+_BILINEAR_8 = _bilinear_weights()
+
+
 def histogram(equal):
     n = len(equal)
     cells = np.stack(
@@ -67,16 +96,35 @@ def histogram(equal):
     return np.rint(np.sqrt((cells * 256000) / mass)).astype(np.float32)
 
 
-def encode(tiles):
-    return histogram(profiles.balance(tiles))
+def soft_histogram(equal):
+    """8x8x8 signed orientation histogram with exact-integer bilinear spatial pooling."""
+    n = len(equal)
+    w = _BILINEAR_8
+    wt = w.T
+    pooled = []
+    for plane in votes(*gradients(equal)):
+        # (n, 48, 48) -> (n, 8, 48) -> (n, 8, 8) in exact int64
+        p = plane.astype(np.int64)
+        tmp = np.matmul(w[None, :, :], p)
+        pooled.append(np.matmul(tmp, wt[None, :, :]))
+    cells = np.stack(pooled, axis=1).reshape(n, 512)
+    mass = np.maximum(cells.sum(1, keepdims=True), 1)
+    return np.rint(np.sqrt((cells * 256000) / mass)).astype(np.float32)
 
 
-def accepted(best, second):
+def encode(tiles, *, soft=False):
+    equal = profiles.balance(tiles)
+    return soft_histogram(equal) if soft else histogram(equal)
+
+
+def accepted(best, second, *, soft=False):
+    limit = SOFT_LIMIT if soft else LIMIT
+    margin = SOFT_MARGIN if soft else MARGIN
     return bool(
         second is not None
         and second.score > 0
-        and best.score <= LIMIT
-        and best.score * 1000 <= MARGIN * second.score
+        and best.score <= limit
+        and best.score * 1000 <= margin * second.score
     )
 
 
@@ -99,7 +147,7 @@ def diverse(entries, row, limit=5):
 
 
 class Index:
-    def __init__(self, entries, descriptors):
+    def __init__(self, entries, descriptors, *, soft=False):
         check(
             len(entries) == len(descriptors) and len(entries) >= 2,
             "Incomplete angle alphabet",
@@ -107,18 +155,19 @@ class Index:
         self.entries = entries
         self.vectors = descriptors
         self.sums = (descriptors**2).sum(1)
+        self.soft = soft
         check(self.sums.max() < 2**20, "Unexpected angular feature range")
 
     @classmethod
-    def create(cls, entries, render):
+    def create(cls, entries, render, *, soft=False):
         batches = []
         for start in range(0, len(entries), 160):
             tiles = np.stack(
                 [profiles.crop(render(gid)) for _, gid in entries[start : start + 160]]
             )
-            batches.append(encode(tiles))
+            batches.append(encode(tiles, soft=soft))
         check(batches, "Empty angle alphabet")
-        return cls(entries, np.concatenate(batches))
+        return cls(entries, np.concatenate(batches), soft=soft)
 
     def search(self, tiles, *, prefix=None, limit=5):
         """An optional prefix selects only the native template inventory."""
@@ -126,13 +175,21 @@ class Index:
         check(2 <= n <= len(self.entries) and limit >= 2, "Bad angle search range")
         letters = self.entries[:n]
         for i in range(0, len(tiles), 64):
-            q = encode(np.stack(tiles[i : i + 64]))
+            q = encode(np.stack(tiles[i : i + 64]), soft=self.soft)
             costs = profiles.distances(q, self.vectors[:n], self.sums[:n])
             for row in costs:
                 yield diverse(letters, row, limit)
 
 
-def expand(native, font, path):
+def _canonical_choice(alias_list):
+    """Prefer Unified CJK Ideographs over Compatibility Ideographs Supplement."""
+    for ch, _ in alias_list:
+        if not (0x2F800 <= ord(ch) <= 0x2FA1F):
+            return ch
+    return alias_list[0][0]
+
+
+def expand(native, font, path, *, prefer_unified=False):
     """Add alternate CFF slots from all five faces and JP selectors once.
 
     Never change the native order or discard a cmap alias there. Keep the
@@ -146,8 +203,9 @@ def expand(native, font, path):
                 aliases[gid].append((chr(cp), tag))
     used = {gid for _, gid in native}
     check(used <= aliases.keys(), "Unknown native CFF glyph")
+    pick = _canonical_choice if prefer_unified else (lambda items: items[0][0])
     extended = [
         *native,
-        *[(aliases[gid][0][0], gid) for gid in sorted(aliases.keys() - used)],
+        *[(pick(aliases[gid]), gid) for gid in sorted(aliases.keys() - used)],
     ]
     return extended, dict(aliases)

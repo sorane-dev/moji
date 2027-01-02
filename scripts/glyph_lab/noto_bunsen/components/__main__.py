@@ -119,9 +119,9 @@ def arguments(argv=None):
     )
     i.add_argument(
         "--matcher",
-        choices=("profile", "angular"),
+        choices=("profile", "angular", "soft"),
         default="profile",
-        help="angular uses adjacent direction bins and regional templates for raw Noto",
+        help="angular/soft use directional bins and regional templates; soft adds bilinear cell pooling",
     )
     h = sub.add_parser(
         "harvest",
@@ -136,9 +136,9 @@ def arguments(argv=None):
     )
     h.add_argument(
         "--matcher",
-        choices=("profile", "angular"),
+        choices=("profile", "angular", "soft"),
         default="profile",
-        help="angular ranks alternate right-side templates without reintroducing excluded slots",
+        help="angular/soft rank alternate right-side templates without reintroducing excluded slots",
     )
     a = sub.add_parser("compose", help="compose a proof using only other ideographs")
     a.add_argument("font", type=Path)
@@ -182,6 +182,16 @@ def arguments(argv=None):
         default="扌女訁釒",
         help="evaluation only; use 木亻口氵 for development",
     )
+    b.add_argument(
+        "--soft",
+        action="store_true",
+        help="use exact-integer bilinear spatial binning in orientation.Index",
+    )
+    b.add_argument(
+        "--prefer-unified",
+        action="store_true",
+        help="prefer Unified CJK Ideographs over Compatibility Ideographs Supplement for alternate GIDs",
+    )
     t = sub.add_parser(
         "trial", help="measure directional features independently of segmentation"
     )
@@ -217,6 +227,59 @@ def arguments(argv=None):
         "--actual", type=Path, help="completed Regular OTC for independent comparison"
     )
     demo.add_argument("--site", type=Path, help="inspection site for --actual")
+    ext = sub.add_parser(
+        "gj-match-ext",
+        help="extended GJ discovery with soft binning, standalone Noto, 3-part splits, and vector hints",
+    )
+    ext.add_argument("font", type=Path, help="Noto Serif CJK Regular 2.003 TTC")
+    ext.add_argument("reference", type=Path, help="acgjm.ttf 20260818, for recognition")
+    ext.add_argument("dest", type=Path)
+    ext.add_argument("--soft", action="store_true", help="use soft bilinear 8x8 binning")
+    ext.add_argument(
+        "--standalone", action="store_true", help="fallback to standalone Noto glyphs"
+    )
+    ext.add_argument(
+        "--three-part",
+        action="store_true",
+        help="1-level recursive 3-part matching on one-sided cuts",
+    )
+    ext.add_argument(
+        "--vector-hints",
+        action="store_true",
+        help="discover disjoint reference contour groups (including ⿸/⿺) on raster-unsplit glyphs",
+    )
+    ext.add_argument(
+        "--projection",
+        type=Path,
+        default=None,
+        help="optional Stage-1 cross-font Ridge projection (.npz)",
+    )
+    ext.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="max side distance (defaults to 17,300 with --soft, else 32,000)",
+    )
+    ext_c = sub.add_parser(
+        "gj-compose-ext",
+        help="compose and audit Step C rescued_standalone GJ proposals via regional.piece()",
+    )
+    ext_c.add_argument("font", type=Path, help="Noto Serif CJK Regular 2.003 TTC")
+    ext_c.add_argument("reference", type=Path, help="acgjm.ttf 20260818, for recognition")
+    ext_c.add_argument("readings", type=Path, help="gj-match-ext folder")
+    ext_c.add_argument("dest", type=Path)
+    ext_c.add_argument("--jobs", type=int, default=1)
+    ext_c.add_argument("--limit-count", type=int, default=0, help="optional cap for smoke runs")
+    fp = sub.add_parser(
+        "fit-projection",
+        help="fit a deterministic IPAmj -> Noto Serif CJK 512D Ridge projection (.npz)",
+    )
+    fp.add_argument("font", type=Path, help="Noto Serif CJK Regular 2.003 TTC")
+    fp.add_argument("source", type=Path, help="IPAmj Mincho TTF")
+    fp.add_argument("dest", type=Path, help="output .npz projection path")
+    fp.add_argument("--soft", action="store_true")
+    fp.add_argument("--alpha", type=float, default=0.1)
+    fp.add_argument("--max-train", type=int, default=4000)
     a = p.parse_args(argv)
     if a.action == "demo" and a.site and not a.actual:
         p.error("--site requires --actual")
@@ -232,6 +295,18 @@ def main(argv=None):
         from .gj_match import run
 
         run(args)
+    elif args.action == "gj-match-ext":
+        from .pairing_ext import run_cli
+
+        run_cli(args)
+    elif args.action == "gj-compose-ext":
+        from .gj_compose_ext import run_cli
+
+        run_cli(args)
+    elif args.action == "fit-projection":
+        from .crossfont import fit_cli
+
+        fit_cli(args)
     elif args.action == "gj-merge":
         from .gj_team import run
 

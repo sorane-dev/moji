@@ -174,7 +174,7 @@ def explain(c, old, current, jp, aliases, default):
     return row
 
 
-def measure(font, ids, groups):
+def measure(font, ids, groups, *, soft=False, prefer_unified=False):
     check(sha(font) == HASHES["Serif"], "Use the pinned Noto Serif CJK Regular TTC")
     face = ft.Face(str(font))
 
@@ -183,7 +183,9 @@ def measure(font, ids, groups):
 
     with TTFont(font, fontNumber=0, lazy=True) as f:
         native = identify.alphabet(f)
-        extended, aliases = orientation.expand(native, f, font)
+        extended, aliases = orientation.expand(
+            native, f, font, prefer_unified=prefer_unified
+        )
     table = dict(native)
     all_cases = population(ids, table, groups)
     cases = [c for c in all_cases if c.label in table and c.char != c.label]
@@ -196,7 +198,7 @@ def measure(font, ids, groups):
         flush=True,
     )
     before = baseline(cases, native, render)
-    searcher = Search(native, extended, render)
+    searcher = Search(native, extended, render, soft=soft)
     print(
         "Native",
         len(native),
@@ -225,8 +227,16 @@ def measure(font, ids, groups):
 
 
 def run(args):
+    soft = getattr(args, "soft", False)
+    prefer_unified = getattr(args, "prefer_unified", False)
     with records.destination(args.dest, "benchmark") as (out, meta):
-        rows, config = measure(args.font, args.ids, args.groups)
+        rows, config = measure(
+            args.font,
+            args.ids,
+            args.groups,
+            soft=soft,
+            prefer_unified=prefer_unified,
+        )
         by = defaultdict(list)
         for r in rows:
             by[r["left"]].append(r)
@@ -248,7 +258,12 @@ def run(args):
             ids=sha(args.ids),
             groups=args.groups,
             development=DEVELOPMENT,
-            limits={"margin": orientation.MARGIN, "distance": orientation.LIMIT},
+            soft=soft,
+            prefer_unified=prefer_unified,
+            limits={
+                "margin": orientation.SOFT_MARGIN if soft else orientation.MARGIN,
+                "distance": orientation.SOFT_LIMIT if soft else orientation.LIMIT,
+            },
             counts=scores,
             **config,
             algorithms={m.__name__: sha(Path(m.__file__)) for m in methods},

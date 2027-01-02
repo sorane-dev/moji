@@ -286,7 +286,8 @@ def identify(args):
         def render(gid):
             return impression(sample.face, gid)
 
-        angular = args.matcher == "angular"
+        soft = args.matcher == "soft"
+        angular = args.matcher in ("angular", "soft")
         engine = orientation if angular else profiles
         with TTFont(args.font, fontNumber=meta["member"], lazy=True) as f:
             entries = (
@@ -301,7 +302,9 @@ def identify(args):
                 and not meta["registry"]
             )
             if extended:
-                entries, _ = orientation.expand(entries, f, args.font)
+                entries, _ = orientation.expand(
+                    entries, f, args.font, prefer_unified=soft
+                )
         info = {}
         for k, shape in shapes.items():
             image = render(int(rows[k]["gid"]))
@@ -309,7 +312,11 @@ def identify(args):
             check(seen and seen.shape == shape, "Left reading changed for " + k)
             info[k] = image, seen
         splits = list(isolate(info, bank))
-        index = engine.Index.create(entries, render)
+        index = (
+            orientation.Index.create(entries, render, soft=soft)
+            if angular
+            else engine.Index.create(entries, render)
+        )
         options = rank(index, splits)
         readings = write(out, rows, shapes, options)
         counts = Counter(r["reason"] or r["status"] for r in readings)
