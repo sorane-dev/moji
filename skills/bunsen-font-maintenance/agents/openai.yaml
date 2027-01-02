@@ -1,0 +1,4 @@
+interface:
+  display_name: "文選の書体を保守する"
+  short_description: "文字図形番号で字形を照合し、Notoの部品修正と回帰検査を行う"
+  default_prompt: "$bunsen-font-maintenance を使って、校正票の指摘を文選明朝 OFL に反映し、修正前後の字形と全件検査の結果を確認してください。"

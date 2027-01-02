@@ -5,6 +5,7 @@ moji は、外字の受付、同定・作字、組織内での利用、標準化
 最初の成果は、**利用者が文字の関係を一組提案し、レビューを経た判断を検索・異体字辞書・上流への提出案に反映できること**です。文字・IVS・MJ/GJ 文字図形名・読みから探し、字形と出典を一画面で確認できるようにします。将来は、組織・団体が専用のマイページで外字と対応表を管理し、業務システムへ持ち出せるようにします。
 
 - [文選明朝・文選ゴシック v0.24.0 のダウンロード](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.24.0) ・ [1.0 に向けた計画案と残課題](docs/bunsen-1.0.md)
+- [文選明朝 OFL 試作 007](docs/bunsen-1.0/mincho-ofl.md) ・ [自治体向け OFF5 版の作り方と GJ の分担校正](docs/bunsen-1.0/mincho-civic.md) ・ [部品の認識と作字](docs/bunsen-1.0/mincho-components.md)　Noto Serif 系と追加明朝で行政事務標準文字 68,549 件を収録する Regular 400 の試作です。
 - [文選明朝・ゴシック v0.24.0 の統合リリース手順](scripts/glyph_lab/BUNSEN_RELEASE.md) ・ [字形監査ビューア](https://moji.sorane.dev/bunsen/audit/)
 - [文選明朝・文選KAGE明朝・文選KAGEゴシックの新旧名称、ウェイトの仕組み、書体見本と再現手順](scripts/glyph_lab/FAMILIES.md)
 - [複数の面を1つの書体名で使う設定（FontLink・fontconfig・@font-face・macOS・ローカル当用版）](scripts/glyph_lab/FALLBACK.md)
@@ -23,7 +24,7 @@ moji は、外字の受付、同定・作字、組織内での利用、標準化
 
 Rust 版 KAGE Engine と手書き検索エンジンはローカルで試せます。 [moji の公開サイト](https://moji.sorane.dev/) · [moji の文字検索](https://moji.sorane.dev/search) · [康熙 214 部首一覧](https://moji.sorane.dev/radicals) · [文字列チェック・縮退プレビュー](https://moji.sorane.dev/check) · [フィットギャップ比較ビューア](https://moji.sorane.dev/fit-gap/) · [文選箱（Web 版 KAGE エディター）](https://moji.sorane.dev/kage-editor/)
 
-このリポジトリの独自コード・設定・パッチ・AI カタログ・文書は、[MIT](LICENSE-MIT) または [Apache-2.0](LICENSE-APACHE) を選んで利用できます（適用範囲は [LICENSE](LICENSE) を参照）。文選KAGE明朝・文選KAGEゴシックの各面と文選明朝・文選ゴシックのGJ面は [SIL Open Font License 1.1](OFL.txt) です。文選明朝・文選ゴシックのMJ面には [IPAフォントライセンスv1.0](https://moji.or.jp/ipafont/license/) が適用されます。上流の予約名と著作権表示は各ZIP内の通知を参照してください。原資料は出典ごとの利用条件に従い、KAGE 定義・フォント・データの配布時は成果物ごとの利用条件を表示します。
+このリポジトリの独自コード・設定・パッチ・AI カタログ・文書は、[MIT](LICENSE-MIT) または [Apache-2.0](LICENSE-APACHE) を選んで利用できます（適用範囲は [LICENSE](LICENSE) を参照）。文選KAGE明朝・文選KAGEゴシックの各面と文選明朝・文選ゴシックのGJ面は [SIL Open Font License 1.1](OFL.txt) です。文選明朝 OFL 試作の MJ・GJ 両面と統合版も OFL 1.1 です。通常版の文選明朝・文選ゴシックのMJ面には [IPAフォントライセンスv1.0](https://moji.or.jp/ipafont/license/) が適用されます。上流の予約名と著作権表示は各ZIP内の通知を参照してください。原資料は出典ごとの利用条件に従い、KAGE 定義・フォント・データの配布時は成果物ごとの利用条件を表示します。
 
 ## 公開サイトのデプロイ
 
