@@ -259,6 +259,11 @@ fn path_mask(path: &tiny_skia::Path) -> Option<Mask> {
     }
 }
 
+#[cfg(feature = "handwriting-cli")]
+pub(crate) fn thin_mask(mask: Mask) -> Mask {
+    thin(mask)
+}
+
 // Guo–Hall thinning. Each half-pass removes only boundary pixels that preserve
 // their neighborhood's connectivity, and applies all removals simultaneously.
 fn thin(mut mask: Mask) -> Mask {
